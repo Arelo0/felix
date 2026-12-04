@@ -71,6 +71,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-conte
 nav button{flex-direction:column;background:transparent;font-size:11px;padding:4px 8px;gap:2px;color:#a3807a;min-width:60px}nav button.on{background:#f9dde6;color:#9c536a}
 #m{position:fixed;inset:0;z-index:50;background:#4a2f2c66;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #mbox{background:var(--card);border-radius:24px;padding:18px;width:100%;max-width:560px;max-height:88dvh;overflow:auto;margin-bottom:env(safe-area-inset-bottom)}
+.updb{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:70;background:#d7769a;color:#fff;border:0;padding:10px 18px;border-radius:20px;font-size:14px;font-weight:700;box-shadow:0 4px 14px #d7769a60;max-width:92vw}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;background:#6b4743;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;max-width:90vw;text-align:center}
 #lb{position:fixed;inset:0;z-index:70;background:#211b1a;display:flex;flex-direction:column;color:#fff}#lbbar{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}#lbbar button{background:#fff;color:var(--ink)}
 #lbst{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}#lbimg{max-width:100%;max-height:100%;pointer-events:none;user-select:none}
@@ -508,6 +509,10 @@ let trT=0;const trObs=new MutationObserver(()=>{if(LANG!=='tr'||trT)return;trT=r
 if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
+/* ---------- auto update (website only) ---------- */
+const BUILD='1796406730';
+async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
+setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
 function love(){openM(`<div class="lovebox">${[8,22,38,55,70,86].map((x,i)=>`<span class="fh" style="left:${x}%;animation-delay:${i*.5}s">♥</span>`).join('')}<svg class="lh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg><p>いつも君のそばにいるよ、<br>愛しい人。</p><p class="sig">永遠に<br>L♥A</p><button class="pri wide" id="lovex">♡</button></div>`);$('lovex').onclick=closeM}
 $('love').onclick=love;
