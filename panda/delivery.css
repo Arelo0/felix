@@ -10,7 +10,7 @@
 .panda-entry {
   position:relative;display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);
   align-items:center;gap:clamp(4px,1vw,8px);box-sizing:border-box;
-  width:100%;margin:30px 0 4px;padding:5px clamp(7px,2vw,14px) 5px 3px;
+  width:90%;max-width:510px;margin:25px auto 3px;padding:3px clamp(7px,2vw,14px) 3px 3px;
   overflow:visible;color:#544632;border:1px solid #cfd6b7;border-radius:22px;
   background:linear-gradient(150deg,#f6f4df,#e5ebcd);font-size:clamp(18px,5vw,26px);line-height:1.15;
 }
