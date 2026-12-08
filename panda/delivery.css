@@ -14,6 +14,8 @@
   overflow:visible;color:#544632;border:1px solid #cfd6b7;border-radius:22px;
   background:linear-gradient(150deg,#f6f4df,#e5ebcd);font-size:clamp(18px,5vw,26px);line-height:1.15;
 }
+.panda-brand {display:block;width:min(100%,165px)}
+.panda-brand svg {display:block;width:100%;height:auto;max-height:62px;margin:auto}
 .panda-entry small {display:block;margin-top:4px;color:#58644b;font-size:13px}
 .panda-rider {position:absolute;left:4px;bottom:3px;width:var(--rider);height:auto;pointer-events:none;transform-origin:45% 90%;filter:drop-shadow(0 2px 1px #65543826)}
 @media (prefers-reduced-motion:no-preference){
