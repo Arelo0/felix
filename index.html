@@ -56,7 +56,9 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 <div class="topbar" id="topbar" hidden><button data-go="home" aria-label="ホームへ">‹ ホーム</button><h1 id="ttl"></h1></div>
 
 <style>
-.tiles.lens-tiles{grid-template-columns:minmax(0,1fr)}
+.tiles.home-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.5vw,9px)}
+.home-shortcuts .tile{min-width:0;padding-inline:2px;font-size:clamp(12px,3.4vw,14px)}
+.sect.home-count{justify-content:flex-end}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px 0}
 .tile{flex-direction:column;min-height:70px;border-radius:20px;border:1px solid #ffffffb0;box-shadow:0 3px 8px #ad776b14,inset 0 1px 0 #fffa;font-size:14px;gap:6px;padding:10px 6px;color:#73504c}
 .t1{background:linear-gradient(145deg,#ffe8ee,#f5cbd8)}.t2{background:linear-gradient(145deg,#fff4d9,#f7dfb9)}.t3{background:linear-gradient(145deg,#eef8e6,#d5e8cd)}.t4{background:linear-gradient(145deg,#eef6ff,#d7e5f5)}.t5{background:linear-gradient(145deg,#f7edff,#e7d8f5)}.t6{background:linear-gradient(145deg,#fff0e8,#f8d5cc)}
@@ -208,13 +210,11 @@ document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap')
 V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button><div class="hb-row"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div></div>
-<div class="sect"><b>資料館 · Lens</b><small>${L.length}件の記録</small></div>
+<div class="sect home-count"><small>${L.length}件の記録</small></div>
 <button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><svg viewBox="173 49 437 193" role="img" aria-label="Panda Express" focusable="false">
 <defs><clipPath id="panda-letter-area"><path d="M174 80 L360 50 H475 V130 H610 V202 H414 V219 H363 V241 H236 V188 H174 Z"/></clipPath>
 <filter id="panda-letter-ink" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 0 0 4.85"/></filter></defs>
-<g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg><small>荷物の中身</small></span></button><div class="tiles lens-tiles"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button></div>
-<div class="sect"><b>お店 · Studio</b></div>
-<div class="tiles"><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg><small>荷物の中身</small></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
