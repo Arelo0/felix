@@ -8,16 +8,16 @@
 .panda-delivery #pandaBox summary {cursor:pointer;font-weight:700}
 .panda-delivery #pandaReview {overflow-wrap:anywhere}
 .panda-entry {
-  --rider:clamp(108px,32vw,146px);
-  position:relative;display:flex;align-items:center;justify-content:center;
-  width:100%;min-height:86px;margin:36px 0 4px;padding:10px 12px 10px calc(var(--rider) + 8px);
+  position:relative;display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);
+  align-items:center;gap:clamp(4px,1vw,8px);box-sizing:border-box;
+  width:100%;margin:30px 0 4px;padding:5px clamp(7px,2vw,14px) 5px 3px;
   overflow:visible;color:#544632;border:1px solid #cfd6b7;border-radius:22px;
   background:linear-gradient(150deg,#f6f4df,#e5ebcd);font-size:clamp(18px,5vw,26px);line-height:1.15;
 }
-.panda-brand {display:block;width:min(100%,165px)}
-.panda-brand svg {display:block;width:100%;height:auto;max-height:62px;margin:auto}
+.panda-brand {display:block;grid-column:2;width:100%;min-width:0}
+.panda-brand svg {display:block;width:100%;height:auto;margin:auto}
 .panda-entry small {display:block;margin-top:4px;color:#58644b;font-size:13px}
-.panda-rider {position:absolute;left:4px;bottom:3px;width:var(--rider);height:auto;pointer-events:none;transform-origin:45% 90%;filter:drop-shadow(0 2px 1px #65543826)}
+.panda-rider {grid-column:1;grid-row:1;align-self:end;width:100%;margin-top:-25px;margin-bottom:-2px;height:auto;pointer-events:none;transform-origin:45% 90%;filter:drop-shadow(0 2px 1px #65543826)}
 @media (prefers-reduced-motion:no-preference){
   .panda-rider {animation:panda-ride 2.4s ease-in-out infinite}
   @keyframes panda-ride {
