@@ -39,7 +39,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
-.hero h1{margin:0;line-height:0;aspect-ratio:4.4;overflow:hidden;border-radius:clamp(18px,5vw,30px);background:#fff0ec;box-shadow:inset 0 0 0 1px #eccdc4}
+.hero h1{margin:0;line-height:0;aspect-ratio:4.05;overflow:hidden;border-radius:clamp(18px,5vw,30px);background:#fff0ec;box-shadow:inset 0 0 0 1px #eccdc4}
 .hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:2% center}
 .hero-tools{position:absolute;right:2.6%;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
 .hero-tools button{background:#fff9fbf5;border:1px solid #edd8df;border-radius:18px;min-height:28px;padding:2px 8px;box-shadow:0 1px 4px #98586521}
@@ -66,7 +66,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .tile{flex-direction:column;min-height:70px;border-radius:20px;border:1px solid #ffffffb0;box-shadow:0 3px 8px #ad776b14,inset 0 1px 0 #fffa;font-size:14px;gap:6px;padding:10px 6px;color:#73504c}
 .t1{background:linear-gradient(145deg,#ffe8ee,#f5cbd8)}.t2{background:linear-gradient(145deg,#fff4d9,#f7dfb9)}.t3{background:linear-gradient(145deg,#eef8e6,#d5e8cd)}.t4{background:linear-gradient(145deg,#eef6ff,#d7e5f5)}.t5{background:linear-gradient(145deg,#f7edff,#e7d8f5)}.t6{background:linear-gradient(145deg,#fff0e8,#f8d5cc)}
 .hero-act{width:100%;flex-direction:column;min-height:112px;border-radius:24px;background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);font-size:18px;box-shadow:0 6px 16px #b9708a22}
-.hero-box{background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);border-radius:24px;padding:0 10px 10px;box-shadow:0 6px 16px #b9708a22}.panda-entry .banner-fox{position:absolute;right:10px;bottom:calc(100% - 5px);width:clamp(42px,11vw,54px);height:auto;pointer-events:none}.hero-box .hero-act{background:none;box-shadow:none;min-height:84px;gap:2px}.hb-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hb-row button{background:#fff9fb;min-height:46px;font-size:14px;border:1px solid #ffffffc0}.hb-row svg.i{width:20px;height:20px}.hb-row small{color:var(--mute);font-weight:500}
+.hero-box{background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);border-radius:24px;padding:0 10px 10px;box-shadow:0 6px 16px #b9708a22}.hero-box .hero-act{background:none;box-shadow:none;min-height:84px;gap:2px}.hb-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hb-row button{background:#fff9fb;min-height:46px;font-size:14px;border:1px solid #ffffffc0}.hb-row svg.i{width:20px;height:20px}.hb-row small{color:var(--mute);font-weight:500}
 .hero-act small{font-weight:500;color:#8f6069}.sect{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 2px}.sect b{font-size:15px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.stats b{display:block;font-size:20px;color:#7d5d4a}
 .search{display:flex;gap:8px;margin:10px 0}.sect{margin-top:12px!important}.search input{border-radius:16px}.search button{flex:none}
@@ -214,7 +214,7 @@ V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button><div class="hb-row"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
-<button class="panda-entry" data-go="pkg"><img class="banner-fox" src="panda/felix-peek.webp" alt=""><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -859,7 +859,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771896';
+const BUILD='1796771897';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
