@@ -199,10 +199,10 @@ $('lbx').onclick=()=>{$('lb').hidden=true;$('lbimg').removeAttribute('src')};$('
 /* ---------- routing ---------- */
 const V={},AFTER={},ACT={};
 const TITLES={home:'',lens:'購入商品・資料館',studios:'スタジオ一覧',dict:'テクスチャ辞典',gloss:'私の用語集',pkg:'Panda Express',pkgview:'荷物の中身',pkgadd:'微店から荷物を追加',add:'画像から翻訳・登録',edit:'商品を登録',calc:'利益計算',stock:'在庫管理',ship:'海外送料',stats:'売上・利益',tpl:'定型文',fx:'為替換算',photo:'写真スタジオ',setup:'設定・バックアップ'};
-const GROUP={home:'home',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stock',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
+const GROUP={home:'home',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';cur=v;if(!ready)return;$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';cur=v;if(!ready)return;$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
 addEventListener('hashchange',()=>{show(location.hash.slice(1)||'home');scrollTo(0,0)});
 document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap');if(nt){e.preventDefault();const el=$(nt.dataset.for);if(!el)return;const f=await formM('数値を入力',[{id:'v',label:`${el.min} 〜 ${el.max} の数字`,type:'number',value:el.value}]);if(!f||f.v===''||!Number.isFinite(+f.v))return;el.value=Math.max(+el.min,Math.min(+el.max,+f.v));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}const a=e.target.closest('[data-act]');if(a&&!a.disabled){ACT[a.dataset.act]?.(a.dataset.id,a,e);return}const z=e.target.closest('img.zoom');if(z)zOpen(z.src)});
 
@@ -215,7 +215,6 @@ V.home=()=>{return `
 <defs><clipPath id="panda-letter-area"><path d="M174 80 L360 50 H475 V130 H610 V202 H414 V219 H363 V241 H236 V188 H174 Z"/></clipPath>
 <filter id="panda-letter-ink" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 0 0 4.85"/></filter></defs>
 <g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg><small>荷物の中身</small></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
-<button class="wide" data-go="stats">Yahoo!フリマの売上・利益</button>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
