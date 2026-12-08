@@ -327,13 +327,16 @@ function attachPandaManifest() {
 
 let PQ='',PB={pics:[],groups:[],busy:false,msg:''},ZM=null;
 let cloudFilter='';
-const deliveryClouds=[['warehouse','倉庫保管','box'],['international','国際輸送中','air'],['arrived','到着済み','home']];
+const deliveryClouds=[['toWarehouse','倉庫へ配送中','box'],['international','国際輸送中','air'],['arrived','到着済み','home']];
 function deliveryStage(k){
   const status=String(k.status||'').trim();
   if(String(k.intl||'').trim()){
     return /^(到着済み|日本配達完了|日本で受取済み)$/.test(status)?'arrived':'international';
   }
-  return /^(倉庫保管|倉庫保管中|倉庫到着|倉庫到着済み|入庫済み|已入库|已入庫|已签收|已簽收)$/.test(status)?'warehouse':'';
+  // A domestic tracking number alone can exist before the studio ships.
+  if(!status)return k.shipped?'toWarehouse':'';
+  const moving=/^(倉庫へ配送中|倉庫へ輸送中|発送済み?|発送しました|配送中|輸送中|配達中|国内配送中|集荷済み?|已发货|已發貨|卖家已发货|賣家已發貨|已揽收|已攬收|运输中|運輸中|在途|派送中|待收货|待收貨)$/;
+  return moving.test(status)?'toWarehouse':'';
 }
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
@@ -350,7 +353,7 @@ for(const k of PK){
 }
 const stage=k=>stages.get(normT(k.intl||''))||deliveryStage(k);
 for(const [id] of deliveryClouds){
-  const count=id==='warehouse'?PK.filter(k=>stage(k)===id).length:[...stages.values()].filter(s=>s===id).length;
+  const count=id==='toWarehouse'?PK.filter(k=>stage(k)===id).length:[...stages.values()].filter(s=>s===id).length;
   const el=$('cloud-'+id);el.textContent=count+'件';el.parentElement.setAttribute('aria-pressed',String(cloudFilter===id));
 }
 const q=PQ.toLowerCase().replace(/\s/g,''),list=PK.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else none.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${PK.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks)).join('');if(none.length)h+=`<h2 class="sech">追跡番号未登録· ${none.length}個</h2>`+none.map(k=>pkCard(k)).join('');$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>')}
