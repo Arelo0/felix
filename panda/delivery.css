@@ -67,3 +67,11 @@
 .delivery-steps {grid-column:2/-1;display:flex;justify-content:space-between;margin:2px 7px 0 0;background:linear-gradient(#d7d4c6,#d7d4c6) center/100% 2px no-repeat}
 .delivery-steps i {width:9px;height:9px;border-radius:100%;background:#ddd9cd}
 .delivery-steps .done {background:#a2ae87}
+.home-deliveries {padding-top:8px}
+.home-deliveries h2 img {width:24px;height:24px;object-fit:contain}
+.delivery-list {position:relative;border:2px solid #e0e2c9;background:linear-gradient(120deg,#fffaf0,#fcf5e8);box-shadow:0 2px 5px #75673017,inset 0 0 8px #eae6cf80}
+.delivery-peek {position:absolute;right:6px;bottom:calc(100% - 5px);width:50px;height:29px;object-fit:contain;pointer-events:none}
+.delivery-row {color:#624d37;padding:12px 4px}
+.delivery-row .delivery-steps img {width:22px;height:20px}
+.delivery-steps {align-items:center;min-height:20px}
+.delivery-note {grid-column:2/-1;color:#746650;font-size:11px}
