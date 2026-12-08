@@ -35,7 +35,7 @@ textarea{min-height:96px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="panda/delivery.css?v=packets2"></head><body>
+</style><link rel="stylesheet" href="panda/delivery.css?v=packets3"></head><body>
 <main>
 <style>
 .hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;padding:10px 14px!important;background:linear-gradient(125deg,#fffaf0,#ffe0e9);border:1px solid #f4d0d8;border-radius:26px;padding:16px;box-shadow:0 6px 16px #b7787018}
@@ -352,11 +352,15 @@ function packetSummary(k){
     const qty=Number(it.qty);
     return total+(Number.isSafeInteger(qty)&&qty>0?qty:1);
   },0);
-  const photos=k.items.map(it=>it.img||linked.find(r=>it.lensId&&r.id===it.lensId)?.photo).filter(Boolean);
+  let cover='';
+  for(const item of k.items){
+    cover=item.img||linked.find(r=>item.lensId&&r.id===item.lensId)?.photo;
+    if(cover)break;
+  }
   return `<button class="card packet-summary" data-act="pkOpen" data-id="${esc(k.id)}">
-    <span class="packet-head"><b>${esc(k.track||'番号なし')}</b><strong>計${count}点</strong></span>
-    <span class="packet-studio">${esc(shops.join('・')||'スタジオ未登録')}</span>
-    ${photos.length?`<span class="packet-photos">${photos.map(src=>`<img loading="lazy" alt="" src="${esc(src)}">`).join('')}</span>`:''}
+    <span class="packet-cover">${cover?`<img loading="lazy" alt="" src="${esc(cover)}">`:ic('bag')}</span>
+    <span class="packet-info"><b>${esc(k.track||'番号なし')}</b><small>${esc(shops.join('・')||'スタジオ未登録')}</small></span>
+    <strong class="packet-count">計${count}点</strong>
   </button>`;
 }
 function pkMini(k){const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><small>中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
