@@ -35,7 +35,7 @@ textarea{min-height:96px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="panda/delivery.css?v=peach1"></head><body>
+</style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
 .hero h1{margin:0;line-height:0}
@@ -212,10 +212,7 @@ V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button><div class="hb-row"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
-<button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><svg viewBox="173 49 437 193" role="img" aria-label="Panda Express" focusable="false">
-<defs><clipPath id="panda-letter-area"><path d="M174 80 L360 50 H475 V130 H610 V202 H414 V219 H363 V241 H236 V188 H174 Z"/></clipPath>
-<filter id="panda-letter-ink" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 0 0 4.85"/></filter></defs>
-<g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 ${homeDeliveries()}
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{refreshTracking();$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
@@ -835,7 +832,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771886';
+const BUILD='1796771887';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

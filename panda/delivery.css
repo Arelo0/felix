@@ -20,9 +20,9 @@
   -webkit-mask-image:linear-gradient(to right,#000 50%,transparent);
   mask-image:linear-gradient(to right,#000 50%,transparent);
 }
-.panda-brand {position:relative;display:block;grid-column:2;justify-self:center;width:63%;max-width:170px;min-width:0}
+.panda-brand {position:relative;display:block;grid-column:2;justify-self:center;width:96%;max-width:275px;min-width:0}
 
-.panda-brand svg {display:block;width:100%;height:auto;margin:auto}
+.panda-brand img {display:block;width:100%;height:auto;margin:auto}
 .panda-entry small {display:block;margin-top:4px;color:#58644b;font-size:13px}
 .panda-rider {grid-column:1;grid-row:1;align-self:end;justify-self:center;width:84%;max-width:160px;margin-top:-25px;margin-bottom:-2px;height:auto;pointer-events:none;transform-origin:45% 90%;filter:drop-shadow(0 2px 1px #65543826)}
 @media (prefers-reduced-motion:no-preference){
