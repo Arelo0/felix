@@ -39,12 +39,13 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
-.hero h1{margin:0;line-height:0;aspect-ratio:3.62;overflow:hidden;border-radius:22px;background:#ffe8e4}
-.hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.hero h1{margin:0;line-height:0;}
+.hero img{display:block;width:100%;height:auto}
 .hero-tools{position:absolute;right:2.6%;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
 .hero-tools button{background:#fff9fbf5;border:1px solid #edd8df;border-radius:18px;min-height:28px;padding:2px 8px;box-shadow:0 1px 4px #98586521}
 .hero-tools .love{width:36px;height:36px;padding:4px;border-radius:50%}
 .hero-tools .langb{font-size:11px}
+@media(max-width:500px){.hero-tools{flex-direction:row;right:4%;gap:3px}.hero-tools .love{width:29px;height:29px}.hero-tools .love svg{width:20px;height:20px}.hero-tools .langb{padding:2px 5px}}
 .pkmini{border-top:1px dashed #e6c9d3;padding:10px 0 4px}.pkd summary{cursor:pointer;font-weight:700;font-size:14px;padding:8px 0;color:#9a6b7c}.grp{border:2px solid #f0c6d4}.sech{font-size:15px;margin:18px 4px 6px;color:#9a6b7c}
 .g2end{align-items:end}
 .love svg{width:26px;height:26px;fill:#ef7d9f;stroke:#e0567f;stroke-width:1.2}
@@ -54,7 +55,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .fh{position:absolute;bottom:-20px;color:#f3a3bb;font-size:20px;animation:up 3.2s ease-in infinite;pointer-events:none}@keyframes up{to{transform:translateY(-340px) rotate(25deg);opacity:0}}
 .topbar{display:flex;align-items:center;gap:8px;margin:2px 0 4px}.topbar button{flex:none;background:#fff;border:1px solid var(--line);padding:8px 14px}.topbar h1{font-size:24px;margin:0}
 </style>
-<header class="hero" id="hero"><h1><img src="felix-banner.webp?v=seamless1" width="1380" height="381" alt="A LITTLE HAPPY PLACE · Felix — Squishy Studio ♡"></h1><div class="hero-tools"><button class="love" id="love" aria-label="ハート"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg></button><button class="langb notr" id="langb" aria-label="言語切り替え">Türkçe</button></div></header>
+<header class="hero" id="hero"><h1><img src="felix-banner.webp?v=outline1" width="2022" height="342" alt="A LITTLE HAPPY PLACE · Felix — Squishy Studio ♡"></h1><div class="hero-tools"><button class="love" id="love" aria-label="ハート"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg></button><button class="langb notr" id="langb" aria-label="言語切り替え">Türkçe</button></div></header>
 <div class="topbar" id="topbar" hidden><button data-go="home" aria-label="ホームへ">‹ ホーム</button><h1 id="ttl"></h1></div>
 
 <style>
@@ -859,7 +860,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771892';
+const BUILD='1796771893';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
