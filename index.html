@@ -346,6 +346,22 @@ function deliveryStage(k){
 // Personal preview links keep the number in the URL fragment, on this device.
 const previewMatch=/^#parcel=([A-Z0-9]{6,40})$/i.exec(location.hash);
 const previewNumber=previewMatch?normT(previewMatch[1]):'';
+async function importTrackingSnapshot(){
+  const match=/^#jtexpress-waiting=([A-Z0-9]{6,40})&(\d{4}-\d{2}-\d{2})$/i.exec(location.hash);
+  if(!match)return;
+  const track=normT(match[1]),day=match[2];
+  let parcel=PK.find(k=>normT(k.track)===track);
+  if(!parcel){
+    parcel={id:uid(),track,intl:'',carrier:'极兔速递',status:'',shipped:'',items:[],shots:[],created:today()};
+    PK.unshift(parcel);
+  }
+  if(!parcel.trackingWaitingOn||parcel.trackingWaitingOn<day){
+    parcel.trackingWaitingOn=day;
+    if(!parcel.carrier)parcel.carrier='极兔速递';
+    if(!await savePK())return;
+  }
+  history.replaceState(null,'',location.pathname+location.search+'#home');
+}
 function homeDeliveries(){
   const boxes=new Map(), rows=[];
   const shops=new Map();
@@ -359,6 +375,9 @@ function homeDeliveries(){
     }
     const moving=deliveryStage(k)==='toWarehouse';
     const stored=/^(倉庫保管中?|倉庫保管|倉庫到着(?:済み)?|入庫済み|已入库|已入庫|已签收|已簽收)$/.test(String(k.status||'').trim());
+    if(k.trackingWaitingOn&&!moving&&!stored){
+      rows.push({title:k.track,detail:k.carrier,stage:4,id:k.id,note:`${k.trackingWaitingOn} 確認 · 快递100で受付済み。配送通知はまだありません。`});
+    }
     if(moving||stored)rows.push({title:shops.get(normT(k.track))||k.track,detail:[k.carrier,k.track].filter(Boolean).join(' · '),stage:moving?0:1,id:k.id});
   }
   for(const packets of boxes.values()){
@@ -370,13 +389,13 @@ function homeDeliveries(){
   if(previewNumber&&!rows.some(r=>match&&(r.id===match.id||(r.intl&&normT(r.intl)===normT(match.intl))))){
     rows.push({title:previewNumber,detail:'国内便 · 試し表示',stage:3,id:match?.id});
   }
-  const labels=['倉庫へ配送中','倉庫到着','国際輸送中','試し表示'];
+  const labels=['倉庫へ配送中','倉庫到着','国際輸送中','試し表示','情報待ち'];
 
   const cards=rows.map(r=>{
     const tag=r.intl||r.id?'button':'div';
     const action=r.intl||r.id?`data-act="${r.intl?'homeBox':'pkOpen'}" data-id="${esc(r.intl||r.id)}"`:'';
     const marker=['box','home','air'][r.stage];
-    const steps=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:'<small class="delivery-note">実際の配送状況は未確認です</small>';
+    const steps=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`;
     return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><b>${esc(r.title||'荷物')}</b><small>${esc(r.detail)}</small></span><span class="delivery-state">${labels[r.stage]}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
   return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list"><img class="delivery-peek" src="panda/peek.webp" alt="">${cards||'<p class="mute">表示する配送中の荷物はありません。</p>'}</div></section>`;
@@ -421,7 +440,8 @@ for(const [id] of deliveryClouds){
 }
 const q=PQ.toLowerCase().replace(/\s/g,''),list=PK.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else none.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${PK.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks)).join('');for(const [heading,packets] of [
   ['倉庫へ配送中',none.filter(k=>stage(k)==='toWarehouse')],
-  ['日本への発送待ち',none.filter(k=>stage(k)!=='toWarehouse')]
+  ['追跡情報待ち',none.filter(k=>k.trackingWaitingOn&&!k.status&&!stage(k))],
+  ['日本への発送待ち',none.filter(k=>stage(k)!=='toWarehouse'&&!(k.trackingWaitingOn&&!k.status&&!stage(k)))]
 ]){
   if(packets.length)h+=`<h2 class="sech">${heading} · ${packets.length}個</h2>`+packets.map(packetSummary).join('');
 }$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>')}
@@ -720,7 +740,7 @@ setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!
 function love(){openM(`<div class="lovebox">${[8,22,38,55,70,86].map((x,i)=>`<span class="fh" style="left:${x}%;animation-delay:${i*.5}s">♥</span>`).join('')}<svg class="lh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg><p>いつも君のそばにいるよ、<br>愛しい人。</p><p class="sig">永遠に<br>L♥A</p><button class="pri wide" id="lovex">♡</button></div>`);$('lovex').onclick=closeM}
 $('love').onclick=love;
 /* ---------- start ---------- */
-(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})}}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
+(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})}}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}await importTrackingSnapshot();ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
 }
 </script>
 </body></html>
