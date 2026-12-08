@@ -75,3 +75,6 @@
 .delivery-row .delivery-steps img {width:22px;height:20px}
 .delivery-steps {align-items:center;min-height:20px}
 .delivery-note {grid-column:2/-1;color:#746650;font-size:11px}
+.tracking-controls {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.tracking-controls button {min-height:36px;padding:5px 10px;color:#576147;font-size:13px;background:#f7f6eb;border:1px solid #d6dcc6}
+.tracking-controls small {margin-right:auto;font-size:11px}
