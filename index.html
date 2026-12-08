@@ -35,7 +35,7 @@ textarea{min-height:96px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="panda/delivery.css?v=slim1"></head><body>
+</style><link rel="stylesheet" href="panda/delivery.css?v=summary1"></head><body>
 <main>
 <style>
 .hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;padding:10px 14px!important;background:linear-gradient(125deg,#fffaf0,#ffe0e9);border:1px solid #f4d0d8;border-radius:26px;padding:16px;box-shadow:0 6px 16px #b7787018}
@@ -215,6 +215,7 @@ V.home=()=>{return `
 <defs><clipPath id="panda-letter-area"><path d="M174 80 L360 50 H475 V130 H610 V202 H414 V219 H363 V241 H236 V188 H174 Z"/></clipPath>
 <filter id="panda-letter-ink" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 0 0 4.85"/></filter></defs>
 <g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg><small>荷物の中身</small></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+${homeDeliveries()}
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -342,6 +343,30 @@ function deliveryStage(k){
   const moving=/^(倉庫へ配送中|倉庫へ輸送中|発送済み?|発送しました|配送中|輸送中|配達中|国内配送中|集荷済み?|已发货|已發貨|卖家已发货|賣家已發貨|已揽收|已攬收|运输中|運輸中|在途|派送中|待收货|待收貨)$/;
   return moving.test(status)?'toWarehouse':'';
 }
+function homeDeliveries(){
+  const boxes=new Map(), rows=[];
+  const shops=new Map();
+  for(const r of L)if(r.track&&r.shop&&!shops.has(normT(r.track)))shops.set(normT(r.track),r.shop);
+  for(const k of PK){
+    const intl=normT(k.intl);
+    if(intl){
+      if(!boxes.has(intl))boxes.set(intl,[]);
+      boxes.get(intl).push(k);
+      continue;
+    }
+    const moving=deliveryStage(k)==='toWarehouse';
+    const stored=/^(倉庫保管中?|倉庫保管|倉庫到着(?:済み)?|入庫済み|已入库|已入庫|已签收|已簽收)$/.test(String(k.status||'').trim());
+    if(moving||stored)rows.push({title:shops.get(normT(k.track))||k.track,detail:[k.carrier,k.track].filter(Boolean).join(' · '),stage:moving?0:1,id:k.id});
+  }
+  for(const packets of boxes.values()){
+    if(packets.some(k=>deliveryStage(k)==='arrived'))continue;
+    const intl=packets[0].intl;
+    rows.unshift({title:intl,detail:`中台 · ${packets.length}パケット`,stage:2,intl});
+  }
+  const labels=['倉庫へ配送中','倉庫到着','国際輸送中'];
+  return `<section class="home-deliveries"><h2>${ic('box')}配送中のお荷物</h2><small>Felixの登録情報</small><div class="delivery-list">${rows.map(r=>`<button class="delivery-row" data-act="${r.intl?'homeBox':'pkOpen'}" data-id="${esc(r.intl||r.id)}"><img src="panda/${['box','home','air'][r.stage]}.webp" alt=""><span class="delivery-title"><b>${esc(r.title||'荷物')}</b><small>${esc(r.detail)}</small></span><span class="delivery-state">${labels[r.stage]} ›</span><span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>`<i class="${n<=r.stage?'done':''}"></i>`).join('')}</span></button>`).join('')||'<p class="mute">表示する配送中の荷物はありません。</p>'}</div></section>`;
+}
+ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
 <section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="panda/${icon}.webp" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>

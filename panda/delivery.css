@@ -54,3 +54,16 @@
 .packet-info {display:grid;gap:4px;min-width:0}
 .packet-info b,.packet-info small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .packet-count {text-align:right;white-space:nowrap;font-size:.9em;font-variant-numeric:tabular-nums}
+.home-deliveries {margin:18px 0 10px;color:#554634}
+.home-deliveries h2 {display:inline-flex;gap:6px;align-items:center;margin:0 8px 6px 0;font-size:17px}
+.home-deliveries>small {color:#706451;font-size:11px}
+.delivery-list {padding:0 10px;border:1px solid #d8dac1;border-radius:18px;background:#fffaf0}
+.delivery-row {display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:3px 8px;width:100%;padding:10px 0;text-align:left;color:inherit;background:none;border:0;border-radius:0;box-shadow:none}
+.delivery-row+.delivery-row {border-top:1px solid #e7e2d3}
+.delivery-row img {width:32px;height:32px;object-fit:contain}
+.delivery-title {display:grid;min-width:0}
+.delivery-title>* {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.delivery-state {border-radius:14px;background:#e8edd6;padding:4px 7px;font-size:11px}
+.delivery-steps {grid-column:2/-1;display:flex;justify-content:space-between;margin:2px 7px 0 0;background:linear-gradient(#d7d4c6,#d7d4c6) center/100% 2px no-repeat}
+.delivery-steps i {width:9px;height:9px;border-radius:100%;background:#ddd9cd}
+.delivery-steps .done {background:#a2ae87}
