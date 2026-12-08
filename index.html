@@ -474,6 +474,7 @@ function homeDeliveries(){
 
   const cards=rows.map(r=>{
     const track=normT(r.track);
+    const titleTag=track&&shops.get(track)===r.title?'small':'b';
     const linked=track&&L.some(product=>normT(product.track)===track||normT(product.intl)===track);
     const target=linked?'parcelProducts':r.intl?'homeBox':r.id?'pkOpen':'';
     const tag=target?'button':'div';
@@ -481,7 +482,7 @@ function homeDeliveries(){
     const marker=['box','home','air'][r.stage];
     const progress=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:r.stage===3?'':domesticProgress(r);
     const steps=progress+(!marker?`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`:'');
-    return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><b>${esc(r.title||'荷物')}</b><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
+    return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><${titleTag}>${esc(r.title||'荷物')}</${titleTag}><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
   const controls=tracking.token?`<small role="status">${esc(trackingError||('最終確認 '+new Date(tracking.checked).toLocaleString('ja-JP')))}</small><button data-act="trackingRefresh">更新</button><button data-act="${trackingError?'trackingConnect':'trackingDisconnect'}">${trackingError?'再接続':'接続解除'}</button>`:'<button data-act="trackingConnect">配送状況の自動更新を接続</button>';
   return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list"><img class="delivery-peek" src="panda/felix-peek.webp" alt="">${cards||'<p class="mute">このFelixに表示できる配送記録はまだありません。</p><button class="ghost wide" data-act="importReceipt">追跡受付を取り込む</button>'}</div><div class="tracking-controls">${controls}</div></section>`;
@@ -833,7 +834,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771889';
+const BUILD='1796771890';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
