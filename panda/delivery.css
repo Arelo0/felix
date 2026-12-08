@@ -1,0 +1,9 @@
+.panda-delivery {color:#554634;--ink:#554634;--line:#dedec6;}
+.panda-delivery .panda-header {display:block;width:100%;height:auto;border-radius:20px 20px 8px 8px}
+.panda-delivery .card {background:#fffaf0;border-color:#e4dfc8;}
+.panda-delivery .panda-tools {background:#e9ecd6 url(garden.webp) center/100% 100% no-repeat;padding-bottom:clamp(42px,9vw,66px)}
+.panda-delivery .pri {background:#788962;color:#fffdf4;}
+.panda-delivery .panda-tools button {border-color:#d4d6bd}
+.panda-delivery .grp {border-left:4px solid #a1af87}
+.panda-delivery #pandaBox summary {cursor:pointer;font-weight:700}
+.panda-delivery #pandaReview {overflow-wrap:anywhere}
