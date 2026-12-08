@@ -215,6 +215,7 @@ V.home=()=>{return `
 <defs><clipPath id="panda-letter-area"><path d="M174 80 L360 50 H475 V130 H610 V202 H414 V219 H363 V241 H236 V188 H174 Z"/></clipPath>
 <filter id="panda-letter-ink" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 -6 0 0 4.85"/></filter></defs>
 <g clip-path="url(#panda-letter-area)"><image href="panda/header.webp" width="1194" height="375" filter="url(#panda-letter-ink)"/></g></svg><small>荷物の中身</small></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="wide" data-go="stats">Yahoo!フリマの売上・利益</button>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -492,7 +493,17 @@ ACT.addShip=async()=>{if(!val('shipname').trim()||num('shipweight')<=0)return to
 ACT.delShip=async id=>{if(await ask('荷物を削除しますか？\n登録済み商品の原価は変わりません。','削除する')){S.shipments=S.shipments.filter(x=>String(x.id)!==String(id));await saveS();show('ship')}};
 
 V.stats=()=>{const m=today().slice(0,7),sold=S.items.filter(i=>i.sold&&String(i.date).startsWith(m)),a=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);const k=d.toLocaleDateString('sv-SE').slice(0,7);return{k,v:S.items.filter(x=>x.sold&&String(x.date).startsWith(k)).reduce((s,x)=>s+(+x.profit||0),0)}}),mx=Math.max(1,...a.map(x=>Math.abs(x.v)));return `<section class="card"><small>今月の販売利益（税引前・登録分）</small><div class="big">${yen(sold.reduce((s,i)=>s+(+i.profit||0),0))}</div><div class="g2" style="margin-top:8px"><div><small>販売済み</small><br><b>${sold.length}個</b></div><div><small>在庫</small><br><b>${S.items.filter(i=>!i.sold).length}個</b></div></div><div class="chart" role="img" aria-label="過去12か月の販売利益">${a.map(x=>`<div class="bc" title="${x.k}: ${yen(x.v)}"><div class="bar ${x.v<0?'neg':''}" style="height:${Math.max(2,Math.abs(x.v)/mx*72)}px"></div><small>${Number(x.k.slice(5))}月</small></div>`).join('')}</div><small>過去12か月の利益（赤は赤字）</small></section><section class="card"><h2>月別集計</h2>${field('month','対象月',m,'month')}<div id="monthly"></div></section>`};
-AFTER.stats=()=>{const p=()=>{const a=S.items.filter(i=>i.sold&&String(i.date).startsWith(val('month')));$('monthly').innerHTML=`<p>売上 ${yen(a.reduce((s,i)=>s+(+i.price||0),0))} / ${a.length}個</p><div class="big">${yen(a.reduce((s,i)=>s+(+i.profit||0),0))}</div>`};$('month').onchange=p;p()};
+AFTER.stats=()=>{
+  const paint=()=>{
+    const month=val('month');
+    const sales=S.items.filter(i=>i.sold&&String(i.date).startsWith(month)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const revenue=sales.reduce((sum,i)=>sum+(+i.price||0),0);
+    const profit=sales.reduce((sum,i)=>sum+(+i.profit||0),0);
+    $('monthly').innerHTML=`<p>売上 <b>${yen(revenue)}</b> · 販売 ${sales.length}個</p><p>利益 <b>${yen(profit)}</b></p><h3>販売履歴</h3>${sales.map(i=>`<div class="item"><div><small>${esc(i.date)}</small><br><b>${esc(i.name)}</b><br>売上 ${yen(i.price)} · 利益 ${yen(i.profit)}</div></div>`).join('')||'<p class="mute">この月の販売記録はありません。</p>'}<button class="wide" data-go="stock">商品を選んで販売を記録</button>`;
+  };
+  $('month').onchange=paint;
+  paint();
+};
 
 V.tpl=()=>`<section class="card"><button class="pri wide" data-act="tAdd">＋ 定型文を追加</button></section>${S.templates.map((t,i)=>`<section class="card"><b class="notr">${esc(t.name)}</b><p class="pre notr">${esc(t.text)}</p><div class="acts"><button class="pri" data-act="tCopy" data-id="${i}">コピー</button><button data-act="tEdit" data-id="${i}">編集</button><button class="ghost" data-act="tDel" data-id="${i}">削除</button></div></section>`).join('')}`;
 const tForm=t=>formM(t?'定型文を編集':'定型文を追加',[{id:'n',label:'タイトル',value:t?.name||''},{id:'t',label:'文章',type:'textarea',value:t?.text||''}]);
