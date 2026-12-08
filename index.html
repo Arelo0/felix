@@ -66,7 +66,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .tile{flex-direction:column;min-height:70px;border-radius:20px;border:1px solid #ffffffb0;box-shadow:0 3px 8px #ad776b14,inset 0 1px 0 #fffa;font-size:14px;gap:6px;padding:10px 6px;color:#73504c}
 .t1{background:linear-gradient(145deg,#ffe8ee,#f5cbd8)}.t2{background:linear-gradient(145deg,#fff4d9,#f7dfb9)}.t3{background:linear-gradient(145deg,#eef8e6,#d5e8cd)}.t4{background:linear-gradient(145deg,#eef6ff,#d7e5f5)}.t5{background:linear-gradient(145deg,#f7edff,#e7d8f5)}.t6{background:linear-gradient(145deg,#fff0e8,#f8d5cc)}
 .hero-act{width:100%;flex-direction:column;min-height:112px;border-radius:24px;background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);font-size:18px;box-shadow:0 6px 16px #b9708a22}
-.hero-box{background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);border-radius:24px;padding:0 10px 10px;box-shadow:0 6px 16px #b9708a22}.hero-box .hero-act{background:none;box-shadow:none;min-height:84px;gap:2px}.hb-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hb-row button{background:#fff9fb;min-height:46px;font-size:14px;border:1px solid #ffffffc0}.hb-row svg.i{width:20px;height:20px}.hb-row small{color:var(--mute);font-weight:500}
+.hero-box{position:relative;background:linear-gradient(135deg,#f9d3df,#f3c3d3 60%,#f8dccb);border-radius:24px;padding:0 10px 10px;box-shadow:0 6px 16px #b9708a22}.scan-peek{position:absolute;right:12px;top:-8px;width:52px;height:auto;pointer-events:none}.hero-box .hero-act{background:none;box-shadow:none;min-height:84px;gap:2px}.hb-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hb-row button{background:#fff9fb;min-height:46px;font-size:14px;border:1px solid #ffffffc0}.hb-row svg.i{width:20px;height:20px}.hb-row small{color:var(--mute);font-weight:500}
 .hero-act small{font-weight:500;color:#8f6069}.sect{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 2px}.sect b{font-size:15px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.stats b{display:block;font-size:20px;color:#7d5d4a}
 .search{display:flex;gap:8px;margin:10px 0}.sect{margin-top:12px!important}.search input{border-radius:16px}.search button{flex:none}
@@ -212,12 +212,11 @@ document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap')
 /* ---------- HOME ---------- */
 V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
-<div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button><div class="hb-row"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div></div>
+<div class="hero-box"><img class="scan-peek" src="panda/felix-peek.webp" alt=""><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button><div class="hb-row"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
 <button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
-${homeDeliveries()}
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
-AFTER.home=()=>{refreshTracking();$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
+AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
 
 /* ---------- LENS ---------- */
@@ -390,11 +389,11 @@ async function readTrackedParcels(token){
 }
 function repaintTracking(){
   const panel=document.querySelector('.home-deliveries');
-  if(cur==='home'&&panel)panel.outerHTML=homeDeliveries();
+  if(cur==='pkg'&&panel)panel.outerHTML=packageDeliveries();
   if(cur==='pkg'&&$('plist'))paintPk();
 }
 async function refreshTracking(force=false){
-  if(!ready||!['home','pkg'].includes(cur)||document.hidden||trackingBusy||!tracking.token||(!force&&Date.now()-tracking.checked<60000))return;
+  if(!ready||cur!=='pkg'||document.hidden||trackingBusy||!tracking.token||(!force&&Date.now()-tracking.checked<60000))return;
   const token=tracking.token;
   trackingBusy=true;
   try{
@@ -407,7 +406,7 @@ async function refreshTracking(force=false){
   finally{trackingBusy=false;repaintTracking()}
 }
 ACT.trackingConnect=()=>{
-  openM(`<h2>配送状況の自動更新</h2><p>申込み済みの荷物をホームに表示します。合言葉はこのFelixに保存されます。</p><form id="trackingForm"><label>追跡の合言葉<input type="password" id="trackingToken" autocomplete="current-password" required></label><p id="trackingMessage" role="status"></p><button class="pri wide">接続する</button></form><button class="ghost wide" id="trackingClose">閉じる</button>`);
+  openM(`<h2>配送状況の自動更新</h2><p>申込み済みの荷物をPanda Expressに表示します。合言葉はこのFelixに保存されます。</p><form id="trackingForm"><label>追跡の合言葉<input type="password" id="trackingToken" autocomplete="current-password" required></label><p id="trackingMessage" role="status"></p><button class="pri wide">接続する</button></form><button class="ghost wide" id="trackingClose">閉じる</button>`);
   $('trackingClose').onclick=closeM;
   $('trackingForm').onsubmit=async e=>{
     e.preventDefault();
@@ -440,7 +439,7 @@ function domesticProgress(row){
   const step=row.stage===4?0:domesticStep(state);
   return `<span class="domestic-route"><small>スタジオ → 中台倉庫</small><span class="domestic-stops">${labels.map((label,n)=>`<span class="stop ${step!==null&&n<=step?'reached':''}" ${n===step?'aria-current="step"':''}><i></i>${label}</span>`).join('')}</span></span>`;
 }
-function homeDeliveries(){
+function packageDeliveries(){
   const boxes=new Map(), rows=[];
   const live=new Map(tracking.parcels.map(p=>[p.number,p]));
   const shops=new Map();
@@ -491,7 +490,7 @@ function homeDeliveries(){
     return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><${titleTag}>${esc(r.title||'荷物')}</${titleTag}><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
   const controls=tracking.token?`<small role="status">${esc(trackingError||('最終確認 '+new Date(tracking.checked).toLocaleString('ja-JP')))}</small><button data-act="trackingRefresh">更新</button><button data-act="${trackingError?'trackingConnect':'trackingDisconnect'}">${trackingError?'再接続':'接続解除'}</button>`:'<button data-act="trackingConnect">配送状況の自動更新を接続</button>';
-  return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list"><img class="delivery-peek" src="panda/felix-peek.webp" alt="">${cards||'<p class="mute">このFelixに表示できる配送記録はまだありません。</p><button class="ghost wide" data-act="importReceipt">追跡受付を取り込む</button>'}</div><div class="tracking-controls">${controls}</div></section>`;
+  return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list">${cards||'<p class="mute">このFelixに表示できる配送記録はまだありません。</p><button class="ghost wide" data-act="importReceipt">追跡受付を取り込む</button>'}</div><div class="tracking-controls">${controls}</div></section>`;
 }
 let selectedParcelTrack='';
 ACT.parcelProducts=track=>{
@@ -512,7 +511,7 @@ ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
 <section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="panda/${icon}.webp" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
 <form id="pandaBox" class="card"><details><summary>中台の明細を貼って箱にまとめる</summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form>
-<div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div></div>`;
+<div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div>${packageDeliveries()}</div>`;
 function pkCard(k,extra=''){const id=esc(k.id),sh=(k.shots||[]).length;return `<article class="card pkc"><div class="row" style="align-items:flex-start"><div style="flex:1;cursor:pointer" data-act="pkOpen" data-id="${id}"><small>パケットID</small><h3 style="font-size:20px;letter-spacing:.02em;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</h3>${k.intl?`<small>追跡番号 <b>${esc(k.intl)}</b></small><br>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped),k.kg&&(k.kg+'kg')].filter(Boolean).map(esc).join(' · ')}</small>${extra}</div><button class="ghost" style="flex:none;min-height:38px" data-act="pkCopy" data-id="${id}">コピー</button></div><button class="wide pkopen" data-act="pkOpen" data-id="${id}">中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}　見る ▶</button><div class="pgrid">${k.items.map(it=>`<figure>${it.img?`<img class="zoom" src="${it.img}" alt="">`:`<div class="thumb">${ic('bag')}</div>`}<figcaption>${esc(it.jp||it.name)}${it.qty&&+it.qty>1?' ×'+esc(it.qty):''}</figcaption></figure>`).join('')}</div><div class="acts"><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></article>`}
 function packetSummary(k){
   const track=normT(k.track);
@@ -860,7 +859,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771894';
+const BUILD='1796771895';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
