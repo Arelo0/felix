@@ -35,7 +35,7 @@ textarea{min-height:96px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="panda/delivery.css?v=sync1"></head><body>
+</style><link rel="stylesheet" href="panda/delivery.css?v=route1"></head><body>
 <main>
 <style>
 .hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;padding:10px 14px!important;background:linear-gradient(125deg,#fffaf0,#ffe0e9);border:1px solid #f4d0d8;border-radius:26px;padding:16px;box-shadow:0 6px 16px #b7787018}
@@ -425,6 +425,16 @@ ACT.trackingRefresh=()=>refreshTracking(true);
 ACT.trackingDisconnect=async()=>{await put(trackingStore,null);tracking={token:'',parcels:[],checked:0};trackingError='';repaintTracking()};
 setInterval(()=>refreshTracking(),300000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTracking()});
+function domesticProgress(row){
+  const labels=['追跡受付','集荷','輸送中','倉庫到着'];
+  const state=String(row.label||'').trim();
+  let step=null;
+  if(row.stage===4||/^(情報待ち|受付済み|購読受付済み|追跡受付済み|已订阅)$/.test(state))step=0;
+  else if(/^(集荷|集荷済み?|引受|引受済み?|已揽收|揽收|揽件)$/.test(state))step=1;
+  else if(/^(輸送中|配送中|配達中|配達に向けて出発|在途|运输中|派件|派送中)$/.test(state))step=2;
+  else if(/^(倉庫到着|配達完了|配達済み?|受取済み?|署名済み?|签收|已签收)$/.test(state))step=3;
+  return `<span class="domestic-route"><small>スタジオ → 中台倉庫</small><span class="domestic-stops">${labels.map((label,n)=>`<span class="stop ${step!==null&&n<=step?'reached':''}" ${n===step?'aria-current="step"':''}><i></i>${label}</span>`).join('')}</span></span>`;
+}
 function homeDeliveries(){
   const boxes=new Map(), rows=[];
   const live=new Map(tracking.parcels.map(p=>[p.number,p]));
@@ -467,7 +477,8 @@ function homeDeliveries(){
     const tag=r.intl||r.id?'button':'div';
     const action=r.intl||r.id?`data-act="${r.intl?'homeBox':'pkOpen'}" data-id="${esc(r.intl||r.id)}"`:'';
     const marker=['box','home','air'][r.stage];
-    const steps=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`;
+    const progress=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:r.stage===3?'':domesticProgress(r);
+    const steps=progress+(!marker?`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`:'');
     return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><b>${esc(r.title||'荷物')}</b><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
   const controls=tracking.token?`<small role="status">${esc(trackingError||('最終確認 '+new Date(tracking.checked).toLocaleString('ja-JP')))}</small><button data-act="trackingRefresh">更新</button><button data-act="${trackingError?'trackingConnect':'trackingDisconnect'}">${trackingError?'再接続':'接続解除'}</button>`:'<button data-act="trackingConnect">配送状況の自動更新を接続</button>';
@@ -806,7 +817,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771882';
+const BUILD='1796771883';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

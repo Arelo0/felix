@@ -78,3 +78,11 @@
 .tracking-controls {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
 .tracking-controls button {min-height:36px;padding:5px 10px;color:#576147;font-size:13px;background:#f7f6eb;border:1px solid #d6dcc6}
 .tracking-controls small {margin-right:auto;font-size:11px}
+.domestic-route {grid-column:1/-1;display:grid;gap:5px;margin:4px 0;color:#665a49;text-align:left}
+.domestic-route>small {font-size:12px}
+.domestic-stops {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.domestic-stops .stop {position:relative;display:grid;justify-items:center;gap:3px;font-size:11px;color:#786f61}
+.domestic-stops .stop:not(:first-child)::before {content:"";position:absolute;top:5px;right:50%;width:100%;height:2px;background:#dad5c8}
+.domestic-stops .stop i {position:relative;z-index:1;width:11px;height:11px;box-sizing:border-box;border:2px solid #d5d0c2;border-radius:50%;background:#fbf6e9}
+.domestic-stops .reached i,.domestic-stops .reached::before {border-color:#89976b;background:#89976b}
+.domestic-stops .stop[aria-current] {font-weight:bold;color:#52623e}
