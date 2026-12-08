@@ -203,7 +203,7 @@ const GROUP={home:'home',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
 function show(v){if(!V[v])v='home';cur=v;if(!ready)return;$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
-addEventListener('hashchange',()=>{show(location.hash.slice(1)||'home');scrollTo(0,0)});
+addEventListener('hashchange',async()=>{if(!ready)return;await importTrackingSnapshot();show(location.hash.slice(1)||'home');scrollTo(0,0)});
 document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap');if(nt){e.preventDefault();const el=$(nt.dataset.for);if(!el)return;const f=await formM('数値を入力',[{id:'v',label:`${el.min} 〜 ${el.max} の数字`,type:'number',value:el.value}]);if(!f||f.v===''||!Number.isFinite(+f.v))return;el.value=Math.max(+el.min,Math.min(+el.max,+f.v));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}const a=e.target.closest('[data-act]');if(a&&!a.disabled){ACT[a.dataset.act]?.(a.dataset.id,a,e);return}const z=e.target.closest('img.zoom');if(z)zOpen(z.src)});
 
 /* ---------- HOME ---------- */
@@ -346,22 +346,33 @@ function deliveryStage(k){
 // Personal preview links keep the number in the URL fragment, on this device.
 const previewMatch=/^#parcel=([A-Z0-9]{6,40})$/i.exec(location.hash);
 const previewNumber=previewMatch?normT(previewMatch[1]):'';
-async function importTrackingSnapshot(){
-  const match=/^#jtexpress-waiting=([A-Z0-9]{6,40})&(\d{4}-\d{2}-\d{2})$/i.exec(location.hash);
-  if(!match)return;
+async function importTrackingSnapshot(hash=location.hash){
+  const match=/^#jtexpress-waiting=([A-Z0-9]{6,40})[&/](\d{4}-\d{2}-\d{2})$/i.exec(hash);
+  if(!match)return false;
   const track=normT(match[1]),day=match[2];
-  let parcel=PK.find(k=>normT(k.track)===track);
-  if(!parcel){
-    parcel={id:uid(),track,intl:'',carrier:'极兔速递',status:'',shipped:'',items:[],shots:[],created:today()};
-    PK.unshift(parcel);
-  }
-  if(!parcel.trackingWaitingOn||parcel.trackingWaitingOn<day){
-    parcel.trackingWaitingOn=day;
-    if(!parcel.carrier)parcel.carrier='极兔速递';
-    if(!await savePK())return;
+  const index=PK.findIndex(k=>normT(k.track)===track);
+  const previous=PK[index];
+  if(!previous?.trackingWaitingOn||previous.trackingWaitingOn<day){
+    const parcel={...(previous||{id:uid(),track,intl:'',status:'',shipped:'',items:[],shots:[],created:today()}),
+      carrier:previous?.carrier||'极兔速递',trackingWaitingOn:day};
+    if(previous)PK[index]=parcel;else PK.unshift(parcel);
+    if(!await savePK()){
+      if(previous)PK[index]=previous;else PK=PK.filter(k=>k!==parcel);
+      return false;
+    }
   }
   history.replaceState(null,'',location.pathname+location.search+'#home');
+  return true;
 }
+ACT.importReceipt=async()=>{
+  const f=await formM('追跡受付を取り込む',[{id:'link',label:'受付状況の反映リンク',type:'url'}]);
+  if(!f)return;
+  try{
+    const url=new URL(f.link.trim());
+    if(url.origin!==location.origin||url.pathname!==location.pathname||!/^#jtexpress-waiting=/.test(url.hash))return toast('Felixの受付状況の反映リンクを貼ってね');
+    if(await importTrackingSnapshot(url.hash)){show('home');toast('このFelixに保存しました')}
+  }catch{toast('リンクを確認してね')}
+};
 function homeDeliveries(){
   const boxes=new Map(), rows=[];
   const shops=new Map();
@@ -398,7 +409,7 @@ function homeDeliveries(){
     const steps=marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`;
     return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><b>${esc(r.title||'荷物')}</b><small>${esc(r.detail)}</small></span><span class="delivery-state">${labels[r.stage]}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
-  return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list"><img class="delivery-peek" src="panda/peek.webp" alt="">${cards||'<p class="mute">表示する配送中の荷物はありません。</p>'}</div></section>`;
+  return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list"><img class="delivery-peek" src="panda/peek.webp" alt="">${cards||'<p class="mute">このFelixに表示できる配送記録はまだありません。</p><button class="ghost wide" data-act="importReceipt">追跡受付を取り込む</button>'}</div></section>`;
 }
 ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
@@ -733,7 +744,7 @@ if(LANG==='tr'){document.documentElement.lang='tr';trObs.observe(document.body,{
 $('langb').textContent=LANG==='tr'?'日本語':'Türkçe';
 $('langb').onclick=()=>{const n=LANG==='tr'?'ja':'tr';try{localStorage.setItem('felixLang',n)}catch(e){}if(n==='tr'){LANG='tr';document.documentElement.lang='tr';$('langb').textContent='日本語';trPass(document.body);trObs.observe(document.body,{childList:true,subtree:true,characterData:true})}else location.reload()};
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796712564';
+const BUILD='1796771881';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent=LANG==='tr'?'Yeni sürüm var ♡ Güncellemek için dokun':'新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
