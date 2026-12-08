@@ -7,3 +7,6 @@
 .panda-delivery .grp {border-left:4px solid #a1af87}
 .panda-delivery #pandaBox summary {cursor:pointer;font-weight:700}
 .panda-delivery #pandaReview {overflow-wrap:anywhere}
+.panda-entry {display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;padding:8px 14px;color:#554634;background:#eef0db;border:1px solid #dce1c6;border-radius:20px;font-size:21px;line-height:1.2}
+.panda-entry small {display:block;margin-top:3px;color:#5c6651;font-size:13px}
+.panda-face {width:55px;height:43px;flex:none;background:url(garden.webp) left bottom / 630% auto no-repeat;mask-image:radial-gradient(ellipse closest-side,#000 78%,transparent 100%)}
