@@ -14,12 +14,24 @@
   overflow:visible;color:#544632;border:1px solid #cfd6b7;border-radius:22px;
   background:linear-gradient(150deg,#f6f4df,#e5ebcd);font-size:clamp(18px,5vw,26px);line-height:1.15;
 }
-.panda-brand {display:block;grid-column:2;width:100%;min-width:0}
+.panda-entry::before {
+  content:"";position:absolute;left:29%;right:1%;bottom:2%;height:28%;pointer-events:none;
+  background:url(rainbow.svg) center/100% 100% no-repeat;opacity:.7;transform-origin:left center;
+  -webkit-mask-image:linear-gradient(to right,#000 50%,transparent);
+  mask-image:linear-gradient(to right,#000 50%,transparent);
+}
+.panda-brand {position:relative;display:block;grid-column:2;justify-self:center;width:75%;max-width:184px;min-width:0}
+
 .panda-brand svg {display:block;width:100%;height:auto;margin:auto}
 .panda-entry small {display:block;margin-top:4px;color:#58644b;font-size:13px}
 .panda-rider {grid-column:1;grid-row:1;align-self:end;width:100%;margin-top:-25px;margin-bottom:-2px;height:auto;pointer-events:none;transform-origin:45% 90%;filter:drop-shadow(0 2px 1px #65543826)}
 @media (prefers-reduced-motion:no-preference){
   .panda-rider {animation:panda-ride 2.4s ease-in-out infinite}
+  .panda-entry::before {animation:panda-trail 2.4s ease-in-out infinite}
+  @keyframes panda-trail {
+    0%,100% {transform:scaleX(.85);opacity:.55}
+    50% {transform:scaleX(1);opacity:.8}
+  }
   @keyframes panda-ride {
     0%,100% {transform:translate(1px,0)}
     25% {transform:translate(-2px,-2px) rotate(-1deg)}
