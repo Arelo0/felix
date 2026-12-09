@@ -72,7 +72,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 
 <style>
 .tiles.home-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.5vw,9px)}
-.home-shortcuts .tile{min-width:0;padding-inline:2px;font-size:clamp(12px,3.4vw,14px)}
+.home-shortcuts .purchase-shortcut{background:linear-gradient(145deg,#fff6e4,#f4dfb9)}.home-shortcuts .tile{min-width:0;padding-inline:2px;font-size:clamp(12px,3.4vw,14px)}
 .sect.home-count{justify-content:flex-end}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px 0}
 .tile{flex-direction:column;min-height:70px;border-radius:20px;border:1px solid #ffffffb0;box-shadow:0 3px 8px #ad776b14,inset 0 1px 0 #fffa;font-size:14px;gap:6px;padding:10px 6px;color:#73504c}
@@ -226,7 +226,7 @@ V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
-<button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile purchase-shortcut" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -1097,7 +1097,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772010';
+const BUILD='1796772110';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
