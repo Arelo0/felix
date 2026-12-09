@@ -1008,11 +1008,26 @@ function purchaseGrams(value){
   const m=String(value||'').normalize('NFKC').trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|克|千克|グラム)$/i);
   return m?Number(m[1])*(/^(kg|千克)$/i.test(m[2])?1000:1):'';
 }
+function xianyuRecord(p){
+  return [p.shop,p.name,p.jp].some(s=>/[闲閑閒][鱼魚]|xianyu/i.test(String(s||'').normalize('NFKC').replace(/\s+/g,'')));
+}
+function setSaleHistory(id){
+  const lines=S.items.filter(s=>s.sold).flatMap(s=>s.lines||[]).filter(l=>l.productId===id&&l.setSize);
+  return {size:lines.at(-1)?.setSize||0,sold:lines.reduce((sum,l)=>sum+l.qty,0)};
+}
+function setSaleOptions(p,history){
+  if(!xianyuRecord(p))return '';
+  return `<label>販売方法<select data-set-mode><option value="whole">通常の販売</option><option value="piece" ${history.size?'selected':''}>セットの中から1点売れた</option></select></label>
+    <div data-set-fields hidden><label>セットの総点数<input data-set-size type="number" min="1" step="1" inputmode="numeric" value="${history.size||''}" placeholder="例：6" ${history.size?'readonly':''}></label>
+    <label>売れた子の名前（任意）<input data-member placeholder="例：白いうさぎ"></label><p data-set-note></p></div>`;
+}
+
 function saleProductRow(p){
+  const history=setSaleHistory(p.id);
   const id=esc(p.id),photo=p.photo||p.source;
   const matched=purchaseShipment(p);
-  return `<article class="card" data-sale-product="${id}"><label class="sale-choice"><input type="checkbox" data-pick>${photo?`<img class="thumb" loading="lazy" src="${esc(photo)}" alt="">`:''}<span><small>${esc(p.shop)}</small><br>${esc(p.jp||p.name)}</span></label>
-  <fieldset data-line hidden disabled style="border:0;padding:0;margin:0"><div class="g2"><label>販売点数<input data-qty type="number" min="1" step="1" value="1"></label><label>仕入単価（元）<input data-unit type="number" min="0" step="any" value="${esc(p.price)}"></label></div>
+  return `<article class="card" data-sale-product="${id}"><label class="sale-choice"><input type="checkbox" data-pick>${photo?`<img class="thumb" loading="lazy" src="${esc(photo)}" alt="">`:''}<span><small>${esc(p.shop)}</small><br>${esc(p.jp||p.name)}${history.size?`<br><small>販売済み ${history.sold}点 · 残り ${Math.max(0,history.size-history.sold)}点</small>`:''}</span></label>
+  <fieldset data-line hidden disabled style="border:0;padding:0;margin:0">${setSaleOptions(p,history)}<div class="g2"><label data-sale-qty-label>販売点数<input data-qty type="number" min="1" step="1" value="1"></label><label><span data-unit-label>仕入単価（元）</span><input data-unit type="number" min="0" step="any" value="${esc(p.price)}"></label></div>
   <label>海外送料の箱<select data-box><option value="">標準送料（${esc(S.settings.kg)}円/kg）</option>${S.shipments.map(s=>`<option value="${esc(s.id)}" ${matched===s?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
   <small data-split></small><label data-weight-label>1点の重さ（g）<input data-grams type="number" min="0" step="any" placeholder="実測または推定重量" value="${purchaseGrams(p.weight)}"></label></fieldset></article>`;
 }
@@ -1071,13 +1086,20 @@ function saleFromForm(form){
   for(const row of form.querySelectorAll('[data-sale-product]')){
     if(!row.querySelector('[data-pick]').checked)continue;
     const read=k=>row.querySelector('[data-'+k+']').value;
-    const p=byId(row.dataset.saleProduct),qty=Number(read('qty')),unit=Number(read('unit')),grams=Number(read('grams'));
+    const p=byId(row.dataset.saleProduct);
+    const split=row.querySelector('[data-set-mode]')?.value==='piece';
+    const qty=split?1:Number(read('qty')),size=split?Number(read('set-size')):1;
+    const history=setSaleHistory(row.dataset.saleProduct);
+    if(split&&(!Number.isSafeInteger(size)||size<=history.sold||(history.size&&history.size!==size)))return;
+    if(!split&&history.sold)return;
+    const unit=Number(read('unit'))/size,grams=Number(read('grams'));
     if(!p||!Number.isInteger(qty)||qty<1||!read('unit')||!Number.isFinite(unit)||unit<0)return;
     const box=S.shipments.find(s=>String(s.id)===read('box'));
     const pieces=allocatedPieces(box);
     if(!pieces&&!(grams>0))return;
-    const freight=qty*(pieces?box.cost/pieces:grams/1000*(box?box.cost/box.weight:S.settings.kg));
-    lines.push({productId:p.id,name:p.jp||p.name,qty,unit,grams:pieces?null:grams,boxPieces:pieces,shipment:box?.id||null,freight});
+    const freight=qty*(pieces?box.cost/pieces:grams/1000*(box?box.cost/box.weight:S.settings.kg))/size;
+    const parent=p.jp||p.name,member=split?(read('member').trim()||('セット内の'+(history.sold+1)+'点目')):'';
+    lines.push({productId:p.id,name:split?parent+' ／ '+member:parent,...(split?{setSize:size,member}:{}),qty,unit,grams:pieces?null:grams,boxPieces:pieces,shipment:box?.id||null,freight});
   }
   const net=!$('saleNet').hidden;
   if(!lines.length||num('saleRate')<=0||!val('saleDay'))return;
@@ -1111,6 +1133,20 @@ AFTER.photoSale=()=>{
       status.textContent=rows.length?`${rows.length}件読み取りました。登録する取引を選び、日付・売上金と商品を確認してね。`:'取引を読み取れませんでした。商品名・日付・売上金が写った一覧を選んでね。';
     }catch(e){status.textContent=e.message}finally{file.disabled=false;file.value=''}
   };
+  function updateSet(row){
+    const mode=row.querySelector('[data-set-mode]');
+    if(!mode)return;
+    const history=setSaleHistory(row.dataset.saleProduct),split=mode.value==='piece';
+    mode.options[0].disabled=history.sold>0;
+    row.querySelector('[data-set-fields]').hidden=!split;
+    row.querySelector('[data-sale-qty-label]').hidden=split;
+    row.querySelector('[data-qty]').disabled=split;
+    row.querySelector('[data-set-size]').disabled=!split;
+    row.querySelector('[data-unit-label]').textContent=split?'セットの仕入れ総額（元）':'仕入単価（元）';
+    row.querySelector('[data-weight-label]').firstChild.textContent=split?'セット全体の重さ（g）':'1点の重さ（g）';
+    const size=Number(row.querySelector('[data-set-size]').value),total=Number(row.querySelector('[data-unit]').value);
+    row.querySelector('[data-set-note]').textContent=size>0?(history.sold>=size?'全点販売済みです。':`残り ${size-history.sold}点 · この子の仕入原価 ${Number((total/size).toFixed(3))}元。セット分の海外送料も${size}点で均等に割ります。`):'最初にセットの総点数を入力してね。';
+  }
   function updateFreight(row){
     const box=S.shipments.find(s=>String(s.id)===row.querySelector('[data-box]').value);
     const pieces=allocatedPieces(box);
@@ -1118,8 +1154,8 @@ AFTER.photoSale=()=>{
     row.querySelector('[data-grams]').disabled=!!pieces;
     row.querySelector('[data-split]').textContent=pieces?pieceFreightText(box,pieces):'箱の点数が未登録のため重量で計算';
   }
-  form.querySelectorAll('[data-sale-product]').forEach(updateFreight);
-  form.oninput=e=>{if(e.target.matches('[data-box]'))updateFreight(e.target.closest('article'));if(e.target.matches('[data-pick]')){const fields=e.target.closest('article').querySelector('[data-line]');fields.disabled=fields.hidden=!e.target.checked}update()};
+  form.querySelectorAll('[data-sale-product]').forEach(row=>{updateSet(row);updateFreight(row)});
+  form.oninput=e=>{if(e.target.matches('[data-set-mode],[data-set-size],[data-unit]'))updateSet(e.target.closest('article'));if(e.target.matches('[data-box]'))updateFreight(e.target.closest('article'));if(e.target.matches('[data-pick]')){const fields=e.target.closest('article').querySelector('[data-line]');fields.disabled=fields.hidden=!e.target.checked}update()};
   let saving=false;
   form.onsubmit=async e=>{e.preventDefault();const sale=saleFromForm(form);if(!sale||saving)return;saving=true;
     if(sale.netReceipt){
@@ -1132,7 +1168,7 @@ AFTER.photoSale=()=>{
       if(sale.netReceipt&&receipts.length>1){
         picker.selectedOptions[0].disabled=true;
         if([...picker.options].some(o=>o.value&&!o.disabled)){
-          form.reset();form.querySelectorAll('[data-line]').forEach(f=>f.hidden=f.disabled=true);form.querySelectorAll('[data-sale-product]').forEach(updateFreight);chooseReceipt();saving=false;status.textContent='1件保存しました。次の取引を選べます。';window.scrollTo(0,0);return
+          form.reset();for(const row of form.querySelectorAll('[data-sale-product]')){row.outerHTML=saleProductRow(byId(row.dataset.saleProduct))}form.querySelectorAll('[data-sale-product]').forEach(row=>{updateSet(row);updateFreight(row)});chooseReceipt();saving=false;status.textContent='1件保存しました。次の取引を選べます。';window.scrollTo(0,0);return
         }
       }
       go('stats');toast('販売を1件記録しました ♡')
@@ -1312,7 +1348,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796773010';
+const BUILD='1796773110';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
