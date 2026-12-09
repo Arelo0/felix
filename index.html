@@ -1296,7 +1296,34 @@ ACT.erasePhoto=i=>{
  const around=(i,fn)=>{const col=i%w;if(col)fn(i-1);if(col+1<w)fn(i+1);if(i>=w)fn(i-w);if(i+w<w*h)fn(i+w)};
  for(let i=0;i<state.length;i++)if(state[i]===1)around(i,j=>{if(!state[j]&&state[i]===1){state[i]=2;queue[end++]=i}});
  if(!end)return false;
- for(let head=0;head<end;){const stop=end;for(let t=head;t<stop;t++){const i=queue[t];let n=0,R=0,G=0,B=0;around(i,j=>{if(!state[j]){n++;R+=arr[j*4];G+=arr[j*4+1];B+=arr[j*4+2]}});arr[i*4]=R/n;arr[i*4+1]=G/n;arr[i*4+2]=B/n}
+ // Find an intact nearby patch whose border texture matches this stroke.
+ const src=before.data,iw=c.width,ih=c.height,samples=[];
+ for(let n=0;n<end;n+=Math.max(1,Math.ceil(end/96))){
+  const q=queue[n];around(q,j=>{if(!state[j])samples.push([ax+j%w,ay+Math.floor(j/w)])})
+ }
+ let donor=null,best=Infinity;
+ for(const distance of [1,1.5,2.2,3.2])for(let angle=0;angle<24;angle++){
+  const u=Math.cos(angle*Math.PI/12),v=Math.sin(angle*Math.PI/12);
+  const len=distance*Math.min((w+1)/Math.max(.001,Math.abs(u)),(h+1)/Math.max(.001,Math.abs(v)));
+  const dx=Math.round(u*len),dy=Math.round(v*len);
+  if(ax+dx<0||ay+dy<0||ax+w+dx>iw||ay+h+dy>ih)continue;
+  let error=0;const sum=[0,0,0];
+  for(const [px,py] of samples){const t=(py*iw+px)*4,d=t+(dy*iw+dx)*4;
+   for(let ch=0;ch<3;ch++){const delta=src[t+ch]-src[d+ch];sum[ch]+=delta;error+=delta*delta}
+  }
+  error=(error-.7*sum.reduce((total,k)=>total+k*k,0)/samples.length)/samples.length+.04*len;
+  if(error<best){best=error;donor=(dy*iw+dx)*4}
+ }
+ // Interpolate the color difference at the seam while retaining the donor's grain.
+ const deltaField=donor===null?null:new Float32Array(w*h*3);
+ if(deltaField)for(let j=0;j<w*h;j++)if(!state[j]){
+  const t=((ay+Math.floor(j/w))*iw+ax+j%w)*4;
+  for(let ch=0;ch<3;ch++)deltaField[j*3+ch]=src[t+ch]-src[t+donor+ch]
+ }
+ for(let head=0;head<end;){const stop=end;for(let t=head;t<stop;t++){const i=queue[t];let n=0,R=0,G=0,B=0;around(i,j=>{if(!state[j]){n++;R+=arr[j*4];G+=arr[j*4+1];B+=arr[j*4+2]}});if(deltaField){
+  const t=((ay+Math.floor(i/w))*iw+ax+i%w)*4+donor;
+  for(let ch=0;ch<3;ch++){let sum=0;around(i,j=>{if(!state[j])sum+=deltaField[j*3+ch]});deltaField[i*3+ch]=sum/n;arr[i*4+ch]=src[t+ch]+sum/n}
+ }else{arr[i*4]=R/n;arr[i*4+1]=G/n;arr[i*4+2]=B/n}}
  for(;head<stop;head++){const i=queue[head];state[i]=0;around(i,j=>{if(state[j]===1){state[j]=2;queue[end++]=j}})}}
  for(let i=0;i<state.length;i++){const a=alpha[i*4+3]/255;if(a>0&&a<1){const k=((ay+Math.floor(i/w))*c.width+ax+i%w)*4;for(let ch=0;ch<3;ch++)arr[i*4+ch]=a*arr[i*4+ch]+(1-a)*before.data[k+ch]}}
  x.putImageData(out,ax,ay);return true
