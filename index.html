@@ -40,7 +40,13 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .box-status{display:flex;gap:3px;padding:3px;margin:8px 0;background:#f3eee2;border-radius:16px}.box-status button{flex:1;min-height:40px;background:transparent;box-shadow:none;border:0;color:#655844}.box-status button[aria-pressed=true]{opacity:1;background:#dce7ce;color:#34492e;font-weight:700;border-radius:13px}
 .opening-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:10px 2px 7px}.opening-summary span{font-size:13px}.opening-summary .has-hold{background:#ffecd6;color:#79431e;border-radius:12px;padding:3px 9px}
 .panda-entry .panda-heart{position:absolute;pointer-events:none;height:auto;fill:#ffe9e061;stroke:#e9a79d;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.panda-heart.heart-big{left:36%;top:9%;width:clamp(14px,3.6vw,20px);transform:rotate(-16deg)}.panda-heart.heart-small{right:8%;top:10%;width:clamp(10px,2.7vw,15px);transform:rotate(14deg)}
-.intl-route .domestic-stops{grid-template-columns:repeat(3,minmax(0,1fr))}.intl-route .domestic-stops .stop{font-size:13px}.intl-route .stop[aria-current] i{box-shadow:0 0 0 3px #e9c6ce}
+.intl-route .domestic-stops{grid-template-columns:repeat(3,minmax(0,1fr))}.intl-route .domestic-stops .stop{font-size:13px}
+.domestic-route .domestic-stops{padding-top:5px}
+.domestic-route .stop{row-gap:8px}
+.domestic-route .stop[aria-current] i{border:0;background:transparent}
+.domestic-route .stop[aria-current] i>*{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:23px;height:23px;object-fit:contain}
+.domestic-route .stop[aria-current] svg{fill:#fbd9c0;stroke:#845f54;stroke-width:1.7}
+
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -492,8 +498,8 @@ function domesticStep(state){
 function domesticProgress(row){
   const labels=['追跡受付','集荷','輸送中','倉庫到着'];
   const state=String(row.label||'').trim();
-  const step=row.stage===4?0:domesticStep(state);
-  return `<span class="domestic-route"><small>スタジオ → 中台倉庫</small><span class="domestic-stops">${labels.map((label,n)=>`<span class="stop ${step!==null&&n<=step?'reached':''}" ${n===step?'aria-current="step"':''}><i></i>${label}</span>`).join('')}</span></span>`;
+  const step=row.stage===4?0:row.stage===0?2:row.stage===1?3:domesticStep(state);
+  return `<span class="domestic-route"><small>スタジオ → 中台倉庫</small><span class="domestic-stops">${labels.map((label,n)=>`<span class="stop ${step!==null&&n<=step?'reached':''}" ${n===step?'aria-current="step"':''}><i aria-hidden="true">${n===step?ic('truck'):''}</i>${label}</span>`).join('')}</span></span>`;
 }
 function packageDeliveries(){
   const boxes=new Map(), rows=[];
@@ -540,9 +546,8 @@ function packageDeliveries(){
     const target=linked?'parcelProducts':r.intl?'homeBox':r.id?'pkOpen':'';
     const tag=target?'button':'div';
     const action=target?`data-act="${target}" data-id="${esc(linked?track:r.intl||r.id)}"`:'';
-    const marker=['box','home','air'][r.stage];
-    const progress=r.stage===2?`<span class="domestic-route intl-route"><small>中台倉庫 → 日本</small><span class="domestic-stops"><span class="stop reached"><i></i>中台倉庫</span><span class="stop reached" aria-current="step"><i></i>国際輸送中</span><span class="stop"><i></i>日本で受取</span></span></span>`:marker?`<span class="delivery-steps" aria-hidden="true">${[0,1,2,3].map(n=>n===r.stage?`<img src="panda/${marker}.webp" alt="">`:`<i class="${n<r.stage?'done':''}"></i>`).join('')}</span>`:r.stage===3?'':domesticProgress(r);
-    const steps=progress+(!marker?`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`:'');
+    const progress=r.stage===2?`<span class="domestic-route intl-route"><small>中台倉庫 → 日本</small><span class="domestic-stops"><span class="stop reached"><i></i>中台倉庫</span><span class="stop reached" aria-current="step"><i><img src="panda/air.webp" alt=""></i>国際輸送中</span><span class="stop"><i></i>日本で受取</span></span></span>`:r.stage===3?'':domesticProgress(r);
+    const steps=progress+(r.stage>=3?`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`:'');
     return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><${titleTag}>${esc(r.title||'荷物')}</${titleTag}><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
   }).join('');
   const controls=tracking.token?`<small role="status">${esc(trackingError||('最終確認 '+new Date(tracking.checked).toLocaleString('ja-JP')))}</small><button data-act="trackingRefresh">更新</button><button data-act="${trackingError?'trackingConnect':'trackingDisconnect'}">${trackingError?'再接続':'接続解除'}</button>`:'<button data-act="trackingConnect">配送状況の自動更新を接続</button>';
@@ -1092,7 +1097,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771916';
+const BUILD='1796772010';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
