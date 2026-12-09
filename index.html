@@ -1314,17 +1314,45 @@ ACT.erasePhoto=i=>{
   error=(error-.7*sum.reduce((total,k)=>total+k*k,0)/samples.length)/samples.length+.04*len;
   if(error<best){best=error;donor=(dy*iw+dx)*4}
  }
- // Interpolate the color difference at the seam while retaining the donor's grain.
- const deltaField=donor===null?null:new Float32Array(w*h*3);
- if(deltaField)for(let j=0;j<w*h;j++)if(!state[j]){
+ // Smoothly interpolate intact surroundings at multiple scales. A bilinear
+ // reconstruction avoids propagating individual edge pixels along grid axes.
+ const levels=[];
+ let level={w,h,data:new Float32Array(w*h*4)};
+ for(let j=0;j<w*h;j++)if(!state[j]){
   const t=((ay+Math.floor(j/w))*iw+ax+j%w)*4;
-  for(let ch=0;ch<3;ch++)deltaField[j*3+ch]=src[t+ch]-src[t+donor+ch]
+  for(let ch=0;ch<3;ch++)level.data[j*4+ch]=src[t+ch]-(donor===null?0:src[t+donor+ch]);
+  level.data[j*4+3]=1
  }
- for(let head=0;head<end;){const stop=end;for(let t=head;t<stop;t++){const i=queue[t];let n=0,R=0,G=0,B=0;around(i,j=>{if(!state[j]){n++;R+=arr[j*4];G+=arr[j*4+1];B+=arr[j*4+2]}});if(deltaField){
-  const t=((ay+Math.floor(i/w))*iw+ax+i%w)*4+donor;
-  for(let ch=0;ch<3;ch++){let sum=0;around(i,j=>{if(!state[j])sum+=deltaField[j*3+ch]});deltaField[i*3+ch]=sum/n;arr[i*4+ch]=src[t+ch]+sum/n}
- }else{arr[i*4]=R/n;arr[i*4+1]=G/n;arr[i*4+2]=B/n}}
- for(;head<stop;head++){const i=queue[head];state[i]=0;around(i,j=>{if(state[j]===1){state[j]=2;queue[end++]=j}})}}
+ levels.push(level);
+ while(level.w>1||level.h>1){
+  const nw=Math.ceil(level.w/2),nh=Math.ceil(level.h/2),data=new Float32Array(nw*nh*4);
+  for(let yy=0;yy<level.h;yy++)for(let xx=0;xx<level.w;xx++){
+   const k=(yy*level.w+xx)*4,j=((yy>>1)*nw+(xx>>1))*4;
+   for(let ch=0;ch<4;ch++)data[j+ch]+=level.data[k+ch]*.25
+  }
+  level={w:nw,h:nh,data};levels.push(level)
+ }
+ for(let n=levels.length-1;n>=0;n--){
+  level=levels[n];const parent=levels[n+1];
+  for(let yy=0;yy<level.h;yy++)for(let xx=0;xx<level.w;xx++){
+   const k=(yy*level.w+xx)*4,weight=level.data[k+3];
+   if(weight>=.999)continue;
+   const fx=Math.max(0,(xx-.5)/2),fy=Math.max(0,(yy-.5)/2),ix=Math.floor(fx),iy=Math.floor(fy);
+   for(let ch=0;ch<3;ch++){
+    if(!parent){level.data[k+ch]/=weight||1;continue}
+    let smooth=0;
+    for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+     const j=(Math.min(parent.h-1,iy+dy)*parent.w+Math.min(parent.w-1,ix+dx))*4;
+     smooth+=parent.data[j+ch]*(dx?fx-ix:1-fx+ix)*(dy?fy-iy:1-fy+iy)
+    }
+    level.data[k+ch]+=(1-weight)*smooth
+   }
+  }
+ }
+ for(let j=0;j<w*h;j++)if(state[j]){
+  const t=((ay+Math.floor(j/w))*iw+ax+j%w)*4;
+  for(let ch=0;ch<3;ch++)arr[j*4+ch]=level.data[j*4+ch]+(donor===null?0:src[t+donor+ch])
+ }
  for(let i=0;i<state.length;i++){const a=alpha[i*4+3]/255;if(a>0&&a<1){const k=((ay+Math.floor(i/w))*c.width+ax+i%w)*4;for(let ch=0;ch<3;ch++)arr[i*4+ch]=a*arr[i*4+ch]+(1-a)*before.data[k+ch]}}
  x.putImageData(out,ax,ay);return true
  }
