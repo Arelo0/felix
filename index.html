@@ -39,6 +39,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .sale-choice{display:flex;align-items:center;gap:10px;cursor:pointer}.sale-choice input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}.sale-choice .thumb{width:56px;height:56px;object-fit:cover}
 .box-status{display:flex;gap:3px;padding:3px;margin:8px 0;background:#f3eee2;border-radius:16px}.box-status button{flex:1;min-height:40px;background:transparent;box-shadow:none;border:0;color:#655844}.box-status button[aria-pressed=true]{opacity:1;background:#dce7ce;color:#34492e;font-weight:700;border-radius:13px}
 .opening-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:10px 2px 7px}.opening-summary span{font-size:13px}.opening-summary .has-hold{background:#ffecd6;color:#79431e;border-radius:12px;padding:3px 9px}
+.panda-entry .panda-heart{position:absolute;pointer-events:none;height:auto;fill:#ffe9e061;stroke:#e9a79d;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.panda-heart.heart-big{left:36%;top:9%;width:clamp(14px,3.6vw,20px);transform:rotate(-16deg)}.panda-heart.heart-small{right:8%;top:10%;width:clamp(10px,2.7vw,15px);transform:rotate(14deg)}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -218,7 +219,7 @@ V.home=()=>{return `
 <div class="search"><input id="hq" type="search" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"><button class="ghost" data-act="hFind" aria-label="検索">${ic('search')}</button></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
-<button class="panda-entry" data-go="pkg"><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t3" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -1090,7 +1091,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771910';
+const BUILD='1796771911';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
