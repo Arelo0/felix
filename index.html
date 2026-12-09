@@ -155,9 +155,9 @@ const saveL=async()=>{try{await put('lens',L);return true}catch(e){toast('保存
 
 /* ---------- data ---------- */
 const TPL0=[{name:'梱包のお願い',text:'各ショップの箱のまま梱包してください。箱を潰さないよう丁寧に梱包をお願いします。おまけなどの付属品も必ず忘れずに同梱してください。無理な圧縮は不要です。大きすぎるダンボール使用や過剰な緩衝材のみ調整お願いします。'},{name:'海外決済の説明',text:'宝贝，不好意思～这是跨境支付，我这边可能没办法直接转账😭 可以在应用里付款吗？'}];
-const SET0={rate:24.5,autoRate:true,payFee:2,kg:750,fee:5,weights:[50,100,200,300,500,1000]};
+const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
 const SIZES=['極小','小','中','大','特大','超特大'];
-function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;return{boxExtras:{...(x.boxExtras||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],templates:Array.isArray(x.templates)?x.templates:TPL0.map(t=>({...t})),settings:{...SET0,...(x.settings||{}),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
+function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],templates:Array.isArray(x.templates)?x.templates:TPL0.map(t=>({...t})),settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','キャンセル'];
 function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(!STATES.includes(p.state))p.state='購入済み';return p}
@@ -953,7 +953,7 @@ V.setup=()=>`<section class="card"><h2>初期値の設定</h2><div class="fxp"><
 AFTER.setup=()=>{$('akp').onchange=e=>{$('akx').hidden=e.target.value==='claude';$('akbw').hidden=e.target.value!=='custom';$('akm').placeholder=MODELS[e.target.value]||'必須'};$('rsFile').onchange=async e=>{try{restore(JSON.parse(await e.target.files[0].text()))}catch(_){toast('バックアップを読み込めません')}e.target.value=''};(async()=>{let t=`資料館 ${L.length}件 · 在庫 ${S.items.length}件 · 荷物 ${S.shipments.length}件 · 定型文 ${S.templates.length}件`;try{const e=await navigator.storage?.estimate?.();if(e)t+=` · 使用量 約${(e.usage/1048576).toFixed(1)}MB`;const p=await navigator.storage?.persisted?.();if(p)t+=' · 消えにくい保存 ON'}catch(_){}t+=idb?'':' · （簡易保存モード）';$('stInfo').textContent=t})()};
 ACT.akSave=async()=>{AK={prov:$('akp').value,key:($('akk')?.value||'').trim(),model:($('akm')?.value||'').trim(),base:($('akb')?.value||'').trim()};if(AK.prov!=='claude'&&!AK.key)return toast('APIキーを入力してね');if(AK.prov==='custom'&&(!/^https:\/\//.test(AK.base)||!AK.model))return toast('アドレス（https://…）とモデル名を入力してね');try{await put('aikey',AK)}catch(e){}setExt();toast('AI設定を保存しました ♡');show('setup')};
 ACT.akTest=async(_,b)=>{b.disabled=true;const r=$('akr');r.textContent='テスト中…';try{if(!AI)throw Object.assign(new Error('AIが使えません'),{code:'none'});const t=await AI('「OK」とだけ答えてください。',{modelTier:'quick'});r.textContent='✓ 接続できました：'+String(t.text||'').slice(0,40)}catch(e){r.textContent='✗ '+(e?.message||e?.code||'エラー')}b.disabled=false};
-ACT.saveSet=async()=>{if(num('sf2')>=100)return toast('手数料は100%未満にしてね');S.settings={rate:num('sr'),autoRate:$('sauto').checked,payFee:num('spf'),kg:num('sk'),fee:num('sf2'),weights:Array.from({length:6},(_,i)=>num('w'+i))};await saveS();toast('保存しました ♡')};
+ACT.saveSet=async()=>{if(num('sf2')>=100)return toast('手数料は100%未満にしてね');S.settings={...S.settings,rate:num('sr'),autoRate:$('sauto').checked,payFee:num('spf'),kg:num('sk'),fee:num('sf2'),weights:Array.from({length:6},(_,i)=>num('w'+i))};await saveS();toast('保存しました ♡')};
 const bkText=()=>JSON.stringify({felix:2,date:today(),studio:S,lens:L,gloss:G,pkgs:PK});
 ACT.bkSave=async()=>{const ok=await saveFile('felix-backup-'+today()+'.json',new Blob([bkText()],{type:'application/json'}));if(!ok)ACT.bkCopy()};
 ACT.bkCopy=()=>copy(bkText());
@@ -1091,7 +1091,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771911';
+const BUILD='1796771912';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
