@@ -124,7 +124,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 #th .thb{position:absolute;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:#fff;color:#3b2a28;font-size:17px;font-weight:900;box-shadow:0 2px 8px #0003;transform:translate(-50%,-50%);touch-action:none;z-index:3}
 .psticky{position:sticky;top:0;z-index:8;padding:10px;margin-top:4px;box-shadow:0 8px 18px #b7787026}#cvw{position:relative;width:fit-content;max-width:100%;margin:auto}#cv{max-height:40vh;max-height:40dvh;width:auto!important;max-width:100%}
 .ptabs{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}.ptabs button{flex:none;min-height:38px;padding:6px 12px;font-size:14px;background:#fff;border:1px solid var(--line)}.ptabs button.on{background:var(--berry);color:#fff;border-color:var(--berry)}
-.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.pgrid figure{min-width:0;overflow-wrap:anywhere;margin:0;text-align:center;font-size:11px;line-height:1.3}.pgrid img,.pgrid .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:3px}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.packet-photo{position:relative;margin-bottom:3px}.pgrid .packet-photo img,.pgrid .packet-photo .thumb{margin-bottom:0}.packet-photo-qty{position:absolute;right:3px;bottom:3px;padding:2px 5px;border-radius:8px;background:#fff7f0;color:#68444c;font-size:12px;font-weight:700;line-height:1.2;box-shadow:0 1px 3px #53362e40;pointer-events:none}.pgrid figure{min-width:0;overflow-wrap:anywhere;margin:0;text-align:center;font-size:11px;line-height:1.3}.pgrid img,.pgrid .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:3px}
 .numtap{cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:10px;padding:2px 12px;min-width:56px;text-align:center;font-weight:700!important;color:var(--ink)!important}
 .pkopen{margin-top:10px;background:#fdeef3}.pbig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pbig figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;font-size:14px}.pbig img,.pbig .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px}.pbig figcaption{margin-bottom:6px;line-height:1.35}
 #pout img{width:100%;border-radius:10px;-webkit-touch-callout:default}
@@ -593,7 +593,10 @@ function packetGallery(packet){
     const product=item.lensId?byId(item.lensId):records.find(r=>pkSame(item,r));
     const shop=product?.shop||item.shop||'スタジオ名未登録';
     const photo=item.img||product?.photo;
-    return `<figure>${photo?`<img class="zoom" loading="lazy" src="${esc(photo)}" alt="${esc(item.jp||item.name||shop)}">`:`<div class="thumb">${ic('bag')}</div>`}<figcaption>${esc(shop)}</figcaption></figure>`;
+    const quantity=packetQuantity(product||item);
+    const isXianyu=/[闲閑閒][鱼魚]|xianyu/i.test(shop.normalize('NFKC').replace(/\s+/g,''));
+    const badge=photo&&quantity>1&&!isXianyu?`<span class="packet-photo-qty">×${quantity}</span>`:'';
+    return `<figure><div class="packet-photo">${photo?`<img class="zoom" loading="lazy" src="${esc(photo)}" alt="${esc(item.jp||item.name||shop)}">`:`<div class="thumb">${ic('bag')}</div>`}${badge}</div><figcaption>${esc(shop)}</figcaption></figure>`;
   }).join('');
 }
 function pkCard(k,extra=''){const id=esc(k.id),sh=(k.shots||[]).length;return `<article class="card pkc"><div class="row" style="align-items:flex-start"><div style="flex:1;cursor:pointer" data-act="pkOpen" data-id="${id}"><small>パケットID</small><h3 style="font-size:20px;letter-spacing:.02em;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</h3>${k.intl?`<small>追跡番号 <b>${esc(k.intl)}</b></small><br>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped),k.kg&&(k.kg+'kg')].filter(Boolean).map(esc).join(' · ')}</small>${extra}</div><button class="ghost" style="flex:none;min-height:38px" data-act="pkCopy" data-id="${id}">コピー</button></div><button class="wide pkopen" data-act="pkOpen" data-id="${id}">中身 ${packetPieces(k.items)}点${sh?' · スクショ '+sh+'枚':''}　見る ▶</button><div class="pgrid">${packetGallery(k)}</div><div class="acts"><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></article>`}
@@ -1129,7 +1132,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772510';
+const BUILD='1796772610';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
