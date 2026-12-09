@@ -36,6 +36,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .opening-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}.opening-item h3{margin:3px 0;overflow-wrap:anywhere}.opening-item .thumb{width:74px;height:74px;object-fit:cover}.opening-counter{display:flex;align-items:center;gap:10px;margin:6px 0}.opening-counter button{min-width:44px;min-height:44px}.opening-item small{display:block}.opening-item button:disabled{opacity:.4}
+.sale-choice{display:flex;align-items:center;gap:10px;cursor:pointer}.sale-choice input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}.sale-choice .thumb{width:56px;height:56px;object-fit:cover}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -202,8 +203,8 @@ $('lbx').onclick=()=>{$('lb').hidden=true;$('lbimg').removeAttribute('src')};$('
 
 /* ---------- routing ---------- */
 const V={},AFTER={},ACT={};
-const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品・資料館',studios:'スタジオ一覧',dict:'テクスチャ辞典',gloss:'私の用語集',pkg:'Panda Express',unbox:'開封チェック',pkgview:'荷物の中身',pkgadd:'微店から荷物を追加',add:'画像から翻訳・登録',edit:'商品を登録',calc:'利益計算',stock:'在庫管理',ship:'海外送料',stats:'売上・利益',tpl:'定型文',fx:'為替換算',photo:'写真スタジオ',setup:'設定・バックアップ'};
-const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
+const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品・資料館',studios:'スタジオ一覧',dict:'テクスチャ辞典',gloss:'私の用語集',pkg:'Panda Express',unbox:'開封チェック',pkgview:'荷物の中身',pkgadd:'微店から荷物を追加',add:'画像から翻訳・登録',edit:'商品を登録',calc:'利益計算',stock:'在庫管理',ship:'海外送料',stats:'売上・利益',photoSale:'写真から売上を記録',tpl:'定型文',fx:'為替換算',photo:'写真スタジオ',setup:'設定・バックアップ'};
+const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
 function show(v){if(!V[v])v='home';cur=v;if(!ready)return;$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
@@ -753,18 +754,60 @@ ACT.sEdit=async id=>{const i=sItem(id),f=await formM('在庫を編集',[{id:'n',
 ACT.sDel=async id=>{if(await ask('商品を削除しますか？','削除する')){S.items=S.items.filter(x=>String(x.id)!==String(id));await saveS();paintStock()}};
 
 V.ship=()=>`<section class="card"><h2>荷物を登録</h2>${field('shipname','荷物名・追跡番号','','text')}${field('shipweight','総重量（kg）',24)}<label>支払った通貨</label><div class="g2"><button data-act="shipCur" data-id="CNY" class="${SHC==='CNY'?'pri':'ghost'}">元で払った</button><button data-act="shipCur" data-id="JPY" class="${SHC==='JPY'?'pri':'ghost'}">円で払った</button></div><div class="g2"><div>${field('shipcost','海外送料総額（'+(SHC==='CNY'?'元':'円')+'）',SHC==='CNY'?800:18000)}</div><div ${SHC==='CNY'?'':'hidden'}>${field('shiprate','支払いレート（円/元）',effRate())+rateNote()}</div></div><div class="fxp" ${SHC==='CNY'?'':'hidden'}><small>利益計算に使う円の金額</small><div class="big" id="shipyen">—</div><small>レートは決済手数料込みで、実際に支払ったレートを入れると正確になります</small></div><button class="pri wide" data-act="addShip" style="margin-top:12px">荷物を保存</button></section><section class="card"><h2>荷物一覧</h2>${S.shipments.map(x=>`<div class="item"><div style="flex:1"><b>${esc(x.name)}</b><p class="mute">${esc(x.weight)}kg / ${x.cur==='CNY'?esc((+x.orig).toLocaleString('ja-JP'))+'元（×'+esc(x.rate)+'）= ':''}${yen(x.cost)} / <b>${yen(x.cost/x.weight)}/kg</b></p></div><button class="ghost" style="flex:none" data-act="delShip" data-id="${esc(x.id)}">削除</button></div>`).join('')||'<p class="empty">まだ荷物がありません</p>'}</section>`;
-let SHC='CNY';ACT.shipCur=c=>{SHC=c;show('ship')};AFTER.ship=()=>{const u=()=>{if($('shipyen'))$('shipyen').textContent=yen(num('shipcost')*num('shiprate'))};$('view').oninput=u;u()};
+let SHC='CNY';ACT.shipCur=c=>{if(c===SHC)return;const name=val('shipname'),weight=val('shipweight');SHC=c;show('ship');$('shipname').value=name;$('shipweight').value=weight;$('view').dispatchEvent(new Event('input'))};AFTER.ship=()=>{const u=()=>{if($('shipyen'))$('shipyen').textContent=yen(num('shipcost')*num('shiprate'))+(num('shipweight')>0?'（'+Number((num('shipcost')/num('shipweight')).toFixed(2))+'元/kg）':'')};$('view').oninput=u;u()};
 ACT.addShip=async()=>{if(!val('shipname').trim()||num('shipweight')<=0)return toast('荷物名と重量を入力してね');const cny=SHC==='CNY';if(cny&&num('shiprate')<=0)return toast('レートを入力してね');S.shipments.push({id:Date.now(),name:val('shipname').trim(),weight:num('shipweight'),cost:Math.round(cny?num('shipcost')*num('shiprate'):num('shipcost')),cur:SHC,orig:num('shipcost'),rate:cny?num('shiprate'):1});await saveS();show('ship')};
 ACT.delShip=async id=>{if(await ask('荷物を削除しますか？\n登録済み商品の原価は変わりません。','削除する')){S.shipments=S.shipments.filter(x=>String(x.id)!==String(id));await saveS();show('ship')}};
 
-V.stats=()=>{const m=today().slice(0,7),sold=S.items.filter(i=>i.sold&&String(i.date).startsWith(m)),a=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);const k=d.toLocaleDateString('sv-SE').slice(0,7);return{k,v:S.items.filter(x=>x.sold&&String(x.date).startsWith(k)).reduce((s,x)=>s+(+x.profit||0),0)}}),mx=Math.max(1,...a.map(x=>Math.abs(x.v)));return `<section class="card"><small>今月の販売利益（税引前・登録分）</small><div class="big">${yen(sold.reduce((s,i)=>s+(+i.profit||0),0))}</div><div class="g2" style="margin-top:8px"><div><small>販売済み</small><br><b>${sold.length}個</b></div><div><small>在庫</small><br><b>${S.items.filter(i=>!i.sold).length}個</b></div></div><div class="chart" role="img" aria-label="過去12か月の販売利益">${a.map(x=>`<div class="bc" title="${x.k}: ${yen(x.v)}"><div class="bar ${x.v<0?'neg':''}" style="height:${Math.max(2,Math.abs(x.v)/mx*72)}px"></div><small>${Number(x.k.slice(5))}月</small></div>`).join('')}</div><small>過去12か月の利益（赤は赤字）</small></section><section class="card"><h2>月別集計</h2>${field('month','対象月',m,'month')}<div id="monthly"></div></section>`};
+function purchaseGrams(value){
+  const m=String(value||'').normalize('NFKC').trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|克|千克|グラム)$/i);
+  return m?Number(m[1])*(/^(kg|千克)$/i.test(m[2])?1000:1):'';
+}
+function saleProductRow(p){
+  const id=esc(p.id),photo=p.photo||p.source;
+  const intl=normT(p.intl||PK.find(k=>p.track&&normT(k.track)===normT(p.track))?.intl||'');
+  const match=intl?S.shipments.filter(s=>normT(s.name)===intl):[];
+  return `<article class="card" data-sale-product="${id}"><label class="sale-choice"><input type="checkbox" data-pick>${photo?`<img class="thumb" loading="lazy" src="${esc(photo)}" alt="">`:''}<span><small>${esc(p.shop)}</small><br>${esc(p.jp||p.name)}</span></label>
+  <fieldset data-line hidden disabled style="border:0;padding:0;margin:0"><div class="g2"><label>販売点数<input data-qty type="number" min="1" step="1" value="1"></label><label>仕入単価（元）<input data-unit type="number" min="0" step="any" value="${esc(p.price)}"></label></div>
+  <label>海外送料の箱<select data-box><option value="">標準送料（${esc(S.settings.kg)}円/kg）</option>${S.shipments.map(s=>`<option value="${esc(s.id)}" ${match.length===1&&match[0]===s?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+  <label>1点の重さ（g）<input data-grams type="number" min="0" step="any" placeholder="実測または推定重量" value="${purchaseGrams(p.weight)}"></label></fieldset></article>`;
+}
+V.photoSale=()=>`<form id="photoSale"><h2>売れた商品を選ぶ</h2>${L.filter(p=>!['返金済み','キャンセル'].includes(p.state)).map(saleProductRow).join('')||'<p class="card">購入商品を登録すると選べます。</p>'}
+<section class="card"><h2>取引の合計</h2>${field('salePrice','実際に売れた合計額（円）')}${field('saleDomestic','国内送料（円）')}${field('salePack','梱包費（円）',0)}${field('saleFee','販売手数料（％）',S.settings.fee)}${field('saleRate','仕入れの決済レート（円/元）',effRate())}${field('saleDay','販売日',today(),'date')}
+<p id="saleSummary" aria-live="polite"></p><button class="pri wide" type="submit">売上・利益に保存</button></section></form>`;
+function saleFromForm(form){
+  const lines=[];
+  for(const row of form.querySelectorAll('[data-sale-product]')){
+    if(!row.querySelector('[data-pick]').checked)continue;
+    const read=k=>row.querySelector('[data-'+k+']').value;
+    const p=byId(row.dataset.saleProduct),qty=Number(read('qty')),unit=Number(read('unit')),grams=Number(read('grams'));
+    if(!p||!Number.isInteger(qty)||qty<1||!read('unit')||!Number.isFinite(unit)||unit<0||!(grams>0))return;
+    const box=S.shipments.find(s=>String(s.id)===read('box'));
+    const freight=qty*grams/1000*(box?box.cost/box.weight:S.settings.kg);
+    lines.push({productId:p.id,name:p.jp||p.name,qty,unit,grams,shipment:box?.id||null,freight});
+  }
+  if(!lines.length||!val('salePrice')||num('salePrice')<=0||!val('saleDomestic')||num('saleRate')<=0||!val('saleFee')||num('saleFee')>100||!val('saleDay'))return;
+  const rate=num('saleRate'),base=Math.round(lines.reduce((sum,l)=>sum+l.unit*l.qty*rate,0)),freight=Math.round(lines.reduce((sum,l)=>sum+l.freight,0));
+  const sale={name:lines.map(l=>l.name+(l.qty>1?' ×'+l.qty:'')).join(' ＋ '),lines,base,freight,rate,cost:base+freight,price:num('salePrice'),domestic:num('saleDomestic'),pack:num('salePack'),feeRate:num('saleFee'),date:val('saleDay'),sold:true};
+  recompute(sale);return sale;
+}
+AFTER.photoSale=()=>{
+  const form=$('photoSale'),button=form.querySelector('[type=submit]');
+  const update=()=>{const sale=saleFromForm(form);button.disabled=!sale;$('saleSummary').textContent=sale?`商品代 ${yen(sale.base)} · 海外送料 ${yen(sale.freight)} · 手数料 ${yen(sale.fee)} ／ 利益 ${yen(sale.profit)}`:'商品・点数・単価・重さと取引金額を入力してね。'};
+  form.oninput=e=>{if(e.target.matches('[data-pick]')){const fields=e.target.closest('article').querySelector('[data-line]');fields.disabled=fields.hidden=!e.target.checked}update()};
+  let saving=false;
+  form.onsubmit=async e=>{e.preventDefault();const sale=saleFromForm(form);if(!sale||saving)return;saving=true;button.disabled=true;sale.id=uid();S.items.push(sale);
+    if(await saveS()){go('stats');toast('販売を1件記録しました ♡')}else{S.items=S.items.filter(i=>i!==sale);saving=false;update()}
+  };update();
+};
+
+V.stats=()=>{const m=today().slice(0,7),sold=S.items.filter(i=>i.sold&&String(i.date).startsWith(m)),a=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);const k=d.toLocaleDateString('sv-SE').slice(0,7);return{k,v:S.items.filter(x=>x.sold&&String(x.date).startsWith(k)).reduce((s,x)=>s+(+x.profit||0),0)}}),mx=Math.max(1,...a.map(x=>Math.abs(x.v)));return `<button class="pri wide" data-go="photoSale">購入商品の写真から売上を記録</button><section class="card"><small>今月の販売利益（税引前・登録分）</small><div class="big">${yen(sold.reduce((s,i)=>s+(+i.profit||0),0))}</div><div class="g2" style="margin-top:8px"><div><small>販売済み</small><br><b>${sold.length}件</b></div><div><small>在庫</small><br><b>${S.items.filter(i=>!i.sold).length}個</b></div></div><div class="chart" role="img" aria-label="過去12か月の販売利益">${a.map(x=>`<div class="bc" title="${x.k}: ${yen(x.v)}"><div class="bar ${x.v<0?'neg':''}" style="height:${Math.max(2,Math.abs(x.v)/mx*72)}px"></div><small>${Number(x.k.slice(5))}月</small></div>`).join('')}</div><small>過去12か月の利益（赤は赤字）</small></section><section class="card"><h2>月別集計</h2>${field('month','対象月',m,'month')}<div id="monthly"></div></section>`};
 AFTER.stats=()=>{
   const paint=()=>{
     const month=val('month');
     const sales=S.items.filter(i=>i.sold&&String(i.date).startsWith(month)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     const revenue=sales.reduce((sum,i)=>sum+(+i.price||0),0);
     const profit=sales.reduce((sum,i)=>sum+(+i.profit||0),0);
-    $('monthly').innerHTML=`<p>売上 <b>${yen(revenue)}</b> · 販売 ${sales.length}個</p><p>利益 <b>${yen(profit)}</b></p><h3>販売履歴</h3>${sales.map(i=>`<div class="item"><div><small>${esc(i.date)}</small><br><b>${esc(i.name)}</b><br>売上 ${yen(i.price)} · 利益 ${yen(i.profit)}</div></div>`).join('')||'<p class="mute">この月の販売記録はありません。</p>'}<button class="wide" data-go="stock">商品を選んで販売を記録</button>`;
+    $('monthly').innerHTML=`<p>売上 <b>${yen(revenue)}</b> · 販売 ${sales.length}件</p><p>利益 <b>${yen(profit)}</b></p><h3>販売履歴</h3>${sales.map(i=>`<div class="item"><div><small>${esc(i.date)}</small><br><b>${esc(i.name)}</b><br>売上 ${yen(i.price)} · 利益 ${yen(i.profit)}</div></div>`).join('')||'<p class="mute">この月の販売記録はありません。</p>'}<button class="wide" data-go="stock">商品を選んで販売を記録</button>`;
   };
   $('month').onchange=paint;
   paint();
@@ -929,7 +972,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771903';
+const BUILD='1796771904';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
