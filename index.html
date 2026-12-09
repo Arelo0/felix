@@ -596,10 +596,14 @@ function packetGallery(packet){
   }).join('');
 }
 function pkCard(k,extra=''){const id=esc(k.id),sh=(k.shots||[]).length;return `<article class="card pkc"><div class="row" style="align-items:flex-start"><div style="flex:1;cursor:pointer" data-act="pkOpen" data-id="${id}"><small>パケットID</small><h3 style="font-size:20px;letter-spacing:.02em;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</h3>${k.intl?`<small>追跡番号 <b>${esc(k.intl)}</b></small><br>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped),k.kg&&(k.kg+'kg')].filter(Boolean).map(esc).join(' · ')}</small>${extra}</div><button class="ghost" style="flex:none;min-height:38px" data-act="pkCopy" data-id="${id}">コピー</button></div><button class="wide pkopen" data-act="pkOpen" data-id="${id}">中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}　見る ▶</button><div class="pgrid">${packetGallery(k)}</div><div class="acts"><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></article>`}
-function packetSummary(k){
+function packetStudios(k){
   const track=normT(k.track);
   const linked=L.filter(r=>!excludedFromBox(r)&&((track&&normT(r.track)===track)||k.items.some(it=>it.lensId&&it.lensId===r.id)));
   const shops=[...new Set([...linked.map(r=>r.shop),...k.items.map(it=>it.shop)].map(s=>String(s||'').trim()).filter(Boolean))];
+  return {track,linked,shops};
+}
+function packetSummary(k){
+  const {track,linked,shops}=packetStudios(k);
   const count=k.items.reduce((total,it)=>{
     const qty=Number(it.qty);
     return total+(Number.isSafeInteger(qty)&&qty>0?qty:1);
@@ -618,7 +622,7 @@ function packetSummary(k){
     <strong class="packet-count">${k.id?'計'+count+'点':'実追跡'}</strong>
   </${tag}>`;
 }
-function pkMini(k){const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><small>中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
+function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span style="display:block;overflow-wrap:anywhere">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
 let openBoxNumber='';
 ACT.openBox=number=>{
   openBoxNumber=normT(number);
@@ -1120,7 +1124,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772310';
+const BUILD='1796772410';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
