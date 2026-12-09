@@ -281,23 +281,36 @@ function applyPandaBox(numbers,intl,packages,records) {
   return {packages:packages.map(assign),records:records.map(assign),review};
 }
 
-async function storePandaBox(numbers,intl) {
-  if (!idb) {
-    const packages=await get('pkgs')||PK, records=await get('lens')||L;
-    const next=applyPandaBox(numbers,intl,packages,records);
-    await put('pkgs',next.packages);
-    try { await put('lens',next.records); } catch(e) { await put('pkgs',packages); throw e; }
+function boxWithFreight(numbers,intl,packages,records,studio,freight){
+  const next=applyPandaBox(numbers,intl,packages,records);
+  if(!freight||!next.review.some(r=>!r.reason))return next;
+  const matches=studio.shipments.filter(sh=>normT(sh.name)===intl);
+  if(matches.length>1)throw Error('同じ箱の送料が複数あります');
+  const shipment={...matches[0],id:matches[0]?.id??uid(),name:intl,...freight};
+  const shipments=matches.length?studio.shipments.map(sh=>sh===matches[0]?shipment:sh):[...studio.shipments,shipment];
+  return {...next,studio:{...studio,shipments}};
+}
+async function storePandaBox(numbers,intl,freight) {
+  if(!idb){
+    const keys=['pkgs','lens','studio'],before=keys.map(k=>localStorage.getItem('felix:'+k));
+    const [packages,records,studio]=before.map(s=>JSON.parse(s));
+    const next=boxWithFreight(numbers,intl,packages||PK,records||L,studio?fixS(studio):S,freight);
+    const values=[next.packages,next.records,next.studio].filter(v=>v!==undefined);
+    let written=0;
+    try{for(const value of values){localStorage.setItem('felix:'+keys[written],JSON.stringify(value));written++}}
+    catch(error){while(written){const i=--written;if(before[i]===null)localStorage.removeItem('felix:'+keys[i]);else localStorage.setItem('felix:'+keys[i],before[i])}throw error}
     return next;
   }
   return new Promise((resolve,reject)=>{
-    const tx=idb.transaction('kv','readwrite'), kv=tx.objectStore('kv');
-    const a=kv.get('pkgs'), b=kv.get('lens');
+    const tx=idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
+    const a=kv.get('pkgs'),b=kv.get('lens'),c=kv.get('studio');
     let next;
-    b.onsuccess=()=>{
-      try {
-        next=applyPandaBox(numbers,intl,a.result||PK,b.result||L);
-        kv.put(next.packages,'pkgs'); kv.put(next.records,'lens');
-      } catch { tx.abort(); }
+    c.onsuccess=()=>{
+      try{
+        next=boxWithFreight(numbers,intl,a.result||PK,b.result||L,c.result?fixS(c.result):S,freight);
+        kv.put(next.packages,'pkgs');kv.put(next.records,'lens');
+        if(next.studio)kv.put(next.studio,'studio');
+      }catch{tx.abort()}
     };
     tx.oncomplete=()=>resolve(next);
     tx.onabort=tx.onerror=()=>reject(tx.error);
@@ -307,7 +320,22 @@ async function storePandaBox(numbers,intl) {
 function attachPandaManifest() {
   const form=$('pandaBox'), result=$('pandaReview');
   let selection=null, busy=false;
-  form.oninput=()=>{selection=null;result.replaceChildren();};
+  const f=form.elements;
+  let loaded='';
+  function loadFee(){
+    const intl=normT(f.invoice.value);
+    if(intl===loaded)return;
+    const old=S.shipments.find(sh=>normT(sh.name)===intl);
+    if(old||loaded){
+      f.amount.value=old?(old.orig??old.cost):'';
+      f.currency.value=old?.cur||'JPY';if(!old)f.currency.value='CNY';
+      f.weight.value=old?.weight||'';f.rate.value=old?.cur==='CNY'?old.rate:effRate();
+    }
+    loaded=intl;
+  }
+  f.invoice.onchange=()=>{loadFee();$('manifestRate').hidden=f.currency.value==='JPY'};
+  form.oninput=()=>{selection=null;result.replaceChildren();$('manifestRate').hidden=f.currency.value==='JPY'};
+
   form.onsubmit=async e=>{
     e.preventDefault();
     if(busy)return;
@@ -315,10 +343,19 @@ function attachPandaManifest() {
     if(!numbers.length||!/^([A-Z0-9]{6,40})$/.test(intl)||!/[0-9]/.test(intl)||numbers.includes(intl)){
       result.textContent='Orderのある明細と、箱の国際追跡番号（Invoice no）を確認してね。';return;
     }
+    loadFee();
+    let freight=null;
+    if(f.amount.value!==''){
+      const cur=f.currency.value,orig=Number(f.amount.value),weight=Number(f.weight.value),rate=cur==='CNY'?Number(f.rate.value):1;
+      if(!(weight>0&&rate>0&&Number.isFinite(orig*rate)&&orig>=0)){result.textContent='送料を保存するには箱の総重量と支払いレートを確認してね。';return}
+      if(S.shipments.filter(sh=>normT(sh.name)===intl).length>1){result.textContent='同じ番号の送料が複数登録されています。「海外送料」で確認してね。';return}
+      freight={cur,orig,weight,rate,cost:Math.round(orig*rate)};
+    }
     if(!selection){
       const review=pandaMatches(numbers,intl,PK,L);
       selection=review.filter(r=>!r.reason).map(r=>r.number);
       result.innerHTML='<p>'+esc(intl)+' にまとめる荷物 '+selection.length+'件 ／ 明細 '+numbers.length+'件</p>'+
+        (freight?'<p>この箱の送料：'+esc(freight.orig)+(freight.cur==='CNY'?'元':'円')+'（'+yen(freight.cost)+'）</p>':'')+
         review.map(r=>'<div>'+esc(r.number)+'　'+esc(r.reason||'一致')+'</div>').join('')+
         (selection.length?'<button type="submit" class="pri">一致した荷物に反映</button>':'');
       if(!selection.length)selection=null;
@@ -327,8 +364,8 @@ function attachPandaManifest() {
     if(e.submitter?.closest('#pandaReview')!==result){selection=null;form.requestSubmit();return;}
     busy=true;
     try{
-      const next=await storePandaBox(selection,intl);PK=next.packages;L=next.records;
-      result.textContent=next.review.filter(r=>!r.reason).length+'件を箱 '+intl+' に反映しました。';
+      const next=await storePandaBox(selection,intl,freight);PK=next.packages;L=next.records;if(next.studio)S=next.studio;
+      result.textContent=next.review.filter(r=>!r.reason).length+'件を箱 '+intl+' に反映しました。'+(next.studio?'送料も保存しました。':'');
       selection=null;paintPk();
     } catch {result.textContent='保存できませんでした。もう一度照合してください。';selection=null;}
     finally {busy=false;}
@@ -516,7 +553,7 @@ ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
 <section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="panda/${icon}.webp" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
-<form id="pandaBox" class="card"><details><summary>中台の明細を貼って箱にまとめる</summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form>
+<form id="pandaBox" class="card"><details><summary>中台の明細を貼って箱にまとめる</summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><label>この箱の海外送料（任意）<input name="amount" type="number" min="0" step="any" placeholder="送料総額"></label><div class="g2"><label>支払通貨<select name="currency"><option value="CNY">元</option><option value="JPY">円</option></select></label><label>箱の総重量（kg）<input name="weight" type="number" min="0" step="any"></label></div><label id="manifestRate">支払いレート（円/元）<input name="rate" type="number" min="0" step="any" value="${esc(effRate())}"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form>
 <div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div>${packageDeliveries()}</div>`;
 function pkCard(k,extra=''){const id=esc(k.id),sh=(k.shots||[]).length;return `<article class="card pkc"><div class="row" style="align-items:flex-start"><div style="flex:1;cursor:pointer" data-act="pkOpen" data-id="${id}"><small>パケットID</small><h3 style="font-size:20px;letter-spacing:.02em;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</h3>${k.intl?`<small>追跡番号 <b>${esc(k.intl)}</b></small><br>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped),k.kg&&(k.kg+'kg')].filter(Boolean).map(esc).join(' · ')}</small>${extra}</div><button class="ghost" style="flex:none;min-height:38px" data-act="pkCopy" data-id="${id}">コピー</button></div><button class="wide pkopen" data-act="pkOpen" data-id="${id}">中身 ${k.items.length}個${sh?' · スクショ '+sh+'枚':''}　見る ▶</button><div class="pgrid">${k.items.map(it=>`<figure>${it.img?`<img class="zoom" src="${it.img}" alt="">`:`<div class="thumb">${ic('bag')}</div>`}<figcaption>${esc(it.jp||it.name)}${it.qty&&+it.qty>1?' ×'+esc(it.qty):''}</figcaption></figure>`).join('')}</div><div class="acts"><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></article>`}
 function packetSummary(k){
@@ -996,7 +1033,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796771905';
+const BUILD='1796771906';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
