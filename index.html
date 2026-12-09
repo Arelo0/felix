@@ -48,7 +48,9 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .domestic-route .stop[aria-current] svg{fill:#fbd9c0;stroke:#845f54;stroke-width:1.7}
 
 .pkmini .packet-studio{display:block;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4;color:#805368;margin:2px 0}
-.packet-order-row{display:flex;align-items:center;gap:5px}.packet-order-row>.packet-summary{flex:1;min-width:0}.packet-row-actions{display:grid;justify-items:end;gap:4px}.tracking-order-btn{font-size:12px;padding:5px 8px;min-height:36px;max-width:9em}#mbox [hidden]{display:none!important}
+.panda-delivery section.card.panda-tools{padding-bottom:10px}
+.panda-delivery .panda-tools .new-packet{display:block;width:65%;margin:10px auto 0;padding:7px 3px;min-height:40px;border-radius:999px;border:2px solid #fff9e9;box-shadow:0 0 0 1px #a6ac88,0 3px 0 #959b73;background:linear-gradient(155deg,#919c74,#707f58);color:#fffdf5;font-weight:700;font-size:clamp(13px,3.7vw,17px)}
+#mbox [hidden]{display:none!important}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -489,10 +491,40 @@ ACT.trackingConnect=()=>{
     }catch(e){message.textContent=e.message||'接続できませんでした。';button.disabled=false}
   };
 };
-function trackingOrderButton(k){
-  if(!k.id||!/^[A-Z0-9]{6,40}$/.test(normT(k.track)))return '';
-  return `<button class="ghost tracking-order-btn" data-act="packetOrder" data-id="${esc(k.id)}">実追跡を申し込む</button>`;
-}
+ACT.newPacket=()=>{
+  const options=PK.filter(k=>k.track).map(k=>`<option value="${esc(k.track)}">${esc(packetStudios(k).shops.join('・'))}</option>`).join('');
+  openM(`<h2>新しい荷物を登録 ♡</h2><form id="newPacketForm">
+    <label>中国国内のパケットID<input name="number" list="packetNumbers" placeholder="入力、または登録済みの番号を選択" autocomplete="off" required></label>
+    <datalist id="packetNumbers">${options}</datalist>
+    <label>配送会社（任意）<input name="carrier" placeholder="例：极兔速递"></label>
+    <p role="status" id="newPacketMessage"></p>
+    <button class="pri wide" type="submit">保存 ♡</button>
+    <button class="ghost wide" type="submit" value="track">保存して実追跡の申込みへ</button>
+    <button class="ghost wide" type="button" id="newPacketClose">閉じる</button></form>`);
+  $('newPacketClose').onclick=closeM;
+  const form=$('newPacketForm'),message=$('newPacketMessage');
+  let saving=false;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(saving)return;
+    const number=normT(form.elements.number.value.normalize('NFKC')),carrier=form.elements.carrier.value.trim();
+    if(!/^[A-Z0-9]{6,40}$/.test(number)){message.textContent='パケットIDは英数字6〜40文字で入力してね。';return}
+    const track=event.submitter?.value==='track';
+    saving=true;
+    try{
+      PK=await savePacketChange(packages=>{
+        const existing=packages.find(k=>normT(k.track)===number);
+        if(existing){if(carrier&&!existing.carrier)existing.carrier=carrier}
+        else packages.unshift({id:uid(),track:number,carrier,intl:'',items:[],shots:[],created:today()});
+        return packages;
+      });
+    }catch{message.textContent='保存できませんでした。もう一度試してね。';saving=false;return}
+    if(!form.isConnected)return;
+    closeM();cloudFilter='';PQ='';show('pkg');
+    if(track)await ACT.packetOrder(PK.find(k=>normT(k.track)===number).id);
+    else toast('荷物を保存しました ♡');
+  };
+};
 ACT.packetOrder=async id=>{
   const k=pkBy(id),number=normT(k?.track);
   if(!k||!/^[A-Z0-9]{6,40}$/.test(number))return;
@@ -629,7 +661,7 @@ AFTER.parcelProducts=()=>{const details=$('view').querySelectorAll('.lc details'
 ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
-<section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="panda/${icon}.webp" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
+<section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="panda/${icon}.webp" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div><button class="new-packet" data-act="newPacket">＋ 新しい荷物を登録 ♡</button></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
 <form id="pandaBox" class="card"><details><summary>中台の明細を貼って箱にまとめる</summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><label>未登録の商品点数<input name="extra" type="number" inputmode="numeric" min="0" step="1" placeholder="開封までは空欄・未登録商品がなければ0点"></label><small>未登録パケットに入っていた商品の合計点数。空欄の間は送料を暫定表示します。</small><label>この箱の海外送料（任意）<input name="amount" type="number" min="0" step="any" placeholder="送料総額"></label><div class="g2"><label>支払通貨<select name="currency"><option value="CNY">元</option><option value="JPY">円</option></select></label><label>箱の総重量（kg）<input name="weight" type="number" min="0" step="any"></label></div><label id="manifestRate">支払いレート（円/元）<input name="rate" type="number" min="0" step="any" value="${esc(effRate())}"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form>
 <div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div>${packageDeliveries()}</div>`;
 function excludedFromBox(record){
@@ -680,13 +712,13 @@ function packetSummary(k){
   const action=k.id?'pkOpen':linked.length?'parcelProducts':'';
   const tag=action?'button':'article';
   const state=k.live?.state||(k.trackingWaitingOn&&!k.status?'情報待ち':'');
-  return `<div class="packet-order-row"><${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
+  return `<${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
     <span class="packet-cover">${cover?`<img loading="lazy" alt="" src="${esc(cover)}">`:ic('bag')}</span>
     <span class="packet-info"><b>${esc(k.track||'番号なし')}</b><small>${esc([shops.join('・'),state].filter(Boolean).join(' · ')||'スタジオ未登録')}</small></span>
     <strong class="packet-count">${k.id?'計'+count+'点':'実追跡'}</strong>
-  </${tag}>${trackingOrderButton(k)}</div>`;
+  </${tag}>`;
 }
-function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${packetPieces(k)}点${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><div class="packet-row-actions">${trackingOrderButton(k)}<button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
+function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${packetPieces(k)}点${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
 let openBoxNumber='';
 ACT.openBox=number=>{
   openBoxNumber=normT(number);
@@ -854,7 +886,7 @@ ACT.zClear=()=>{ZM=null;$('zout').innerHTML=''};
 ACT.cpText=t=>copy(t);
 const pkBy=id=>PK.find(k=>k.id===id);
 let PKV=null;ACT.pkOpen=id=>{PKV=id;go('pkgview')};
-V.pkgview=()=>{const k=pkBy(PKV);if(!k)return '<p class="card empty">荷物が見つかりません</p>';const items=boxItems(k),id=esc(k.id);return `<section class="card"><small>パケットID</small><h2 style="font-size:24px;overflow-wrap:anywhere;margin:2px 0">${esc(k.track)}</h2>${k.intl?`<p style="margin:2px 0"><small>追跡番号</small> <b style="overflow-wrap:anywhere">${esc(k.intl)}</b></p>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped)].filter(Boolean).map(esc).join(' · ')}</small>${k.note?`<p class="pre">${esc(k.note)}</p>`:''}<div class="acts"><button data-act="pkCopy" data-id="${id}">番号コピー</button>${trackingOrderButton(k)}<button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></section>
+V.pkgview=()=>{const k=pkBy(PKV);if(!k)return '<p class="card empty">荷物が見つかりません</p>';const items=boxItems(k),id=esc(k.id);return `<section class="card"><small>パケットID</small><h2 style="font-size:24px;overflow-wrap:anywhere;margin:2px 0">${esc(k.track)}</h2>${k.intl?`<p style="margin:2px 0"><small>追跡番号</small> <b style="overflow-wrap:anywhere">${esc(k.intl)}</b></p>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped)].filter(Boolean).map(esc).join(' · ')}</small>${k.note?`<p class="pre">${esc(k.note)}</p>`:''}<div class="acts"><button data-act="pkCopy" data-id="${id}">番号コピー</button><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></section>
 <section class="card"><h2>中身のスクイーズ（${packetPieces(k,items)}点）</h2>${items.length?`<div class="pbig">${items.map(it=>`<figure>${it.img?`<img class="zoom" src="${it.img}" alt="">`:`<div class="thumb">${ic('bag')}</div>`}<figcaption><b>${esc(it.jp||it.name||'商品')}</b>${it.jp&&it.name?`<br><small>${esc(it.name)}</small>`:''}${it.spec?`<br><small>${esc(it.spec)}</small>`:''}<br><small>${it.price?esc(it.price)+'元':''} ×${packetQuantity(k,it)}</small></figcaption><button class="ghost" style="min-height:32px;font-size:12px;padding:4px" data-act="pkItemDel" data-id="${k.items.indexOf(it)}">外す</button></figure>`).join('')}</div>`:'<p class="mute">まだ中身が登録されていません。「＋ 画像を追加」から、微店の「包裹商品」が写っているスクショを入れてね。</p>'}</section>
 ${(k.shots||[]).length?`<section class="card"><h2>元のスクショ（${k.shots.length}枚）</h2><small>タップで拡大・2本指でズーム</small>${k.shots.map(src=>`<img class="zoom" src="${src}" alt="スクショ" style="width:100%;border-radius:12px;margin-top:10px">`).join('')}</section>`:''}`};
 ACT.pkItemDel=async i=>{const k=pkBy(PKV);if(k&&await ask('この商品を外しますか？','外す')){k.items.splice(+i,1);await savePK();show('pkgview')}};
@@ -1195,7 +1227,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772810';
+const BUILD='1796772910';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
