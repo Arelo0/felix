@@ -48,6 +48,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .domestic-route .stop[aria-current] svg{fill:#fbd9c0;stroke:#845f54;stroke-width:1.7}
 
 .pkmini .packet-studio{display:block;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4;color:#805368;margin:2px 0}
+.packet-order-row{display:flex;align-items:center;gap:5px}.packet-order-row>.packet-summary{flex:1;min-width:0}.packet-row-actions{display:grid;justify-items:end;gap:4px}.tracking-order-btn{font-size:12px;padding:5px 8px;min-height:36px;max-width:9em}#mbox [hidden]{display:none!important}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -437,7 +438,7 @@ ACT.importReceipt=async()=>{
 };
 const trackingStore='pandaHomeConnectionV1';
 let tracking={token:'',parcels:[],checked:0},trackingError='',trackingBusy=false;
-async function readTrackedParcels(token){
+async function trackingList(token){
   const res=await fetch('https://panda-express-api.xxx-939-yxxx.workers.dev/api/parcels',{
     method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)
   });
@@ -445,11 +446,15 @@ async function readTrackedParcels(token){
   if(!res.ok)throw new Error('追跡サーバーに接続できません。');
   const data=await res.json();
   if(!Array.isArray(data.parcels))throw new Error('追跡サーバーの応答を確認できません。');
+  return data;
+}
+function trackingRows(data){
   return data.parcels.filter(p=>p&&!p.isTest&&p.number).map(p=>({
     number:normT(p.number),carrier:p.carrierName||'',state:p.stateJa||p.subStatus||'情報待ち',
     note:p.lastContextJa||p.subMessage||'',time:p.lastTime||''
   }));
 }
+async function readTrackedParcels(token){return trackingRows(await trackingList(token))}
 function repaintTracking(){
   const panel=document.querySelector('.home-deliveries');
   if(cur==='pkg'&&panel)panel.outerHTML=packageDeliveries();
@@ -483,6 +488,59 @@ ACT.trackingConnect=()=>{
       await put(trackingStore,next);tracking=next;trackingError='';closeM();repaintTracking();
     }catch(e){message.textContent=e.message||'接続できませんでした。';button.disabled=false}
   };
+};
+function trackingOrderButton(k){
+  if(!k.id||!/^[A-Z0-9]{6,40}$/.test(normT(k.track)))return '';
+  return `<button class="ghost tracking-order-btn" data-act="packetOrder" data-id="${esc(k.id)}">実追跡を申し込む</button>`;
+}
+ACT.packetOrder=async id=>{
+  const k=pkBy(id),number=normT(k?.track);
+  if(!k||!/^[A-Z0-9]{6,40}$/.test(number))return;
+  const carrierMap=[[/极兔|極兔|J&T|^JT/i,'jtexpress'],[/圆通|圓通|YTO|^YT/i,'yuantong'],[/中通|ZTO/i,'zhongtong'],[/顺丰|順豊|SF/i,'shunfeng'],[/申通|STO/i,'shentong'],[/韵达|Yunda/i,'yunda'],[/京东|JD/i,'jd'],[/邮政快递包裹|中国郵政/,'youzhengguonei'],[/EMS/i,'ems']];
+  const carrier=(carrierMap.find(([re])=>re.test(k.carrier||''))||carrierMap.find(([re])=>re.test(number)))?.[1]||'';
+  openM(`<h2>実追跡の申込み</h2><small>スタジオ → 中台倉庫</small><h3>${esc(number)}</h3><label id="orderLogin">追跡の合言葉<input id="orderToken" type="password" autocomplete="current-password"></label><p id="orderStatus" role="status"></p><button id="orderCheck">登録状況と残り枠を確認</button><label id="orderPhoneWrap" hidden>倉庫の電話番号の下4桁<input id="orderPhone" inputmode="numeric" maxlength="4"></label><button class="pri wide" id="orderConfirm" hidden>契約枠を1件使って申し込む</button><button class="ghost wide" id="orderClose">閉じる</button>`);
+  const status=$('orderStatus'),login=$('orderLogin'),check=$('orderCheck'),confirm=$('orderConfirm'),phone=$('orderPhone'),phoneWrap=$('orderPhoneWrap'),close=$('orderClose');
+  let token=tracking.token;
+  login.hidden=!!token;
+  close.onclick=closeM;
+  async function preview(){
+    if(!login.hidden)token=$('orderToken').value.trim();
+    if(!token)return $('orderToken').focus();
+    check.disabled=true;confirm.hidden=true;phoneWrap.hidden=true;
+    status.textContent='登録状況を確認中…';
+    try{
+      const data=await trackingList(token);
+      if(!status.isConnected)return;
+      const next={token,parcels:trackingRows(data),checked:Date.now()};
+      await put(trackingStore,next);tracking=next;trackingError='';repaintTracking();
+      if(!status.isConnected)return;
+      login.hidden=true;check.hidden=true;
+      const existing=data.parcels.find(p=>normT(p.number)===number);
+      if(existing){status.textContent='登録履歴があります（'+(existing.stateJa||existing.subStatus||'登録済み')+'）。追加の枠は使いません。';return}
+      const left=data.usage?.left;
+      if(!Number.isInteger(left)||left<1){status.textContent='利用できる契約枠を確認できません。';return}
+      status.textContent='残り '+left+'件。新しく申し込むと1件使います。';
+      phoneWrap.hidden=!['zhongtong','shunfeng'].includes(carrier);
+      confirm.hidden=false;
+    }catch(e){if(status.isConnected){status.textContent=e.message;login.hidden=false}}
+    finally{check.disabled=false}
+  }
+  check.onclick=preview;
+  confirm.onclick=async()=>{
+    if(confirm.hidden||confirm.disabled)return;
+    const phone4=phoneWrap.hidden?'':phone.value.trim();
+    if(!phoneWrap.hidden&&!/^\d{4}$/.test(phone4)){status.textContent='倉庫の電話番号の下4桁を入力してね。';phone.focus();return}
+    confirm.disabled=close.disabled=true;status.textContent='申込み中…';
+    try{
+      const res=await fetch('https://panda-express-api.xxx-939-yxxx.workers.dev/api/parcels',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),body:JSON.stringify({number,carrier,phone4,label:packetStudios(k).shops.join('・'),test:false,confirmNumber:number,confirmUnits:1})});
+      const data=await res.json();
+      if(!res.ok||(!data.duplicate&&!data.ok))throw Error(data.error||data.message||'受付状態を確認できません。');
+      status.textContent=data.duplicate?'登録済みです。追加の枠消費は0件です。':'実追跡を受け付けました。';
+      void refreshTracking(true);
+    }catch(e){status.textContent=e.message+'　登録状況を再確認してください。';check.hidden=false}
+    finally{confirm.hidden=true;confirm.disabled=close.disabled=false;phoneWrap.hidden=true}
+  };
+  if(token)await preview();
 };
 ACT.trackingRefresh=()=>refreshTracking(true);
 ACT.trackingDisconnect=async()=>{await put(trackingStore,null);tracking={token:'',parcels:[],checked:0};trackingError='';repaintTracking()};
@@ -622,13 +680,13 @@ function packetSummary(k){
   const action=k.id?'pkOpen':linked.length?'parcelProducts':'';
   const tag=action?'button':'article';
   const state=k.live?.state||(k.trackingWaitingOn&&!k.status?'情報待ち':'');
-  return `<${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
+  return `<div class="packet-order-row"><${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
     <span class="packet-cover">${cover?`<img loading="lazy" alt="" src="${esc(cover)}">`:ic('bag')}</span>
     <span class="packet-info"><b>${esc(k.track||'番号なし')}</b><small>${esc([shops.join('・'),state].filter(Boolean).join(' · ')||'スタジオ未登録')}</small></span>
     <strong class="packet-count">${k.id?'計'+count+'点':'実追跡'}</strong>
-  </${tag}>`;
+  </${tag}>${trackingOrderButton(k)}</div>`;
 }
-function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${packetPieces(k)}点${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
+function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${packetPieces(k)}点${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><div class="packet-row-actions">${trackingOrderButton(k)}<button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
 let openBoxNumber='';
 ACT.openBox=number=>{
   openBoxNumber=normT(number);
@@ -796,7 +854,7 @@ ACT.zClear=()=>{ZM=null;$('zout').innerHTML=''};
 ACT.cpText=t=>copy(t);
 const pkBy=id=>PK.find(k=>k.id===id);
 let PKV=null;ACT.pkOpen=id=>{PKV=id;go('pkgview')};
-V.pkgview=()=>{const k=pkBy(PKV);if(!k)return '<p class="card empty">荷物が見つかりません</p>';const items=boxItems(k),id=esc(k.id);return `<section class="card"><small>パケットID</small><h2 style="font-size:24px;overflow-wrap:anywhere;margin:2px 0">${esc(k.track)}</h2>${k.intl?`<p style="margin:2px 0"><small>追跡番号</small> <b style="overflow-wrap:anywhere">${esc(k.intl)}</b></p>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped)].filter(Boolean).map(esc).join(' · ')}</small>${k.note?`<p class="pre">${esc(k.note)}</p>`:''}<div class="acts"><button data-act="pkCopy" data-id="${id}">番号コピー</button><button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></section>
+V.pkgview=()=>{const k=pkBy(PKV);if(!k)return '<p class="card empty">荷物が見つかりません</p>';const items=boxItems(k),id=esc(k.id);return `<section class="card"><small>パケットID</small><h2 style="font-size:24px;overflow-wrap:anywhere;margin:2px 0">${esc(k.track)}</h2>${k.intl?`<p style="margin:2px 0"><small>追跡番号</small> <b style="overflow-wrap:anywhere">${esc(k.intl)}</b></p>`:''}<small>${[k.carrier,k.status,k.shipped&&('発送 '+k.shipped)].filter(Boolean).map(esc).join(' · ')}</small>${k.note?`<p class="pre">${esc(k.note)}</p>`:''}<div class="acts"><button data-act="pkCopy" data-id="${id}">番号コピー</button>${trackingOrderButton(k)}<button data-act="pkMore" data-id="${id}">＋ 画像を追加</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></section>
 <section class="card"><h2>中身のスクイーズ（${packetPieces(k,items)}点）</h2>${items.length?`<div class="pbig">${items.map(it=>`<figure>${it.img?`<img class="zoom" src="${it.img}" alt="">`:`<div class="thumb">${ic('bag')}</div>`}<figcaption><b>${esc(it.jp||it.name||'商品')}</b>${it.jp&&it.name?`<br><small>${esc(it.name)}</small>`:''}${it.spec?`<br><small>${esc(it.spec)}</small>`:''}<br><small>${it.price?esc(it.price)+'元':''} ×${packetQuantity(k,it)}</small></figcaption><button class="ghost" style="min-height:32px;font-size:12px;padding:4px" data-act="pkItemDel" data-id="${k.items.indexOf(it)}">外す</button></figure>`).join('')}</div>`:'<p class="mute">まだ中身が登録されていません。「＋ 画像を追加」から、微店の「包裹商品」が写っているスクショを入れてね。</p>'}</section>
 ${(k.shots||[]).length?`<section class="card"><h2>元のスクショ（${k.shots.length}枚）</h2><small>タップで拡大・2本指でズーム</small>${k.shots.map(src=>`<img class="zoom" src="${src}" alt="スクショ" style="width:100%;border-radius:12px;margin-top:10px">`).join('')}</section>`:''}`};
 ACT.pkItemDel=async i=>{const k=pkBy(PKV);if(k&&await ask('この商品を外しますか？','外す')){k.items.splice(+i,1);await savePK();show('pkgview')}};
@@ -1137,7 +1195,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772710';
+const BUILD='1796772810';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
