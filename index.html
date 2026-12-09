@@ -972,12 +972,12 @@ ACT.applyFx=()=>{const r=Number(F.manual)>0?Number(F.manual):F.rate;if(!r)return
 let SF={q:'',f:'all'};
 V.stock=()=>`<section class="card"><div class="row"><button class="pri" data-go="calc">＋ 商品を登録</button></div><input id="sq" type="search" placeholder="商品名で検索" value="${esc(SF.q)}" style="margin-top:10px"><select id="sf" aria-label="表示" style="margin-top:8px"><option value="all">すべて</option><option value="stock" ${SF.f==='stock'?'selected':''}>在庫のみ</option><option value="sold" ${SF.f==='sold'?'selected':''}>販売済み</option></select></section><section class="card" id="items"></section>`;
 AFTER.stock=()=>{const u=()=>{SF={q:$('sq').value,f:$('sf').value};paintStock()};$('sq').oninput=u;$('sf').onchange=u;paintStock()};
-function paintStock(){const q=SF.q.toLowerCase().trim(),list=S.items.filter(i=>(SF.f==='all'||(SF.f==='sold'?i.sold:!i.sold))&&String(i.name).toLowerCase().includes(q)).slice().reverse();$('items').innerHTML=list.map(i=>{const id=esc(i.id);return `<div class="item">${isImg(i.photo)?`<img class="zoom" src="${i.photo}" alt="">`:''}<div style="flex:1"><b>${esc(i.name)}</b> <span class="tag ${i.sold?'st-1':''}">${i.sold?'販売済み '+esc(i.date):'在庫'}</span><p class="mute">原価 ${yen(i.cost)} / ${i.sold?'販売 '+yen(i.price)+' / 利益':'予定利益'} <b class="${i.profit<0?'danger':''}">${yen(i.profit)}</b></p><div class="acts">${i.sold?`<button data-act="unsell" data-id="${id}">在庫に戻す</button>`:`<button class="pri" data-act="sell" data-id="${id}">販売を記録</button>`}<button data-act="sEdit" data-id="${id}">編集</button><button class="ghost" data-act="sDel" data-id="${id}">削除</button></div></div></div>`}).join('')||'<p class="empty">商品はまだありません</p>'}
+function paintStock(){const q=SF.q.toLowerCase().trim(),list=S.items.filter(i=>(SF.f==='all'||(SF.f==='sold'?i.sold:!i.sold))&&String(i.name).toLowerCase().includes(q)).slice().reverse();$('items').innerHTML=list.map(i=>{const id=esc(i.id);return `<div class="item">${isImg(i.photo)?`<img class="zoom" src="${i.photo}" alt="">`:''}<div style="flex:1"><b>${esc(i.name)}</b> <span class="tag ${i.sold?'st-1':''}">${i.sold?'販売済み '+esc(i.date):'在庫'}</span><p class="mute">原価 ${yen(i.cost)} / ${i.sold?(i.netReceipt?'売上金（差引後） ':'販売 ')+yen(i.price)+' / 利益':'予定利益'} <b class="${i.profit<0?'danger':''}">${yen(i.profit)}</b></p><div class="acts">${i.sold?`<button data-act="unsell" data-id="${id}">在庫に戻す</button>`:`<button class="pri" data-act="sell" data-id="${id}">販売を記録</button>`}<button data-act="sEdit" data-id="${id}">編集</button><button class="ghost" data-act="sDel" data-id="${id}">削除</button></div></div></div>`}).join('')||'<p class="empty">商品はまだありません</p>'}
 const sItem=id=>S.items.find(x=>String(x.id)===String(id));
 const recompute=i=>{i.fee=Math.floor((+i.price||0)*(+i.feeRate||0)/100);i.profit=(+i.price||0)-(+i.cost||0)-(+i.domestic||0)-(+i.pack||0)-i.fee};
-ACT.sell=async id=>{const i=sItem(id),f=await formM('販売を記録 ♡',[{id:'p',label:'実際の販売価格（円）',type:'number',value:i.price},{id:'d',label:'実際の国内送料（円）',type:'number',value:i.domestic},{id:'dt',label:'販売日',type:'date',value:today()}]);if(!f)return;if(f.p===''||!(+f.p>=0)||!(+f.d>=0)||!/^\d{4}-\d{2}-\d{2}$/.test(f.dt))return toast('入力を確認してね');Object.assign(i,{price:+f.p,domestic:+f.d,date:f.dt,sold:true});recompute(i);await saveS();paintStock();toast('販売を記録しました ♡')};
-ACT.unsell=async id=>{const i=sItem(id);i.sold=false;i.date='';await saveS();paintStock()};
-ACT.sEdit=async id=>{const i=sItem(id),f=await formM('在庫を編集',[{id:'n',label:'商品名',value:i.name},{id:'c',label:'仕入れ原価（円）',type:'number',value:i.cost},{id:'p',label:i.sold?'販売価格（円）':'販売予定価格（円）',type:'number',value:i.price},{id:'d',label:'国内送料（円）',type:'number',value:i.domestic},{id:'k',label:'梱包費（円）',type:'number',value:i.pack}]);if(!f)return;if(!f.n.trim())return toast('商品名を入力してね');Object.assign(i,{name:f.n.trim(),cost:+f.c||0,price:+f.p||0,domestic:+f.d||0,pack:+f.k||0});recompute(i);await saveS();paintStock()};
+ACT.sell=async id=>{const i=sItem(id),f=await formM('販売を記録 ♡',[{id:'p',label:'実際の販売価格（円）',type:'number',value:i.price},{id:'d',label:'実際の国内送料（円）',type:'number',value:i.domestic},{id:'dt',label:'販売日',type:'date',value:today()}]);if(!f)return;if(f.p===''||!(+f.p>=0)||!(+f.d>=0)||!/^\d{4}-\d{2}-\d{2}$/.test(f.dt))return toast('入力を確認してね');Object.assign(i,{netReceipt:false,price:+f.p,domestic:+f.d,date:f.dt,sold:true});recompute(i);await saveS();paintStock();toast('販売を記録しました ♡')};
+ACT.unsell=async id=>{const i=sItem(id);i.sold=false;i.netReceipt=false;i.date='';await saveS();paintStock()};
+ACT.sEdit=async id=>{const i=sItem(id),f=await formM('在庫を編集',[{id:'n',label:'商品名',value:i.name},{id:'c',label:'仕入れ原価（円）',type:'number',value:i.cost},{id:'p',label:i.netReceipt?'売上金（差引後・円）':i.sold?'販売価格（円）':'販売予定価格（円）',type:'number',value:i.price},...(i.netReceipt?[]:[{id:'d',label:'国内送料（円）',type:'number',value:i.domestic}]),{id:'k',label:'梱包費（円）',type:'number',value:i.pack}]);if(!f)return;if(!f.n.trim())return toast('商品名を入力してね');Object.assign(i,{name:f.n.trim(),cost:+f.c||0,price:+f.p||0,domestic:i.netReceipt?0:+f.d||0,pack:+f.k||0});recompute(i);await saveS();paintStock()};
 ACT.sDel=async id=>{if(await ask('商品を削除しますか？','削除する')){S.items=S.items.filter(x=>String(x.id)!==String(id));await saveS();paintStock()}};
 
 V.ship=()=>`<section class="card"><h2>荷物を登録</h2><label for="shipname">荷物名・国際追跡番号</label><input id="shipname" list="ship-boxes" placeholder="点数で割る箱の国際追跡番号"><datalist id="ship-boxes">${[...new Set(PK.map(p=>normT(p.intl||'')).filter(Boolean))].map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><small id="shipPieces"></small>${field('shipweight','総重量（kg）',24)}<label>支払った通貨</label><div class="g2"><button data-act="shipCur" data-id="CNY" class="${SHC==='CNY'?'pri':'ghost'}">元で払った</button><button data-act="shipCur" data-id="JPY" class="${SHC==='JPY'?'pri':'ghost'}">円で払った</button></div><div class="g2"><div>${field('shipcost','海外送料総額（'+(SHC==='CNY'?'元':'円')+'）',SHC==='CNY'?800:18000)}</div><div ${SHC==='CNY'?'':'hidden'}>${field('shiprate','支払いレート（円/元）',effRate())+rateNote()}</div></div><div class="fxp" ${SHC==='CNY'?'':'hidden'}><small>利益計算に使う円の金額</small><div class="big" id="shipyen">—</div><small>レートは決済手数料込みで、実際に支払ったレートを入れると正確になります</small></div><button class="pri wide" data-act="addShip" style="margin-top:12px">荷物を保存</button></section><section class="card"><h2>荷物一覧</h2>${S.shipments.map(x=>`<div class="item"><div style="flex:1"><b>${esc(x.name)}</b><p class="mute">${esc(x.weight)}kg / ${x.cur==='CNY'?esc((+x.orig).toLocaleString('ja-JP'))+'元（×'+esc(x.rate)+'）= ':''}${yen(x.cost)} / <b>${allocatedPieces(x)?pieceFreightText(x,allocatedPieces(x)):yen(x.cost/x.weight)+'/kg'}</b></p></div><button class="ghost" style="flex:none" data-act="delShip" data-id="${esc(x.id)}">削除</button></div>`).join('')||'<p class="empty">まだ荷物がありません</p>'}</section>`;
@@ -1016,8 +1016,55 @@ function saleProductRow(p){
   <label>海外送料の箱<select data-box><option value="">標準送料（${esc(S.settings.kg)}円/kg）</option>${S.shipments.map(s=>`<option value="${esc(s.id)}" ${matched===s?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
   <small data-split></small><label data-weight-label>1点の重さ（g）<input data-grams type="number" min="0" step="any" placeholder="実測または推定重量" value="${purchaseGrams(p.weight)}"></label></fieldset></article>`;
 }
-V.photoSale=()=>`<form id="photoSale"><h2>売れた商品を選ぶ</h2>${L.filter(p=>!['返金済み','キャンセル'].includes(p.state)).map(saleProductRow).join('')||'<p class="card">購入商品を登録すると選べます。</p>'}
-<section class="card"><h2>取引の合計</h2>${field('salePrice','実際に売れた合計額（円）')}${field('saleDomestic','国内送料（円）')}${field('salePack','梱包費（円）',0)}${field('saleFee','販売手数料（％）',S.settings.fee)}${field('saleRate','仕入れの決済レート（円/元）',effRate())}${field('saleDay','販売日',today(),'date')}
+function parseYahooReceipt(text){
+  const lines=text.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const rows=[];
+  for(let i=1;i<lines.length-1;i++){
+    const date=lines[i].replace(/\s/g,'').match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/);
+    if(!date)continue;
+    const amount=lines[i+1].replace(/\s/g,'').match(/売上金([\d.,]+)(?:円|$)/);
+    if(!amount)continue;
+    const digits=amount[1].replace(/[.,]+/g,',');
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(digits))continue;
+    const day=[date[1],date[2].padStart(2,'0'),date[3].padStart(2,'0')].join('-');
+    if(!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)continue;
+    rows.push({title:lines[i-1],date:day,amount:Number(digits.replaceAll(',',''))});
+  }
+  return rows;
+}
+async function readYahooReceipt(file){
+  const frame=document.createElement('iframe');
+  frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');
+  // Keep the OCR runtime isolated from the application's stored records.
+  frame.srcdoc=`<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"><\/script><script>
+    onmessage=async event=>{
+      if(event.source!==parent||!event.ports.length)return;
+      const port=event.ports[0];let worker;
+      try{
+        const photo=new Image(),url=URL.createObjectURL(event.data);photo.src=url;await photo.decode();
+        const canvas=document.createElement('canvas'),x=Math.round(photo.width*.22);
+        canvas.width=Math.min(1450,(photo.width-x)*2);canvas.height=Math.round(photo.height*canvas.width/(photo.width-x));
+        canvas.getContext('2d').drawImage(photo,x,0,photo.width-x,photo.height,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);
+        worker=await Tesseract.createWorker('jpn+eng',1,{cacheMethod:'none',workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0'});
+        await worker.setParameters({tessedit_pageseg_mode:'6'});
+        const result=await worker.recognize(canvas);port.postMessage({text:result.data.text});
+      }catch{port.postMessage({error:true})}finally{if(worker)await worker.terminate()}
+    };
+  <\/script>`;
+  const channel=new MessageChannel();
+  let timer;
+  try{
+    return await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('読み取りがタイムアウトしました。')),150000);
+      channel.port1.onmessage=e=>e.data.error?reject(Error('読み取りに失敗しました。通信状況を確認してね。')):resolve(parseYahooReceipt(e.data.text));
+      frame.onload=()=>frame.contentWindow.postMessage(file,'*',[channel.port2]);
+      document.body.append(frame);
+    });
+  }finally{clearTimeout(timer);channel.port1.close();frame.remove()}
+}
+
+V.photoSale=()=>`<form id="photoSale"><section class="card"><label class="pick wide">売上履歴のスクショを読み取る<input id="receiptFile" type="file" accept="image/*" hidden></label><small>Yahoo!フリマの売上履歴一覧を選んでね。</small><p id="receiptStatus" role="status"></p><select id="receiptPick" aria-label="読み取った取引" hidden></select></section><h2>売れた商品を選ぶ</h2>${L.filter(p=>!['返金済み','キャンセル'].includes(p.state)).map(saleProductRow).join('')||'<p class="card">購入商品を登録すると選べます。</p>'}
+<section class="card"><h2>取引の合計</h2><div id="saleGross">${field('salePrice','実際に売れた合計額（円）')}${field('saleDomestic','国内送料（円）')}${field('saleFee','販売手数料（％）',S.settings.fee)}</div><div id="saleNet" hidden>${field('salePayout','売上金（送料・手数料差引後の円）')}</div>${field('salePack','梱包費（円）',0)}${field('saleRate','仕入れの決済レート（円/元）',effRate())}${field('saleDay','販売日',today(),'date')}
 <p id="saleSummary" aria-live="polite"></p><button class="pri wide" type="submit">売上・利益に保存</button></section></form>`;
 function saleFromForm(form){
   const lines=[];
@@ -1032,14 +1079,38 @@ function saleFromForm(form){
     const freight=qty*(pieces?box.cost/pieces:grams/1000*(box?box.cost/box.weight:S.settings.kg));
     lines.push({productId:p.id,name:p.jp||p.name,qty,unit,grams:pieces?null:grams,boxPieces:pieces,shipment:box?.id||null,freight});
   }
-  if(!lines.length||!val('salePrice')||num('salePrice')<=0||!val('saleDomestic')||num('saleRate')<=0||!val('saleFee')||num('saleFee')>100||!val('saleDay'))return;
+  const net=!$('saleNet').hidden;
+  if(!lines.length||num('saleRate')<=0||!val('saleDay'))return;
+  if(net?(!val('salePayout')||num('salePayout')<0):(!val('salePrice')||num('salePrice')<=0||!val('saleDomestic')||!val('saleFee')||num('saleFee')>100))return;
   const rate=num('saleRate'),base=Math.round(lines.reduce((sum,l)=>sum+l.unit*l.qty*rate,0)),freight=Math.round(lines.reduce((sum,l)=>sum+l.freight,0));
-  const sale={name:lines.map(l=>l.name+(l.qty>1?' ×'+l.qty:'')).join(' ＋ '),lines,base,freight,rate,cost:base+freight,price:num('salePrice'),domestic:num('saleDomestic'),pack:num('salePack'),feeRate:num('saleFee'),date:val('saleDay'),sold:true};
+  const sale={name:lines.map(l=>l.name+(l.qty>1?' ×'+l.qty:'')).join(' ＋ '),lines,base,freight,rate,cost:base+freight,price:net?num('salePayout'):num('salePrice'),netReceipt:net,domestic:net?0:num('saleDomestic'),pack:num('salePack'),feeRate:net?0:num('saleFee'),date:val('saleDay'),sold:true};
   recompute(sale);return sale;
 }
 AFTER.photoSale=()=>{
   const form=$('photoSale'),button=form.querySelector('[type=submit]');
-  const update=()=>{const sale=saleFromForm(form);button.disabled=!sale;$('saleSummary').textContent=sale?`商品代 ${yen(sale.base)} · 海外送料 ${yen(sale.freight)} · 手数料 ${yen(sale.fee)} ／ 利益 ${yen(sale.profit)}`:'商品と取引金額を入力してね。'};
+  const update=()=>{const sale=saleFromForm(form);button.disabled=!sale;$('saleSummary').textContent=sale?`商品代 ${yen(sale.base)} · 海外送料 ${yen(sale.freight)}${sale.netReceipt?' · 国内送料・手数料は差引済み':' · 手数料 '+yen(sale.fee)} ／ 利益 ${yen(sale.profit)}`:'商品と取引金額を入力してね。'};
+  const picker=$('receiptPick'),status=$('receiptStatus'),file=$('receiptFile');
+  let receipts=[];
+  function chooseReceipt(){
+    const receipt=receipts[Number(picker.value)];
+    const active=picker.value!==''&&!!receipt;
+    $('saleGross').hidden=active;$('saleNet').hidden=!active;
+    if(active){$('salePayout').value=receipt.amount;$('saleDay').value=receipt.date}
+    else{$('salePayout').value='';$('saleDay').value=today()}
+    update();
+  }
+  picker.onchange=chooseReceipt;
+  file.onchange=async()=>{
+    const image=file.files[0];if(!image)return;
+    file.disabled=true;status.textContent='売上履歴を読み取り中…';
+    try{
+      const rows=await readYahooReceipt(image);
+      if(!form.isConnected)return;
+      receipts=rows;picker.innerHTML='<option value="">取引を選ぶ（手入力に戻る）</option>'+rows.map((r,i)=>`<option value="${i}">${esc(r.date)} · ${esc(r.title)} · ${yen(r.amount)}</option>`).join('');
+      picker.hidden=!rows.length;chooseReceipt();
+      status.textContent=rows.length?`${rows.length}件読み取りました。登録する取引を選び、日付・売上金と商品を確認してね。`:'取引を読み取れませんでした。商品名・日付・売上金が写った一覧を選んでね。';
+    }catch(e){status.textContent=e.message}finally{file.disabled=false;file.value=''}
+  };
   function updateFreight(row){
     const box=S.shipments.find(s=>String(s.id)===row.querySelector('[data-box]').value);
     const pieces=allocatedPieces(box);
@@ -1050,8 +1121,22 @@ AFTER.photoSale=()=>{
   form.querySelectorAll('[data-sale-product]').forEach(updateFreight);
   form.oninput=e=>{if(e.target.matches('[data-box]'))updateFreight(e.target.closest('article'));if(e.target.matches('[data-pick]')){const fields=e.target.closest('article').querySelector('[data-line]');fields.disabled=fields.hidden=!e.target.checked}update()};
   let saving=false;
-  form.onsubmit=async e=>{e.preventDefault();const sale=saleFromForm(form);if(!sale||saving)return;saving=true;button.disabled=true;sale.id=uid();S.items.push(sale);
-    if(await saveS()){go('stats');toast('販売を1件記録しました ♡')}else{S.items=S.items.filter(i=>i!==sale);saving=false;update()}
+  form.onsubmit=async e=>{e.preventDefault();const sale=saleFromForm(form);if(!sale||saving)return;saving=true;
+    if(sale.netReceipt){
+      const r=receipts[Number(picker.value)];
+      sale.receiptKey=JSON.stringify([r.date,r.title,r.amount]);
+      if(S.items.some(i=>i.sold&&i.receiptKey===sale.receiptKey)&&!await ask('同じ日付・商品名・売上金の取引が登録済みです。別の取引として保存しますか？','保存する')){saving=false;return}
+    }
+    button.disabled=true;sale.id=uid();S.items.push(sale);
+    if(await saveS()){
+      if(sale.netReceipt&&receipts.length>1){
+        picker.selectedOptions[0].disabled=true;
+        if([...picker.options].some(o=>o.value&&!o.disabled)){
+          form.reset();form.querySelectorAll('[data-line]').forEach(f=>f.hidden=f.disabled=true);form.querySelectorAll('[data-sale-product]').forEach(updateFreight);chooseReceipt();saving=false;status.textContent='1件保存しました。次の取引を選べます。';window.scrollTo(0,0);return
+        }
+      }
+      go('stats');toast('販売を1件記録しました ♡')
+    }else{S.items=S.items.filter(i=>i!==sale);saving=false;update()}
   };update();
 };
 
@@ -1060,9 +1145,9 @@ AFTER.stats=()=>{
   const paint=()=>{
     const month=val('month');
     const sales=S.items.filter(i=>i.sold&&String(i.date).startsWith(month)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    const revenue=sales.reduce((sum,i)=>sum+(+i.price||0),0);
+    const revenue=sales.filter(i=>!i.netReceipt).reduce((sum,i)=>sum+(+i.price||0),0);
     const profit=sales.reduce((sum,i)=>sum+(+i.profit||0),0);
-    $('monthly').innerHTML=`<p>売上 <b>${yen(revenue)}</b> · 販売 ${sales.length}件</p><p>利益 <b>${yen(profit)}</b></p><h3>販売履歴</h3>${sales.map(i=>`<div class="item"><div><small>${esc(i.date)}</small><br><b>${esc(i.name)}</b><br>売上 ${yen(i.price)} · 利益 ${yen(i.profit)}</div></div>`).join('')||'<p class="mute">この月の販売記録はありません。</p>'}<button class="wide" data-go="stock">商品を選んで販売を記録</button>`;
+    $('monthly').innerHTML=`<p>販売価格の合計 <b>${yen(revenue)}</b>${sales.some(i=>i.netReceipt)?`<br>スクショ分の売上金（差引後） <b>${yen(sales.filter(i=>i.netReceipt).reduce((sum,i)=>sum+i.price,0))}</b>`:''} · 販売 ${sales.length}件</p><p>利益 <b>${yen(profit)}</b></p><h3>販売履歴</h3>${sales.map(i=>`<div class="item"><div><small>${esc(i.date)}</small><br><b>${esc(i.name)}</b><br>${i.netReceipt?'売上金（差引後）':'売上'} ${yen(i.price)} · 利益 ${yen(i.profit)}</div></div>`).join('')||'<p class="mute">この月の販売記録はありません。</p>'}<button class="wide" data-go="stock">商品を選んで販売を記録</button>`;
   };
   $('month').onchange=paint;
   paint();
@@ -1227,7 +1312,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796772910';
+const BUILD='1796773010';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
