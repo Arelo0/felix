@@ -92,7 +92,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #th{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:3}
 #th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px;object-fit:contain}
-.panda-cloud img.panda-stacked-outline{filter:drop-shadow(0.65px 0 0 #927b60) drop-shadow(-0.65px 0 0 #927b60) drop-shadow(0 0.65px 0 #927b60) drop-shadow(0 -0.65px 0 #927b60)}
+.panda-delivery .panda-cloud img.panda-stacked-outline{filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455);-webkit-filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455)}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -2483,7 +2483,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893886';
+const BUILD='1796893887';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
