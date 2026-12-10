@@ -1263,7 +1263,8 @@ ACT.saveSet=async()=>{if(num('sf2')>=100)return toast('手数料は100%未満に
 let backupBusy=false;
 const backupDataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
 async function bkText(){
- const snapshot=JSON.parse(JSON.stringify({felix:3,date:today(),studio:S,lens:L,gloss:G,pkgs:PK,fx:F,photo:P,ptext:TX.map(({_b,...t})=>t),projects}));
+ const snapshot=JSON.parse(JSON.stringify({felix:3,date:today(),studio:S,lens:L,gloss:G,pkgs:PK,fx:F,photo:P,ptext:TX.map(({_b,...t})=>t)}));
+ snapshot.projects=await projectExport();
  const photos=PH.map(p=>({url:p.url,z:p.z,x:p.x,y:p.y,rot:p.rot}));
  snapshot.photos=[];
  for(const p of photos){const response=await fetch(p.url);if(!response.ok)throw Error('photo');const blob=await response.blob();snapshot.photos.push({...p,url:await backupDataURL(blob)})}
@@ -1272,7 +1273,7 @@ async function bkText(){
   const bytes=await get('studioFont:'+row.key);if(!(bytes instanceof ArrayBuffer))throw Error('font');
   snapshot.fonts.push({key:row.key,name:row.name,data:await backupDataURL(new Blob([bytes],{type:'application/octet-stream'}))});
  }
- return JSON.stringify(snapshot);
+ const imageTable=[],imageIds=new Map();const encode=v=>{if(typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)){if(!imageIds.has(v)){imageIds.set(v,imageTable.length);imageTable.push(v)}return {felixImage:imageIds.get(v)}}if(Array.isArray(v))return v.map(encode);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]));return v};const packed=encode(snapshot);packed.felix=4;packed.imageTable=imageTable;return JSON.stringify(packed);
 }
 ACT.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)await copy(data)}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
 ACT.bkCopy=async()=>{if(backupBusy)return;backupBusy=true;try{await copy(await bkText())}catch{toast('バックアップを作成できませんでした')}finally{backupBusy=false}};
@@ -1302,56 +1303,118 @@ async function restoreFull(x){
    seen.add(f.key);const bytes=await d2b(f.data).arrayBuffer(),face=new FontFace(f.key,bytes);await face.load();faces.push({key:f.key,name:f.name,bytes,face});
   }
   const nextS=fixS(x.studio),nextL=x.lens.map(clean),nextG=x.gloss.filter(g=>g&&g.zh&&g.ja).map(g=>({zh:String(g.zh),ja:String(g.ja),note:String(g.note||'')})),nextPK=x.pkgs,nextF={...F,...x.fx,status:'未取得'},nextTX=x.ptext.map(({_b,...t})=>t);
+  const projectPrepared=x.projects===undefined?null:await projectPrepareAll(x.projects);
   clearTimeout(savePT.t);clearTimeout(saveTX.t);
-  await writeFullBackup([['studio',nextS],['lens',nextL],['gloss',nextG],['pkgs',nextPK],['fx',nextF],['photo',settings],['ptext',nextTX],...(x.projects===undefined?[]:[['projects',x.projects]]),['studioFontList',faces.map(({key,name})=>({key,name}))],...faces.map(f=>['studioFont:'+f.key,f.bytes])]);
-  PH.forEach(p=>URL.revokeObjectURL(p.url));PH=photos;activeProject=null;if(x.projects!==undefined)projects=x.projects;SEL=null;TSEL=null;S=nextS;L=nextL;G=nextG;PK=nextPK;F=nextF;P=settings;TX=nextTX;
+  await projectWrite([['studio',nextS],['lens',nextL],['gloss',nextG],['pkgs',nextPK],['fx',nextF],['photo',settings],['ptext',nextTX],...(projectPrepared?projectPrepared.entries:[]),['studioFontList',faces.map(({key,name})=>({key,name}))],...faces.map(f=>['studioFont:'+f.key,f.bytes])],projectPrepared?['projects',...projects.filter(p=>!projectPrepared.index.some(v=>v.id===p.id)).map(p=>projectKey(p.id)),...projectUnused(projects,projectPrepared.index)]:[]);
+  PH.forEach(p=>URL.revokeObjectURL(p.url));PH=photos;activeProject=null;if(projectPrepared){projects=projectPrepared.index;projectStorageReady=true}SEL=null;TSEL=null;S=nextS;L=nextL;G=nextG;PK=nextPK;F=nextF;P=settings;TX=nextTX;
   for(const face of document.fonts)if(personalFonts.has(face.family))document.fonts.delete(face);
   personalFonts.clear();for(const f of faces){document.fonts.add(f.face);personalFonts.set(f.key,f.name)}fontStartup=Promise.resolve();
   adjLut=null;photoBaseKey='';photoFrameKey='';photoAssetVersion++;toast('完全バックアップを復元しました ♡');show('setup');
  }catch(e){for(const p of photos)if(!PH.includes(p))URL.revokeObjectURL(p.url);toast('復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
 }
-function restore(x){if(x?.felix===3)return restoreFull(x);let st=null,ln=null,gl=null;if(x&&x.felix===2){st=x.studio||null;ln=Array.isArray(x.lens)?x.lens:null;gl=Array.isArray(x.gloss)?x.gloss.filter(g=>g&&g.zh&&g.ja).map(g=>({zh:String(g.zh),ja:String(g.ja),note:String(g.note||'')})):null}else if(x&&Array.isArray(x.items)&&Array.isArray(x.templates))st=x;else if(x&&Array.isArray(x.records))ln=x.records;else if(Array.isArray(x))ln=x;if(ln&&ln.some(r=>!r||!r.shop||!r.name))ln=null;if(!st&&!ln&&!gl?.length)return toast('Felixのバックアップではないようです');const sS=st?fixS(st):null,lL=ln?ln.map(clean):null;openM(`<h2>読み込む内容 ♡</h2>${sS?`<p>在庫・お店：在庫 <b>${sS.items.length}</b>件 / 荷物 <b>${sS.shipments.length}</b>件 / 定型文 <b>${sS.templates.length}</b>件</p>`:''}${lL?`<p>資料館：<b>${lL.length}</b>件</p>`:''}${gl?.length?`<p>用語集：<b>${gl.length}</b>語</p>`:''}<p class="mute">「追加」は今のデータを残して、同じIDのものだけ上書きします。<br>「置き換え」は該当部分を丸ごと入れ替えます。</p><div class="row" style="margin-top:12px"><button class="ghost" data-v="x">やめる</button><button data-v="m">追加する</button><button class="pri" data-v="r">置き換える</button></div>`);$('m').onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;closeM();if(v==='x')return;const merge=(a,bb)=>{const m=new Map(a.map(o=>[String(o.id),o]));for(const o of bb)m.set(String(o.id),o);return [...m.values()]};if(sS){S=v==='r'?sS:{...S,boxExtras:{...S.boxExtras,...sS.boxExtras},items:merge(S.items,sS.items),shipments:merge(S.shipments,sS.shipments),templates:[...S.templates,...sS.templates.filter(t=>!S.templates.some(o=>o.name===t.name&&o.text===t.text))]};await saveS()}if(lL){L=v==='r'?lL:merge(L,lL);await saveL()}if(x&&x.felix===2&&Array.isArray(x.pkgs)&&x.pkgs.length){const m=new Map(PK.map(k=>[k.id,k]));for(const k of x.pkgs)if(k&&k.id)m.set(k.id,k);PK=[...m.values()];savePK()}if(gl?.length){if(v==='r')G=gl;else for(const g of gl){const k=G.findIndex(o=>o.zh===g.zh);if(k>=0)G[k]=g;else G.push(g)}await saveG()}toast('読み込みました ♡');show('setup')}}
+function restore(x){if(x?.felix===4){try{if(!Array.isArray(x.imageTable)||!x.imageTable.every(v=>typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)))throw Error('images');const table=x.imageTable;const decode=v=>{if(Array.isArray(v))return v.map(decode);if(v&&typeof v==='object'){if(Object.keys(v).length===1&&Object.hasOwn(v,'felixImage')){if(!Number.isInteger(v.felixImage)||!table[v.felixImage])throw Error('image reference');return table[v.felixImage]}return Object.fromEntries(Object.entries(v).map(([k,y])=>[k,decode(y)]))}return v};const {imageTable,...body}=x;return restoreFull({...decode(body),felix:3})}catch{return toast('画像データが正しくありません')}}if(x?.felix===3)return restoreFull(x);let st=null,ln=null,gl=null;if(x&&x.felix===2){st=x.studio||null;ln=Array.isArray(x.lens)?x.lens:null;gl=Array.isArray(x.gloss)?x.gloss.filter(g=>g&&g.zh&&g.ja).map(g=>({zh:String(g.zh),ja:String(g.ja),note:String(g.note||'')})):null}else if(x&&Array.isArray(x.items)&&Array.isArray(x.templates))st=x;else if(x&&Array.isArray(x.records))ln=x.records;else if(Array.isArray(x))ln=x;if(ln&&ln.some(r=>!r||!r.shop||!r.name))ln=null;if(!st&&!ln&&!gl?.length)return toast('Felixのバックアップではないようです');const sS=st?fixS(st):null,lL=ln?ln.map(clean):null;openM(`<h2>読み込む内容 ♡</h2>${sS?`<p>在庫・お店：在庫 <b>${sS.items.length}</b>件 / 荷物 <b>${sS.shipments.length}</b>件 / 定型文 <b>${sS.templates.length}</b>件</p>`:''}${lL?`<p>資料館：<b>${lL.length}</b>件</p>`:''}${gl?.length?`<p>用語集：<b>${gl.length}</b>語</p>`:''}<p class="mute">「追加」は今のデータを残して、同じIDのものだけ上書きします。<br>「置き換え」は該当部分を丸ごと入れ替えます。</p><div class="row" style="margin-top:12px"><button class="ghost" data-v="x">やめる</button><button data-v="m">追加する</button><button class="pri" data-v="r">置き換える</button></div>`);$('m').onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;closeM();if(v==='x')return;const merge=(a,bb)=>{const m=new Map(a.map(o=>[String(o.id),o]));for(const o of bb)m.set(String(o.id),o);return [...m.values()]};if(sS){S=v==='r'?sS:{...S,boxExtras:{...S.boxExtras,...sS.boxExtras},items:merge(S.items,sS.items),shipments:merge(S.shipments,sS.shipments),templates:[...S.templates,...sS.templates.filter(t=>!S.templates.some(o=>o.name===t.name&&o.text===t.text))]};await saveS()}if(lL){L=v==='r'?lL:merge(L,lL);await saveL()}if(x&&x.felix===2&&Array.isArray(x.pkgs)&&x.pkgs.length){const m=new Map(PK.map(k=>[k.id,k]));for(const k of x.pkgs)if(k&&k.id)m.set(k.id,k);PK=[...m.values()];savePK()}if(gl?.length){if(v==='r')G=gl;else for(const g of gl){const k=G.findIndex(o=>o.zh===g.zh);if(k>=0)G[k]=g;else G.push(g)}await saveG()}toast('読み込みました ♡');show('setup')}}
 
 /* ---------- PHOTO STUDIO ---------- */
 const PD={frame:'none',look:0,mix:80,exp:0,bri:0,con:0,hil:0,sha:0,sat:0,warm:0,ratio:'1:1',tpl:'',cells:'auto',gap:1.5,outer:2,round:4,fit:'cover',nums:true,start:1,nstyle:'cute',ncol:'#ed8e9e',nsize:18,cat:true,catc:'#e7c5a6',bright:100,bg:'#ffffff',logo:'',size:1600,fmt:'image/jpeg'};
 let P={...PD},PH=[],hit=[],SEL=null,EXP=false;
 let projects=[],activeProject=null,projectBusy=false;
+
+const projectIndexKey='projectIndexV2',projectKey=id=>'projectV2:'+id,projectImageKey=id=>'projectImageV2:'+id;
+let projectStorageReady=false;
+async function projectHash(blob){
+ const bytes=await blob.arrayBuffer(),digest=await crypto.subtle.digest('SHA-256',bytes);
+ return [...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+async function projectRead(key){
+ if(!idb)throw Error('IndexedDB required');
+ return new Promise((resolve,reject)=>{const q=idb.transaction('kv').objectStore('kv').get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
+}
+async function projectWrite(entries,removals=[]){
+ if(!idb)throw Error('IndexedDB required');
+ await new Promise((resolve,reject)=>{const tx=idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error||Error('project write'));try{for(const [k,v] of entries)kv.put(v,k);for(const k of removals)kv.delete(k)}catch{tx.abort()}});
+}
+async function projectThumbnail(blob){
+ const url=URL.createObjectURL(blob),im=new Image();
+ try{im.src=url;await im.decode();const k=Math.min(1,160/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(url)}
+}
+async function projectPack(p,blobs){
+ const photos=[];
+ for(const row of p.photos){
+  const blob=row.blob||d2b(row.url),hash=await projectHash(blob);
+  if(!blobs.has(hash))blobs.set(hash,blob);
+  const {url,blob:unused,...meta}=row;photos.push({...meta,hash,mime:blob.type});
+ }
+ const stored={...p,photos},summary={id:p.id,name:p.name,updated:p.updated,count:photos.length,hashes:photos.map(v=>v.hash),thumb:p.photos.length?await projectThumbnail(blobs.get(photos[0].hash)):''};
+ return {stored,summary};
+}
+function projectUnused(before,after){
+ const keep=new Set(after.flatMap(p=>p.hashes));
+ return [...new Set(before.flatMap(p=>p.hashes))].filter(h=>!keep.has(h)).map(projectImageKey);
+}
+async function projectPrepareAll(rows){
+ const blobs=new Map(),entries=[],index=[];
+ for(const p of rows){if(!projectShape(p))throw Error('project');const {stored,summary}=await projectPack(p,blobs);entries.push([projectKey(p.id),stored]);index.push(summary)}
+ for(const [h,blob] of blobs)entries.push([projectImageKey(h),blob]);
+ entries.push([projectIndexKey,index]);return {entries,index};
+}
+async function projectInit(){
+ if(!idb)return;
+ const index=await projectRead(projectIndexKey);
+ if(Array.isArray(index)){projects=index;projectStorageReady=true;return}
+ const old=await projectRead('projects');
+ if(old!==undefined&&!Array.isArray(old))throw Error('legacy projects');
+ const prepared=await projectPrepareAll(old||[]);
+ await projectWrite(prepared.entries,['projects']);projects=prepared.index;projectStorageReady=true;
+}
+async function projectExport(){
+ if(!projectStorageReady){const old=idb?await projectRead('projects'):await get('projects');return old||[]}
+ const rows=[],images=new Map();
+ for(const meta of projects){const p=await projectRead(projectKey(meta.id));if(!p)throw Error('missing project');const photos=[];
+ for(const row of p.photos){if(!images.has(row.hash)){const blob=await projectRead(projectImageKey(row.hash));if(!(blob instanceof Blob))throw Error('missing photo');images.set(row.hash,blob)}const {hash,mime,...rest}=row;const blob=images.get(hash);photos.push({...rest,url:await backupDataURL(blob.type===mime?blob:new Blob([blob],{type:mime}))})}rows.push({...p,photos})}
+ return rows;
+}
+async function projectSavePacked(p){
+ const blobs=new Map(),{stored,summary}=await projectPack(p,blobs),next=[...projects.filter(v=>v.id!==p.id),summary],entries=[[projectKey(p.id),stored],[projectIndexKey,next]];
+ for(const [h,blob] of blobs){const existing=await projectRead(projectImageKey(h));if(existing===undefined)entries.push([projectImageKey(h),blob]);else if(!(existing instanceof Blob))throw Error('invalid image')}
+ await projectWrite(entries,projectUnused(projects,next));projects=next;
+}
+
 function projectShape(p){
  return !!p&&typeof p.id==='string'&&typeof p.name==='string'&&p.settings&&typeof p.settings==='object'&&Array.isArray(p.text)&&Array.isArray(p.photos)&&p.photos.length<=12&&p.photos.every(v=>v&&typeof v.url==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v.url)&&[v.x,v.y,v.z,v.rot].every(Number.isFinite)&&v.z>0);
 }
 async function projectSnapshot(name,id){
  const settings=JSON.parse(JSON.stringify(P)),text=JSON.parse(JSON.stringify(TX.map(({_b,...t})=>t))),photos=[];
  const rows=PH.map(p=>({url:p.url,x:p.x,y:p.y,z:p.z,rot:p.rot}));
- for(const p of rows){const res=await fetch(p.url);if(!res.ok)throw Error('photo');photos.push({...p,url:await backupDataURL(await res.blob())})}
+ for(const p of rows){const res=await fetch(p.url);if(!res.ok)throw Error('photo');photos.push({...p,blob:await res.blob()})}
  return {id,name,updated:new Date().toISOString(),settings,text,photos};
 }
 function projectMenu(){
  const rows=projects.slice().sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
- openM(`<h2>My Projects ♡</h2><p class="mute">写真・装飾・編集設定を保存して、いつでも再開できます。</p><div class="acts"><button class="pri" data-project="save">作品を保存</button><button data-project="new">新しい作品</button></div>${rows.map(p=>`<section class="card" style="padding:9px;margin-top:8px"><div class="row" style="align-items:center">${p.photos[0]? `<img src="${esc(p.photos[0].url)}" alt="" loading="lazy" style="width:54px;height:54px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><br><small>${p.photos.length}枚 · ${esc(String(p.updated).slice(0,10))}</small></div></div><div class="acts"><button data-project="open" data-id="${esc(p.id)}">再開</button><button data-project="delete" data-id="${esc(p.id)}" class="ghost">削除</button></div></section>`).join('')||'<p class="mute">まだ保存した作品はありません。</p>'}<button class="wide ghost" data-project="close">閉じる</button>`);
+ openM(`<h2>My Projects ♡</h2><p class="mute">写真・装飾・編集設定を保存して、いつでも再開できます。</p><div class="acts"><button class="pri" data-project="save">作品を保存</button><button data-project="new">新しい作品</button></div>${rows.map(p=>`<section class="card" style="padding:9px;margin-top:8px"><div class="row" style="align-items:center">${p.thumb? `<img src="${esc(p.thumb)}" alt="" loading="lazy" style="width:54px;height:54px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><br><small>${p.count}枚 · ${esc(String(p.updated).slice(0,10))}</small></div></div><div class="acts"><button data-project="open" data-id="${esc(p.id)}">再開</button><button data-project="delete" data-id="${esc(p.id)}" class="ghost">削除</button></div></section>`).join('')||'<p class="mute">まだ保存した作品はありません。</p>'}<button class="wide ghost" data-project="close">閉じる</button>`);
  $('m').onclick=async e=>{const b=e.target.closest('[data-project]');if(!b||projectBusy)return;const action=b.dataset.project,id=b.dataset.id;closeM();if(action==='save')await ACT.projectSave();else if(action==='new')await ACT.projectNew();else if(action==='open')await ACT.projectOpen(id);else if(action==='delete')await ACT.projectDelete(id)};
 }
-ACT.projects=()=>{if(!projectBusy)projectMenu()};
+ACT.projects=()=>{if(!projectStorageReady)return toast('作品の保存領域を利用できません。設定からバックアップを保存してね');if(!projectBusy&&!backupBusy)projectMenu()};
 ACT.projectSave=async()=>{
  if(projectBusy||!PH.length)return toast('写真を追加してね');
  const current=projects.find(p=>p.id===activeProject);
  const f=await formM('作品を保存 ♡',[{id:'name',label:'作品名',value:current?.name||'My Photo'}]);if(!f||!f.name.trim()||projectBusy)return;
  projectBusy=true;
- try{const p=await projectSnapshot(f.name.trim(),current?.id||uid()),next=[...projects.filter(v=>v.id!==p.id),p];await put('projects',next);projects=next;activeProject=p.id;toast('作品を保存しました ♡')}catch{toast('作品を保存できませんでした。空き容量を確認してね')}finally{projectBusy=false}
+ try{const p=await projectSnapshot(f.name.trim(),current?.id||uid());await projectSavePacked(p);activeProject=p.id;toast('作品を保存しました ♡')}catch{toast('作品を保存できませんでした。空き容量を確認してね')}finally{projectBusy=false}
 };
 async function applyProject(p){
- if(!projectShape(p))throw Error('project');
+ if(!p||!Array.isArray(p.photos)||p.photos.length>12)throw Error('project');
  const settings={...PD,...p.settings};if(!RATIOS.includes(settings.ratio)||![800,1200,1600,2000].includes(+settings.size))throw Error('settings');
  if(!Object.hasOwn(PhotoFrames.choices,settings.frame))settings.frame='none';
  const photos=[];
- try{for(const row of p.photos){const url=URL.createObjectURL(d2b(row.url)),im=new Image();photos.push({url,im,x:row.x,y:row.y,z:row.z,rot:row.rot});im.src=url;await im.decode()}
+ try{for(const row of p.photos){const stored=await projectRead(projectImageKey(row.hash));if(!(stored instanceof Blob))throw Error('missing image');const url=URL.createObjectURL(stored.type===row.mime?stored:new Blob([stored],{type:row.mime})),im=new Image();photos.push({url,im,x:row.x,y:row.y,z:row.z,rot:row.rot});im.src=url;await im.decode()}
  const text=JSON.parse(JSON.stringify(p.text));clearTimeout(savePT.t);clearTimeout(saveTX.t);
  if(idb)await writeFullBackup([['photo',settings],['ptext',text]]);else{await put('photo',settings);await put('ptext',text)}
  PH.forEach(v=>URL.revokeObjectURL(v.url));PH=photos;P=settings;TX=text;SEL=null;TSEL=null;activeProject=p.id;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo');
  }catch(e){for(const v of photos)if(!PH.includes(v))URL.revokeObjectURL(v.url);throw e}
 }
-ACT.projectOpen=async id=>{if(projectBusy)return;const p=projects.find(v=>v.id===id);if(!p)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','再開する'))return;if(projectBusy)return;projectBusy=true;try{await applyProject(p)}catch{toast('作品を読み込めませんでした')}finally{projectBusy=false}};
+ACT.projectOpen=async id=>{if(projectBusy)return;const p=projects.find(v=>v.id===id);if(!p)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','再開する'))return;if(projectBusy)return;projectBusy=true;try{await applyProject(await projectRead(projectKey(p.id)))}catch{toast('作品を読み込めませんでした')}finally{projectBusy=false}};
 ACT.projectNew=async()=>{if(projectBusy)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','新しく作る'))return;if(projectBusy)return;projectBusy=true;try{clearTimeout(savePT.t);clearTimeout(saveTX.t);if(idb)await writeFullBackup([['photo',{...PD}],['ptext',[]]]);else{await put('photo',{...PD});await put('ptext',[])}PH.forEach(v=>URL.revokeObjectURL(v.url));PH=[];P={...PD};TX=[];SEL=null;TSEL=null;activeProject=null;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo')}catch{toast('新しい作品を作れませんでした')}finally{projectBusy=false}};
-ACT.projectDelete=async id=>{if(projectBusy||!await ask('保存した作品を削除しますか？','削除する'))return;if(projectBusy)return;projectBusy=true;try{const next=projects.filter(p=>p.id!==id);await put('projects',next);projects=next;if(activeProject===id)activeProject=null;projectMenu()}catch{toast('作品を削除できませんでした')}finally{projectBusy=false}};
+ACT.projectDelete=async id=>{if(projectBusy||!await ask('保存した作品を削除しますか？','削除する'))return;if(projectBusy)return;projectBusy=true;try{const next=projects.filter(p=>p.id!==id);await projectWrite([[projectIndexKey,next]],[projectKey(id),...projectUnused(projects,next)]);projects=next;if(activeProject===id)activeProject=null;projectMenu()}catch{toast('作品を削除できませんでした')}finally{projectBusy=false}};
 
 const RATIOS=['1:1','4:5','3:4','2:3','9:16','3:2','4:3'],NCOLS=['#ed8e9e','#b96e83','#f2a65a','#f4c84b','#7fb38a','#7aa6d6','#9b86c9','#6b4743','#ffffff'],BGS=['#ffffff','#fff3e6','#fbe1e9','#ece4f6','#e3eedc','#353535'];
 const savePT=()=>{clearTimeout(savePT.t);savePT.t=setTimeout(()=>put('photo',P).catch(()=>{}),400)};
@@ -1833,14 +1896,14 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.onlostpointercapture=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796868004';
+const BUILD='1796868005';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
 function love(){openM(`<div class="lovebox">${[8,22,38,55,70,86].map((x,i)=>`<span class="fh" style="left:${x}%;animation-delay:${i*.5}s">♥</span>`).join('')}<svg class="lh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg><p>いつも君のそばにいるよ、<br>愛しい人。</p><p class="sig">永遠に<br>L♥A</p><button class="pri wide" id="lovex">♡</button></div>`);$('lovex').onclick=closeM}
 $('love').onclick=love;
 /* ---------- start ---------- */
-(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})};if(!Object.hasOwn(PhotoFrames.choices,P.frame))P.frame='none'}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}try{const cleaned=removeMissingPurchaseLinks(PK,L);if(cleaned.some((k,i)=>k.items.length!==PK[i].items.length)){await storePurchaseDeletion(L,cleaned);PK=cleaned}}catch(e){}try{const saved=await get('projects');projects=Array.isArray(saved)?saved.filter(projectShape):[]}catch{}const storedTracking=await get(trackingStore);if(storedTracking?.token&&Array.isArray(storedTracking.parcels))tracking=storedTracking;await importTrackingSnapshot();ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
+(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})};if(!Object.hasOwn(PhotoFrames.choices,P.frame))P.frame='none'}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}try{const cleaned=removeMissingPurchaseLinks(PK,L);if(cleaned.some((k,i)=>k.items.length!==PK[i].items.length)){await storePurchaseDeletion(L,cleaned);PK=cleaned}}catch(e){}try{await projectInit()}catch(e){console.warn('Project migration retained original data',e)}const storedTracking=await get(trackingStore);if(storedTracking?.token&&Array.isArray(storedTracking.parcels))tracking=storedTracking;await importTrackingSnapshot();ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
 }
 </script>
 </body></html>
