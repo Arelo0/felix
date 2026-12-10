@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([38, 46, 39, 40, 41, 43, 45, 42, 48, 47, 44]);
+    .toEqual([38, 39, 40, 41, 42, 48, 47, 43, 45, 44, 46]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');

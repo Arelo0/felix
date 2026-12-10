@@ -677,9 +677,8 @@ TS.push(
 // The picker order is independent of the IDs used by saved text.
 const selectableTextStyles=[
  38,                             // decorated
- 46,39,40,41,                    // script and handwriting
- 43,45,42,48,                    // sans serif and rounded
- 47,44,                          // serif
+ 39,40,41,42,48,47,              // Japanese faces
+ 43,45,44,46,                    // Latin faces
 ];
 const defaultTextStyle=39; // Yomogi
 const personalFonts=new Map();
