@@ -54,8 +54,8 @@
 .panda-delivery .panda-cloud::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(165deg,#fffdf5 20%,#fcf5e8 72%,#f5e4d9);
-  -webkit-mask:url(cloud-card.svg?v=e) center / 100% 100% no-repeat;
-  mask:url(cloud-card.svg?v=e) center / 100% 100% no-repeat;
+  -webkit-mask:url(cloud-card.svg?v=e2) center / 100% 100% no-repeat;
+  mask:url(cloud-card.svg?v=e2) center / 100% 100% no-repeat;
 }
 .panda-cloud img {width:clamp(30px,8.2vw,38px);height:clamp(26px,7vw,32px);object-fit:contain}
 .panda-cloud strong {font-size:1.25em}
