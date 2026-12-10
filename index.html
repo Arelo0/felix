@@ -120,6 +120,16 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 .fs-study .fs-panel input:not([type=checkbox]):not([type=file]),.fs-study .fs-panel select{min-height:44px}
 .fs-study .fs-panel :is(button,.pick){border-radius:8px;padding-block:7px;font-size:14px}
 .fs-study .fs-panel :is(input,select,textarea,button):focus-visible{outline:2px solid #a36e60;outline-offset:2px}
+.fs-stack{padding-top:10px}
+.fs-details{margin-bottom:8px}
+.fs-details>summary{min-height:94px;padding:9px 13px;gap:12px}
+.fs-art{width:29%;max-width:106px;aspect-ratio:1.45}
+.fs-en{font-size:clamp(18px,5vw,24px)}
+.fs-jp{margin:3px 0}
+.fs-chevron{font-size:17px}
+.fs-status{padding:8px 10px;margin-bottom:8px}
+.fs-status-head{padding:0 2px 5px}
+.fs-status-body{padding:6px 3px 1px}
 .fs-study .fs-art-emphasis{transform:scale(1.13)}
 </style>
 </head><body>
@@ -956,7 +966,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796946809';
+const BUILD='1796947069';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
