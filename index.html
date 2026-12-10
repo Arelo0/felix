@@ -1294,10 +1294,10 @@ function setDrawerExpanded(open){
  if(!drawer)return;
  const view=$('view').getBoundingClientRect(),slot=$('drawerSlot').getBoundingClientRect();
  const photo=$('cv').getBoundingClientRect();
- const keepPhotoVisible=['lay','adj','tx'].includes(PT);
- const sheetTop=keepPhotoVisible?photo.bottom:photo.top+photo.height/2;
+ const previewTools=['lay','adj','tx'].includes(PT);
+ const sheetTop=previewTools?photo.bottom-photo.height*.1:photo.top+photo.height/2;
  drawer.style.setProperty('--sheet-top',Math.min(0,sheetTop-slot.top)+'px');
- drawer.style.setProperty('--sheet-left',Math.min(0,(keepPhotoVisible?photo.right:view.left+(slot.left-view.left)*.25)-slot.left)+'px');
+ drawer.style.setProperty('--sheet-left',Math.min(0,(previewTools?photo.right-photo.width*.1:view.left+(slot.left-view.left)*.25)-slot.left)+'px');
  drawer.dataset.open=String(open);
  toggle.setAttribute('aria-expanded',String(open));
  toggle.setAttribute('aria-label',open?'設定欄を戻す':'設定欄を広げる');
@@ -1633,7 +1633,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796867600';
+const BUILD='1796867700';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
