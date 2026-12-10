@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([0, 2, 6, 8, 9, 10, 11, 12, 16, 17, 18, 19, 24, 28, 30, 31, 32, 33, 38]);
+    .toEqual([39, 40, 41, 42, 0, 2, 6, 8, 9, 10, 11, 12, 16, 17, 18, 19, 24, 28, 30, 31, 32, 33, 38]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -258,4 +258,52 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
     }
     expect(pinkPixels).toBeGreaterThan(120);
   }
+});
+
+test('Photo Atelier offers four plain fonts and saves the chosen text color', async ({ page }) => {
+  const plainFontRequest = page.waitForRequest(request => request.url().includes('family=Kiwi+Maru'));
+  await preparePhotoExport(page, 1);
+  expect(await page.locator('link[href*="family=Kiwi+Maru"]').count()).toBe(0);
+  await page.locator('[data-act="pTab"][data-id="tx"]').click();
+  await plainFontRequest;
+  await expect(page.locator('#userFace, #uploadFace')).toHaveCount(0);
+
+  const styles = page.locator('#xgrid');
+  const text = page.locator('#xtext');
+  await text.fill('餅餅捏捏');
+  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Kiwi Maru']) {
+    const style = styles.getByRole('button', { name, exact: true });
+    await style.click();
+    await expect(style).toHaveAttribute('aria-pressed', 'true');
+  }
+
+  const canvas = page.locator('#cv');
+  const before = await canvas.evaluate(el => el.toDataURL());
+  await page.getByLabel('文字色').fill('#16bc38');
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(before);
+
+  const green = await exportPhoto(page);
+  const greenPixels = png => {
+    let count = 0;
+    for (let i = 0; i < png.data.length; i += 4) {
+      if (png.data[i] < 40 && png.data[i + 1] > 176 && png.data[i + 2] < 70) count++;
+    }
+    return count;
+  };
+  expect(greenPixels(green)).toBeGreaterThan(200);
+  await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('FelixApp', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('kv').objectStore('kv').get('ptext');
+      read.onsuccess = () => { db.close(); resolve(read.result); };
+      read.onerror = () => { db.close(); reject(read.error); };
+    };
+  }))).toEqual([
+    expect.objectContaining({ st: 42, color: '#16bc38', text: '餅餅捏捏' }),
+  ]);
+  await page.getByRole('button', { name: '元の色に戻す' }).click();
+  const reset = await exportPhoto(page);
+  expect(greenPixels(reset)).toBe(0);
 });
