@@ -1326,8 +1326,8 @@ ACT.fxGet=async(_,b)=>{b.disabled=true;F.status='取得中…';fxPaint();const a
 /* ---------- SETUP & BACKUP ---------- */
 V.setup=()=>`<section class="card"><h2>初期値の設定</h2><div class="fxp"><label class="inl" style="margin:0"><input type="checkbox" id="sauto" ${S.settings.autoRate!==false?'checked':''}> 最新レートを自動で使う（6時間ごとに更新）</label><p class="mute" style="margin:6px 0 0">${LIVE?`最新：1元 = ${esc(LIVE.rate)}円（${esc(LIVE.date)} 更新）`:'最新レートはまだ読み込まれていません'}</p>${field('spf','カード・Alipayの手数料（%）',S.settings.payFee??2)}<small>自動の時は「最新レート＋手数料」を使います。オフの時は下の決済レートを使います。</small></div>${field('sr','決済レート（手入力・円/元）',S.settings.rate)}${field('sk','標準海外送料（円/kg）',S.settings.kg)}${field('sf2','販売手数料（%）',S.settings.fee)}<div class="g2">${S.settings.weights.map((w,i)=>`<div>${field('w'+i,SIZES[i]+'（g）',w)}</div>`).join('')}</div><button class="pri wide" data-act="saveSet" style="margin-top:12px">設定を保存</button></section>
 <section class="card"><h2>読み取りに使うAI</h2><p class="mute">画像の自動読み取り（翻訳・荷物）に使うAIを選べます。Claude以外を選ぶと、Claudeの利用上限とは関係なく使えます。</p><label for="akp">AI</label><select id="akp"><option value="claude" ${AK.prov==='claude'?'selected':''}>Claude（このリンクで開いた時のみ）</option><option value="gemini" ${AK.prov==='gemini'?'selected':''}>Google Gemini（無料枠あり・おすすめ）</option><option value="openai" ${AK.prov==='openai'?'selected':''}>OpenAI（ChatGPTのAPI・従量課金）</option><option value="qwen" ${AK.prov==='qwen'?'selected':''}>Qwen（通義千問・Alibaba）</option><option value="custom" ${AK.prov==='custom'?'selected':''}>その他（OpenAI互換のAI）</option></select><div id="akx" ${AK.prov==='claude'?'hidden':''}><label for="akk">APIキー</label><input id="akk" type="password" autocomplete="off" value="${esc(AK.key)}" placeholder="ここに貼り付け"><div id="akbw" ${AK.prov==='custom'?'':'hidden'}><label for="akb">APIのアドレス（…/v1 まで）</label><input id="akb" value="${esc(AK.base)}" placeholder="https://…/v1"></div><label for="akm">モデル名（空欄なら標準）</label><input id="akm" value="${esc(AK.model)}" placeholder="${esc(MODELS[AK.prov==='openai'?'openai':'gemini'])}"><small>キーはこのスマホの中だけに保存され、バックアップにも入りません。</small>${framed?'<p class="danger" style="font-size:14px">⚠️ Claudeのリンクの中では、外部AIへの通信がブロックされるため使えません。ファイル版（Felix.html）や自分のサイトで開いた時に使えます。</p>':''}</div><button class="pri wide" data-act="akSave" style="margin-top:10px">AI設定を保存</button><button class="ghost wide" data-act="akTest" style="margin-top:8px">接続テスト</button><p id="akr" class="mute"></p></section>
-<section class="card"><h2>Backup Journal ♡</h2><p class="mute">購入・売上・荷物・用語集・定型文・設定に加え、写真加工の設定・文字・スタンプ・編集中の写真・保存した作品・追加フォントも1つのファイルに保存します。APIキーと配送サービスの接続情報は含みません。復元した編集中の写真はページを再読み込みする前に保存してね。</p><button class="pri wide" data-act="bkSave">完全バックアップを保存</button><button class="ghost wide" data-act="bkCopy" style="margin-top:8px">バックアップ内容をコピー</button><p id="backupLast" class="mute"></p><label class="pick wide" style="margin-top:10px">バックアップを検査<input type="file" accept=".json,application/json,text/plain" id="backupInspectFile" hidden></label><div id="backupInspection" style="margin-top:8px"></div><small>検査だけでは現在のデータは変更されません。</small></section>
-<section class="card"><h2>データを読み込む・移行</h2><p class="mute">完全バックアップは現在のデータを置き換えます。旧形式は追加・置き換えを選べます。旧「Felix's Squishy Studio」と旧「Felix Lens」のバックアップもそのまま読み込めます。</p><label class="pick wide">バックアップファイルを選ぶ<input type="file" accept=".json,application/json,text/plain" id="rsFile" hidden></label><label for="rsText">またはバックアップ内容を貼り付け</label><textarea id="rsText" placeholder="{ ... }"></textarea><button class="wide" data-act="rsPaste" style="margin-top:8px">貼り付けた内容を読み込む</button></section>
+<section class="card"><h2>Backup Journal ♡</h2><p class="mute">購入・売上・荷物・用語集・定型文・設定に加え、写真加工の設定・文字・スタンプ・編集中の写真・保存した作品・追加フォントも1つのファイルに保存します。APIキーと配送サービスの接続情報は含みません。復元した編集中の写真はページを再読み込みする前に保存してね。</p><button class="pri wide" data-act="bkSave">完全バックアップを保存</button><button class="wide" data-act="bkGzip" style="margin-top:8px">圧縮バックアップを保存 (.json.gz)</button><p id="backupCompressionStatus" class="mute" style="font-size:12px">画質そのまま・解凍不要</p><button class="ghost wide" data-act="bkCopy" style="margin-top:8px">バックアップ内容をコピー</button><p id="backupLast" class="mute"></p><label class="pick wide" style="margin-top:10px">バックアップを検査<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="backupInspectFile" hidden></label><div id="backupInspection" style="margin-top:8px"></div><small>通常版・圧縮版のどちらも検査できます。検査だけでは現在のデータは変更されません。</small></section>
+<section class="card"><h2>データを読み込む・移行</h2><p class="mute">通常版・圧縮版は自動判別します。完全バックアップは現在のデータを置き換えます。旧形式は追加・置き換えを選べます。旧「Felix's Squishy Studio」と旧「Felix Lens」のバックアップもそのまま読み込めます。</p><label class="pick wide">バックアップファイルを選ぶ<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="rsFile" hidden></label><label for="rsText">またはバックアップ内容を貼り付け</label><textarea id="rsText" placeholder="{ ... }"></textarea><button class="wide" data-act="rsPaste" style="margin-top:8px">貼り付けた内容を読み込む</button></section>
 <section class="card"><h2>Storage Journal ♡</h2><p class="mute">保存容量と画像の重複排除の効果を確認できます。データは変更しません。</p><button class="wide ghost" data-act="storageScan">容量を確認 ↻</button><div id="storageAnalysis" style="margin-top:12px"></div></section><section class="card"><h2>保存状態</h2><p id="stInfo" class="mute">確認中…</p><small>データはこの端末のこのブラウザの中だけに保存されます。外部には送信されません。</small></section>`;
 
 function storageSize(v){
@@ -1382,10 +1382,42 @@ ACT.storageScan=async(_,button)=>{
  }catch{if(panel.isConnected)panel.textContent='容量を確認できませんでした。もう一度お試しください。'}finally{button.disabled=false}
 };
 
-AFTER.setup=()=>{const inspect=$('backupInspectFile');inspect.onchange=async()=>{const file=inspect.files[0];inspect.value='';await runBackupInspection(file)};const last=$('backupLast');get('backupLastV1').then(v=>{if(last.isConnected)last.textContent=v?'前回のファイル保存操作：'+new Date(v).toLocaleString('ja-JP'):'ファイル保存操作の記録はまだありません'}).catch(()=>{});$('akp').onchange=e=>{$('akx').hidden=e.target.value==='claude';$('akbw').hidden=e.target.value!=='custom';$('akm').placeholder=MODELS[e.target.value]||'必須'};$('rsFile').onchange=async e=>{try{await restore(JSON.parse(await e.target.files[0].text()))}catch(_){toast('バックアップを読み込めません')}e.target.value=''};(async()=>{let t=`資料館 ${L.length}件 · 在庫 ${S.items.length}件 · 荷物 ${S.shipments.length}件 · 定型文 ${S.templates.length}件`;try{const e=await navigator.storage?.estimate?.();if(e)t+=` · 使用量 約${(e.usage/1048576).toFixed(1)}MB`;const p=await navigator.storage?.persisted?.();if(p)t+=' · 消えにくい保存 ON'}catch(_){}t+=idb?'':' · （簡易保存モード）';$('stInfo').textContent=t})()};
+AFTER.setup=()=>{const inspect=$('backupInspectFile');inspect.onchange=async()=>{const file=inspect.files[0];inspect.value='';await runBackupInspection(file)};const last=$('backupLast');get('backupLastV1').then(v=>{if(last.isConnected)last.textContent=v?'前回のファイル保存操作：'+new Date(v).toLocaleString('ja-JP'):'ファイル保存操作の記録はまだありません'}).catch(()=>{});$('akp').onchange=e=>{$('akx').hidden=e.target.value==='claude';$('akbw').hidden=e.target.value!=='custom';$('akm').placeholder=MODELS[e.target.value]||'必須'};$('rsFile').onchange=async e=>{try{const f=e.target.files[0];if(f)await restore(await readBackupFile(f))}catch(err){toast(typeof DecompressionStream!=='function'?'読み込めません。圧縮非対応の場合は通常版を使用してね':'バックアップを読み込めません')}e.target.value=''};(async()=>{let t=`資料館 ${L.length}件 · 在庫 ${S.items.length}件 · 荷物 ${S.shipments.length}件 · 定型文 ${S.templates.length}件`;try{const e=await navigator.storage?.estimate?.();if(e)t+=` · 使用量 約${(e.usage/1048576).toFixed(1)}MB`;const p=await navigator.storage?.persisted?.();if(p)t+=' · 消えにくい保存 ON'}catch(_){}t+=idb?'':' · （簡易保存モード）';$('stInfo').textContent=t})()};
 ACT.akSave=async()=>{AK={prov:$('akp').value,key:($('akk')?.value||'').trim(),model:($('akm')?.value||'').trim(),base:($('akb')?.value||'').trim()};if(AK.prov!=='claude'&&!AK.key)return toast('APIキーを入力してね');if(AK.prov==='custom'&&(!/^https:\/\//.test(AK.base)||!AK.model))return toast('アドレス（https://…）とモデル名を入力してね');try{await put('aikey',AK)}catch(e){}setExt();toast('AI設定を保存しました ♡');show('setup')};
 ACT.akTest=async(_,b)=>{b.disabled=true;const r=$('akr');r.textContent='テスト中…';try{if(!AI)throw Object.assign(new Error('AIが使えません'),{code:'none'});const t=await AI('「OK」とだけ答えてください。',{modelTier:'quick'});r.textContent='✓ 接続できました：'+String(t.text||'').slice(0,40)}catch(e){r.textContent='✗ '+(e?.message||e?.code||'エラー')}b.disabled=false};
 ACT.saveSet=async()=>{if(num('sf2')>=100)return toast('手数料は100%未満にしてね');S.settings={...S.settings,rate:num('sr'),autoRate:$('sauto').checked,payFee:num('spf'),kg:num('sk'),fee:num('sf2'),weights:Array.from({length:6},(_,i)=>num('w'+i))};await saveS();toast('保存しました ♡')};
+
+
+function backupIsGzip(bytes){return bytes.length>=2&&bytes[0]===31&&bytes[1]===139}
+async function readBackupFile(file){
+ if(!file)throw Error('ファイルが選択されていません');
+ const header=new Uint8Array(await file.slice(0,2).arrayBuffer());
+ if(!backupIsGzip(header))return JSON.parse(await file.text());
+ if(typeof DecompressionStream!=='function')throw Error('このブラウザは圧縮バックアップの読み込みに対応していません。通常版を使用してください');
+ const reader=file.stream().pipeThrough(new DecompressionStream('gzip')).getReader(),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];
+ try{while(true){const {done,value}=await reader.read();if(done)break;parts.push(decoder.decode(value,{stream:true}))}parts.push(decoder.decode());return JSON.parse(parts.join(''))}finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+}
+async function makeCompressedBackup(blob){
+ if(typeof CompressionStream!=='function')throw Error('このブラウザは圧縮保存に対応していません');
+ return new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+}
+async function recordBackupExport(){
+ const time=new Date().toISOString();try{await put('backupLastV1',time);if($('backupLast'))$('backupLast').textContent='前回のファイル保存操作：'+new Date(time).toLocaleString('ja-JP')}catch{}
+}
+ACT.bkGzip=async(_,btn)=>{
+ if(backupBusy)return;
+ if(typeof CompressionStream!=='function')return toast('このブラウザでは圧縮保存が使えません。通常版を保存してね');
+ backupBusy=true;if(btn)btn.disabled=true;
+ const status=$('backupCompressionStatus');if(status)status.textContent='圧縮バックアップを作成中…';
+ try{
+  const raw=new Blob([await bkText()],{type:'application/json'}),compressed=await makeCompressedBackup(raw);
+  const ok=await saveFile('felix-full-backup-'+today()+'.json.gz',new Blob([compressed],{type:'application/gzip'}));
+  if(!ok){if(status)status.textContent='圧縮ファイルを保存できませんでした。通常版を使用してね。';return}
+  await recordBackupExport();
+  const percent=raw.size?Math.round((1-compressed.size/raw.size)*100):0;
+  if(status)status.textContent=storageFmt(raw.size)+' → '+storageFmt(compressed.size)+(percent>0?'（約'+percent+'%削減）':'（容量削減なし）')+' · 保存操作完了';
+ }catch{if(status)status.textContent='圧縮バックアップを作成できませんでした。通常版は今まで通り使えます。';toast('圧縮保存できませんでした')}finally{backupBusy=false;if(btn)btn.disabled=false}
+};
 
 let backupReport='',backupInspectBusy=false;
 function inspectBackupStructure(x){
@@ -1427,7 +1459,7 @@ function inspectBackupStructure(x){
 }
 async function inspectBackupFile(file){
  let result;
- try{result=inspectBackupStructure(JSON.parse(await file.text()))}catch{return {version:'unknown',counts:{},errors:[{path:'JSON',reason:'ファイルを解析できません'}],warnings:[]}}
+ try{result=inspectBackupStructure(await readBackupFile(file))}catch{return {version:'unknown',counts:{},errors:[{path:'JSON',reason:'ファイルを解析できません'}],warnings:[]}}
  for(const [data,where] of result.images){
   let url;try{url=URL.createObjectURL(d2b(data));const im=new Image();im.src=url;await im.decode();if(!im.naturalWidth)throw Error('image')}catch{result.errors.push({path:where.path,reason:'画像を展開できません'})}finally{if(url)URL.revokeObjectURL(url)}
  }
@@ -1462,7 +1494,7 @@ async function bkText(){
  }
  const imageTable=[],imageIds=new Map();const encode=v=>{if(typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)){if(!imageIds.has(v)){imageIds.set(v,imageTable.length);imageTable.push(v)}return {felixImage:imageIds.get(v)}}if(Array.isArray(v))return v.map(encode);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]));return v};const packed=encode(snapshot);packed.felix=4;packed.imageTable=imageTable;return JSON.stringify(packed);
 }
-ACT.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)await copy(data);else{const time=new Date().toISOString();try{await put('backupLastV1',time);if($('backupLast'))$('backupLast').textContent='前回のファイル保存操作：'+new Date(time).toLocaleString('ja-JP')}catch{}}}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
+ACT.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)await copy(data);else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
 ACT.bkCopy=async()=>{if(backupBusy)return;backupBusy=true;try{await copy(await bkText())}catch{toast('バックアップを作成できませんでした')}finally{backupBusy=false}};
 ACT.rsPaste=async()=>{try{await restore(JSON.parse($('rsText').value))}catch{toast('内容を読み込めません')}};
 async function writeFullBackup(entries){
@@ -2083,7 +2115,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.onlostpointercapture=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796868008';
+const BUILD='1796868009';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
