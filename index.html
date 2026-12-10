@@ -658,7 +658,7 @@ function attachPandaManifest() {
 
 let PQ='',PB={pics:[],groups:[],busy:false,msg:''},ZM=null;
 let cloudFilter='';
-const deliveryClouds=[['toWarehouse','倉庫へ配送中','box'],['international','国際輸送中','air'],['arrived','到着済み','home']];
+const deliveryClouds=[['warehouse','倉庫内の荷物','box'],['international','国際輸送中','air'],['arrived','到着済み','home']];
 function deliveryStage(k){
   const status=String(k.status||'').trim();
   if(String(k.intl||'').trim()){
@@ -760,7 +760,7 @@ ACT.newPacket=()=>{
     <label>配送会社（任意）<input name="carrier" placeholder="例：极兔速递"></label>
     <p role="status" id="newPacketMessage"></p>
     <button class="pri wide" type="submit">保存 ♡</button>
-    <button class="ghost wide" type="submit" value="track">保存して実追跡の申込みへ</button>
+    
     <button class="ghost wide" type="button" id="newPacketClose">閉じる</button></form>`);
   $('newPacketClose').onclick=closeM;
   const form=$('newPacketForm'),message=$('newPacketMessage');
@@ -837,8 +837,8 @@ ACT.packetOrder=async id=>{
 };
 ACT.trackingRefresh=()=>refreshTracking(true);
 ACT.trackingDisconnect=async()=>{await put(trackingStore,null);tracking={token:'',parcels:[],checked:0};trackingError='';repaintTracking()};
-setInterval(()=>refreshTracking(),300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTracking()});
+
+
 function domesticStep(state){
   let step=null;
   if(/^(情報待ち|受付済み|購読受付済み|追跡受付済み|已订阅)$/.test(state))step=0;
@@ -854,56 +854,11 @@ function domesticProgress(row){
   return `<span class="domestic-route"><small>スタジオ → 中台倉庫</small><span class="domestic-stops">${labels.map((label,n)=>`<span class="stop ${step!==null&&n<=step?'reached':''}" ${n===step?'aria-current="step"':''}><i aria-hidden="true">${n===step?ic('truck'):''}</i>${label}</span>`).join('')}</span></span>`;
 }
 function packageDeliveries(){
-  const boxes=new Map(), rows=[];
-  const live=new Map(tracking.parcels.map(p=>[p.number,p]));
-  const shops=new Map();
-  for(const r of L)if(r.track&&r.shop&&!shops.has(normT(r.track)))shops.set(normT(r.track),r.shop);
-  for(const k of PK){
-    const intl=normT(k.intl),tracked=live.get(normT(k.track));
-    if(tracked){
-      live.delete(tracked.number);
-      if(!intl){
-        rows.push({track:tracked.number,title:shops.get(tracked.number)||tracked.number,detail:[tracked.carrier,tracked.number].filter(Boolean).join(' · '),id:k.id,stage:5,label:tracked.state,note:[tracked.time,tracked.note].filter(Boolean).join(' · ')});
-        continue;
-      }
-    }
-    if(intl){
-      if(!boxes.has(intl))boxes.set(intl,[]);
-      boxes.get(intl).push(k);
-      continue;
-    }
-    const moving=deliveryStage(k)==='toWarehouse';
-    const stored=/^(倉庫保管中?|倉庫保管|倉庫到着(?:済み)?|入庫済み|已入库|已入庫|已签收|已簽收)$/.test(String(k.status||'').trim());
-    if(k.trackingWaitingOn&&!moving&&!stored){
-      rows.push({track:k.track,title:k.track,detail:k.carrier,stage:4,id:k.id,note:`${k.trackingWaitingOn} 確認 · 快递100で受付済み。配送通知はまだありません。`});
-    }
-    if(moving||stored)rows.push({track:k.track,title:shops.get(normT(k.track))||k.track,detail:[k.carrier,k.track].filter(Boolean).join(' · '),stage:moving?0:1,id:k.id});
-  }
-  for(const p of live.values())rows.push({track:p.number,title:p.number,detail:p.carrier,stage:5,label:p.state,note:[p.time,p.note].filter(Boolean).join(' · ')});
-  for(const packets of boxes.values()){
-    if(packets.some(k=>deliveryStage(k)==='arrived'))continue;
-    const intl=packets[0].intl;
-    rows.unshift({title:intl,detail:`中台 · ${packets.length}パケット`,stage:2,intl});
-  }
-  const match=previewNumber&&PK.find(k=>normT(k.track)===previewNumber);
-  if(previewNumber&&!tracking.parcels.some(p=>p.number===previewNumber)&&!rows.some(r=>match&&(r.id===match.id||(r.intl&&normT(r.intl)===normT(match.intl))))){
-    rows.push({track:previewNumber,title:previewNumber,detail:'国内便 · 試し表示',stage:3,id:match?.id});
-  }
-  const labels=['倉庫へ配送中','倉庫到着','国際輸送中','試し表示','情報待ち'];
-
-  const cards=rows.map(r=>{
-    const track=normT(r.track);
-    const titleTag=track&&shops.get(track)===r.title?'small':'b';
-    const linked=track&&L.some(product=>normT(product.track)===track||normT(product.intl)===track);
-    const target=linked?'parcelProducts':r.intl?'homeBox':r.id?'pkOpen':'';
-    const tag=target?'button':'div';
-    const action=target?`data-act="${target}" data-id="${esc(linked?track:r.intl||r.id)}"`:'';
-    const progress=r.stage===2?`<span class="domestic-route intl-route"><small>中台倉庫 → 日本</small><span class="domestic-stops"><span class="stop reached"><i></i>中台倉庫</span><span class="stop reached" aria-current="step"><i><img src="panda/air.webp" alt=""></i>国際輸送中</span><span class="stop"><i></i>日本で受取</span></span></span>`:r.stage===3?'':domesticProgress(r);
-    const steps=progress+(r.stage>=3?`<small class="delivery-note">${esc(r.note||'実際の配送状況は未確認です')}</small>`:'');
-    return `<${tag} class="delivery-row" ${action}><img src="panda/box.webp" alt=""><span class="delivery-title"><${titleTag}>${esc(r.title||'荷物')}</${titleTag}><small>${esc(r.detail)}</small></span><span class="delivery-state">${esc(r.label||labels[r.stage])}${tag==='button'?' ›':''}</span>${steps}</${tag}>`;
-  }).join('');
-  const controls=tracking.token?`<small role="status">${esc(trackingError||('最終確認 '+new Date(tracking.checked).toLocaleString('ja-JP')))}</small><button data-act="trackingRefresh">更新</button><button data-act="${trackingError?'trackingConnect':'trackingDisconnect'}">${trackingError?'再接続':'接続解除'}</button>`:'<button data-act="trackingConnect">配送状況の自動更新を接続</button>';
-  return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">配送中のお荷物</h2><div class="delivery-list">${cards||'<p class="mute">このFelixに表示できる配送記録はまだありません。</p><button class="ghost wide" data-act="importReceipt">追跡受付を取り込む</button>'}</div><div class="tracking-controls">${controls}</div></section>`;
+ const boxes=new Map();
+ for(const k of PK){const intl=normT(k.intl);if(!intl)continue;if(!boxes.has(intl))boxes.set(intl,[]);boxes.get(intl).push(k)}
+ const cards=[...boxes].filter(([intl,packets])=>!packets.some(k=>deliveryStage(k)==='arrived')).map(([intl,packets])=>
+ `<button class="delivery-row" data-act="homeBox" data-id="${esc(intl)}"><img src="panda/box.webp" alt=""><span class="delivery-title"><b>${esc(intl)}</b><small>中台 · ${packets.length}パケット</small></span><span class="delivery-state">国際輸送中 ›</span><span class="domestic-route intl-route"><small>中台倉庫 → 日本</small><span class="domestic-stops"><span class="stop reached"><i></i>中台倉庫</span><span class="stop reached" aria-current="step"><i><img src="panda/air.webp" alt=""></i>国際輸送中</span><span class="stop"><i></i>日本で受取</span></span></span></button>`).join('');
+ return `<section class="home-deliveries"><h2><img src="panda/box.webp" alt="">国際配送中</h2><div class="delivery-list">${cards||'<p class="mute">国際配送中の箱はありません。</p>'}</div></section>`;
 }
 let selectedParcelTrack='';
 ACT.parcelProducts=track=>{
@@ -972,7 +927,7 @@ function packetSummary(k){
   }
   const action=k.id?'pkOpen':linked.length?'parcelProducts':'';
   const tag=action?'button':'article';
-  const state=k.live?.state||(k.trackingWaitingOn&&!k.status?'情報待ち':'');
+  const state='';
   return `<${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
     <span class="packet-cover">${cover?`<img loading="lazy" alt="" src="${esc(cover)}">`:ic('bag')}</span>
     <span class="packet-info"><b>${esc(k.track||'番号なし')}</b><small>${esc([shops.join('・'),state].filter(Boolean).join(' · ')||'スタジオ未登録')}</small></span>
@@ -1124,21 +1079,10 @@ function boxOpeningSummary(intl){
 }
 function grpCard(intl,ks,stage){const pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div>${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
 function packetCloudStage(k){
-  if(k.intl)return deliveryStage(k);
-  const arrived=/倉庫保管|倉庫到着|入庫済|已入[库庫]|已[签簽]收/;
-  if(arrived.test(k.status||'')||domesticStep(k.status)===3)return 'warehouse';
-  const step=domesticStep(k.live?.state);
-  if(step===3)return 'warehouse';
-  if(step!==null||deliveryStage(k)==='toWarehouse')return 'toWarehouse';
-  if(k.live)return 'other';
-  return k.trackingWaitingOn&&!k.status?'toWarehouse':'';
+ return normT(k.intl)?deliveryStage(k):'warehouse';
 }
 function cloudPackets(){
-  const live=new Map(tracking.parcels.map(p=>[normT(p.number),p]));
-  const packets=PK.map(k=>({...k,items:boxItems(k),live:live.get(normT(k.track))}));
-  for(const k of PK)live.delete(normT(k.track));
-  for(const p of live.values())packets.push({track:p.number,carrier:p.carrier,items:[],live:p});
-  return packets;
+ return PK.map(k=>({...k,items:boxItems(k)}));
 }
 function paintPk(){const stages=new Map(),packets=cloudPackets();
 const previous=$('plist');const expanded=new Set([...previous.querySelectorAll('.box-gallery[open]')].map(d=>d.dataset.galleryId));
@@ -1148,23 +1092,18 @@ for(const k of packets){
 }
 const stage=k=>stages.get(normT(k.intl||''))||packetCloudStage(k);
 for(const [id] of deliveryClouds){
-  const count=id==='toWarehouse'?new Set(packets.filter(k=>stage(k)===id).map(k=>normT(k.track)||k.id)).size:[...stages.values()].filter(s=>s===id).length;
+  const count=id==='warehouse'?packets.filter(k=>stage(k)==='warehouse').length:[...stages.values()].filter(s=>s===id).length;
   const el=$('cloud-'+id);el.textContent=count+'件';el.parentElement.setAttribute('aria-pressed',String(cloudFilter===id));
 }
-const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else none.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');for(const [heading,packets] of [
-  ['倉庫へ配送中',none.filter(k=>stage(k)==='toWarehouse')],
-  ['その他の追跡状況',none.filter(k=>stage(k)==='other')],
-  ['日本への発送待ち',none.filter(k=>!stage(k)||stage(k)==='warehouse')]
-]){
-  if(packets.length)h+=`<h2 class="sech">${heading} · ${packets.length}個</h2>`+packets.map(packetSummary).join('');
-}$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
+const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else none.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(packetSummary).join('');
+else if(none.length)h+=`<details class="card pkd" ${q?'open':''}><summary>倉庫内の荷物（${none.length}個）を見る</summary><div>${none.map(packetSummary).join('')}</div></details>`;$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
 for(const d of $('plist').querySelectorAll('.box-gallery')){
  const group=G.get(d.dataset.galleryId),grid=d.querySelector('.pgrid');
  const sync=()=>{if(!d.open){grid.replaceChildren();return}if(!grid.hasChildNodes())grid.innerHTML=group?.ks.map(packetGallery).join('')||'<p class="mute">まだ中身がありません</p>'};
  d.addEventListener('toggle',sync);if(expanded.has(d.dataset.galleryId)){d.open=true;sync()}
 }
 }
-AFTER.pkg=()=>{refreshTracking();attachPandaManifest();$('pq').oninput=e=>{PQ=e.target.value;paintPk()};$('zfile').onchange=async e=>{const fs=[...e.target.files].slice(0,10);e.target.value='';if(!fs.length)return;if(!AI)return toast('この画面では自動読み取りが使えません。番号で検索してね');ZM=[];let err0=null;for(let n=0;n<fs.length;n++){$('zout').innerHTML=`<p class="card mute">中台急便の画面を読み取り中… ${n+1} / ${fs.length} ♡</p>`;try{const pic=await readPic(fs[n]);const r=await AI(ZT_PROMPT,{images:[d2b(await shrink(pic))],modelTier:'default'});let a=jsonFrom(r.text);if(!Array.isArray(a))a=[a];for(const z of a){if(!z||!normT(z.track))continue;const o=ZM.find(x=>normT(x.track)===normT(z.track));if(o){for(const k of['intl','carrier','kg','goods'])if(!o[k]&&z[k])o[k]=z[k]}else ZM.push({track:String(z.track).trim(),intl:String(z.intl||'').trim(),carrier:String(z.carrier||'').trim(),kg:String(z.kg||'').trim(),goods:String(z.goods||'')})}}catch(err){err0=err;if(err?.busy||err?.code==='rate_limited'||err?.code==='not_granted')break}}if(!ZM.length){$('zout').innerHTML=`<p class="card mute">${esc(err0?aiErr(err0):'荷物番号が見つかりませんでした')}</p>`;return}let up=0,lu=0;for(const z of ZM){const k=PK.find(p=>normT(p.track)===normT(z.track));if(!k)continue;let ch=false;if(z.intl&&k.intl!==z.intl){k.intl=z.intl;ch=true}if(z.carrier&&!k.carrier){k.carrier=z.carrier;ch=true}if(z.kg&&k.kg!==z.kg){k.kg=z.kg}if(ch)up++;if(z.intl)for(const r of L)if(normT(r.track)===normT(z.track)&&r.intl!==z.intl){r.intl=z.intl;lu++}z._new=ch}await savePK();if(lu)await saveL();paintPk();paintZ();toast(up?`${up}個の荷物に追跡番号を入れました ♡`:'照合しました ♡')};paintPk();if(ZM)paintZ()};
+AFTER.pkg=()=>{attachPandaManifest();$('pq').oninput=e=>{PQ=e.target.value;paintPk()};$('zfile').onchange=async e=>{const fs=[...e.target.files].slice(0,10);e.target.value='';if(!fs.length)return;if(!AI)return toast('この画面では自動読み取りが使えません。番号で検索してね');ZM=[];let err0=null;for(let n=0;n<fs.length;n++){$('zout').innerHTML=`<p class="card mute">中台急便の画面を読み取り中… ${n+1} / ${fs.length} ♡</p>`;try{const pic=await readPic(fs[n]);const r=await AI(ZT_PROMPT,{images:[d2b(await shrink(pic))],modelTier:'default'});let a=jsonFrom(r.text);if(!Array.isArray(a))a=[a];for(const z of a){if(!z||!normT(z.track))continue;const o=ZM.find(x=>normT(x.track)===normT(z.track));if(o){for(const k of['intl','carrier','kg','goods'])if(!o[k]&&z[k])o[k]=z[k]}else ZM.push({track:String(z.track).trim(),intl:String(z.intl||'').trim(),carrier:String(z.carrier||'').trim(),kg:String(z.kg||'').trim(),goods:String(z.goods||'')})}}catch(err){err0=err;if(err?.busy||err?.code==='rate_limited'||err?.code==='not_granted')break}}if(!ZM.length){$('zout').innerHTML=`<p class="card mute">${esc(err0?aiErr(err0):'荷物番号が見つかりませんでした')}</p>`;return}let up=0,lu=0;for(const z of ZM){const k=PK.find(p=>normT(p.track)===normT(z.track));if(!k)continue;let ch=false;if(z.intl&&k.intl!==z.intl){k.intl=z.intl;ch=true}if(z.carrier&&!k.carrier){k.carrier=z.carrier;ch=true}if(z.kg&&k.kg!==z.kg){k.kg=z.kg}if(ch)up++;if(z.intl)for(const r of L)if(normT(r.track)===normT(z.track)&&r.intl!==z.intl){r.intl=z.intl;lu++}z._new=ch}await savePK();if(lu)await saveL();paintPk();paintZ();toast(up?`${up}個の荷物に追跡番号を入れました ♡`:'照合しました ♡')};paintPk();if(ZM)paintZ()};
 function paintZ(){if(!$('zout'))return;$('zout').innerHTML=`<section class="card" style="background:#eef6ea"><div class="row"><h2 style="flex:1;margin:0">中台急便の照合結果</h2><button class="ghost" style="flex:none;min-height:36px" data-act="zClear">閉じる</button></div><small>${ZM.length}個の荷物を読み取りました</small></section>`+ZM.map(z=>{const k=PK.find(p=>normT(p.track)===normT(z.track));return k?pkCard({...k,items:boxItems(k),kg:z.kg||k.kg},`<span class="tag st-1">${z._new?'追跡番号を追加しました ♡':'登録済み ♡'}</span>`):`<article class="card"><small>パケットID</small><h3 style="overflow-wrap:anywhere">${esc(z.track)}</h3>${z.intl?`<small>追跡番号 <b>${esc(z.intl)}</b></small><br>`:''}<small>${esc(z.kg?z.kg+'kg':'')} ${esc(z.goods||'')}</small><p class="mute">まだFelixに登録されていません。「画像から翻訳・登録」でこのパケットIDを入れて商品を登録してね。</p><button class="ghost" data-act="cpText" data-id="${esc(z.track)}">番号をコピー</button></article>`}).join('')}
 ACT.zMatch=()=>{if(!AI)return toast('自動照合はClaudeのリンクで開いた時だけ使えます。番号で検索してね');$('zfile').click()};
 ACT.zClear=()=>{ZM=null;$('zout').innerHTML=''};
@@ -2540,7 +2479,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893881';
+const BUILD='1796893882';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
