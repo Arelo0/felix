@@ -65,7 +65,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .lens-detail .lhead>.thumb{width:100%;height:auto;max-height:420px;aspect-ratio:auto;object-fit:contain;background:#f4e9e7;border-radius:12px}
 
 /* Shopping Journal: soft, borderless search and native filter controls */
-.lens-filters{margin:0 0 10px;padding:4px 0 0;background:transparent;border:0;box-shadow:none}
+.lens-filters{margin:0 0 10px;padding:16px 0 0;background:transparent;border:0;box-shadow:none}
 .lens-filters .lens-search{position:relative;display:flex;align-items:center;background:#fff;border-radius:15px;min-width:0}
 .lens-search>svg{position:absolute;left:12px;color:#b58f9d;pointer-events:none}
 .lens-filters #lq{border:0;background:transparent;box-shadow:none;border-radius:15px;padding:12px 10px 12px 39px;min-height:46px;color:#896d77;font-size:16px;margin:0;min-width:0}
@@ -2325,7 +2325,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796883389';
+const BUILD='1796883390';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
