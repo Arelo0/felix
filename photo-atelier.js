@@ -911,10 +911,12 @@ lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*lh;drawGlyphEffects(c,effec
 if(!clean&&!fixed&&!EXP&&T.id===TSEL){c.save();c.strokeStyle='#e0567f';c.lineWidth=Math.max(3,W*.004);c.setLineDash([W*.012,W*.008]);c.strokeRect(-bw/2-size*.2,-bh/2-size*.2,bw+size*.4,bh+size*.4);c.restore()}c.restore();return{w:(bw+size*.4)*fit,h:(bh+size*.4)*fit}}
 function hitTx(q,W,H){for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)return T}return null}
 const curTx=()=>TX.find(t=>t.id===TSEL);
+let textPreviewVersion=0;
 function txPreviews(){
  if(appState.page!=='photo'||PT!=='tx')return;
  const target=textPanelTarget(),box=$('xgrid');
  if(!box)return;
+ const version=++textPreviewVersion;
  const sample=[...target.text.split('\n')[0].trim()].slice(0,6).join('');
  const chineseSample=/\p{Script=Han}/u.test(sample)&&!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)?sample:'捏捏上新';
  box.querySelectorAll('canvas').forEach(cv=>{
@@ -924,11 +926,18 @@ function txPreviews(){
   if(group==='chinese'||group==='fangsong')text=chineseSample;
   const sticker={family:plain?'':target.family,color:'#000000',text,st:style,x:.5,y:.5,rot:0};
   const c=cv.getContext('2d'),W=cv.width,H=cv.height;
-  const background=()=>{c.fillStyle='#eadfe2';c.fillRect(0,0,W,H)};
-  background();
-  const {w,h}=drawText(c,sticker,W,H,40);
-  const scale=Math.min(W*.92/w,H*.9/h);
-  if(scale<1){background();drawText(c,sticker,W,H,40*scale)}
+  const paint=()=>{
+   const background=()=>{c.fillStyle='#eadfe2';c.fillRect(0,0,W,H)};
+   background();
+   const {w,h}=drawText(c,sticker,W,H,40);
+   const scale=Math.min(W*.92/w,H*.9/h);
+   if(scale<1){background();drawText(c,sticker,W,H,40*scale)}
+  };
+  paint();
+  // Canvas can draw fallback glyphs without starting the webfont request.
+  loadStickerFonts([sticker]).then(()=>{
+   if(version===textPreviewVersion&&cv.isConnected&&appState.page==='photo'&&PT==='tx')paint();
+  });
  });
 }
 

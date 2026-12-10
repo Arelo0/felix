@@ -267,10 +267,24 @@ test('Photo Atelier offers the plain fonts and saves the chosen text color', asy
     page.waitForRequest(request => request.url().endsWith('/zhuque-fangsong.css')),
   ]);
   await preparePhotoExport(page, 1);
+  await page.evaluate(() => {
+    const load = document.fonts.load.bind(document.fonts);
+    window.previewFontLoads = [];
+    document.fonts.load = (font, text) => {
+      window.previewFontLoads.push([font, text]);
+      return load(font, text);
+    };
+  });
   for (const family of fontFamilies) await expect(page.locator(`link[href*="family=${family}"]`)).toHaveCount(0);
   await expect(page.locator('link[href$="/zhuque-fangsong.css"]')).toHaveCount(0);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   await fontRequest;
+  await expect(page.locator('#xtext')).toHaveValue('');
+  await expect.poll(() => page.evaluate(() => window.previewFontLoads)).toEqual(expect.arrayContaining([
+    ['400 40px "Great Vibes","Zen Maru Gothic","Hiragino Sans","PingFang TC",sans-serif', 'Soft'],
+    [expect.stringContaining('Zhuque Fangsong'), '捏捏上新'],
+    [expect.stringContaining('Yomogi'), 'ふわもち'],
+  ]));
   await expect(page.locator('#userFace, #uploadFace')).toHaveCount(0);
 
   const styles = page.locator('#xgrid');
