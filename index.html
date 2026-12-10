@@ -1480,7 +1480,7 @@ const stampSeries=[
 let stampGroup=0,shelfVersion=0;const atlases=new Map();
 function atlasFor(group){
  if(!atlases.has(group)){
-  const image=new Image();image.src=([0,1,11,12,13].includes(group)?'stickers-v3/':'stickers-v2/')+group+'.webp';
+  const image=new Image();image.src=([0,11,12,13].includes(group)?'stickers-v4/':group===1?'stickers-v3/':'stickers-v2/')+group+'.webp';
   const ready=image.decode().then(()=>{if(cur==='photo')draw();return image}).catch(err=>{atlases.delete(group);throw err});
   ready.catch(()=>{});atlases.set(group,{image,ready})
  }
@@ -1565,7 +1565,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796864100';
+const BUILD='1796865000';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
