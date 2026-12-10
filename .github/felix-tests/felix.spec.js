@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([0, 2, 6, 9, 10, 17, 18, 24, 28, 30, 33, 38, 39, 40, 41, 42]);
+    .toEqual([0, 2, 28, 33, 38, 10, 6, 9, 18, 17, 24, 46, 30, 39, 40, 41, 43, 45, 42, 48, 47, 44]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -260,19 +260,23 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   }
 });
 
-test('Photo Atelier offers four plain fonts and saves the chosen text color', async ({ page }) => {
-  const plainFontRequest = page.waitForRequest(request => request.url().includes('family=Kiwi+Maru'));
+test('Photo Atelier offers the plain fonts and saves the chosen text color', async ({ page }) => {
+  const fontFamilies = ['Kiwi+Maru', 'Allura', 'M+PLUS+Rounded+1c'];
+  const fontRequest = Promise.all(fontFamilies.map(family =>
+    page.waitForRequest(request => request.url().includes('family=' + family)),
+  ));
   await preparePhotoExport(page, 1);
-  expect(await page.locator('link[href*="family=Kiwi+Maru"]').count()).toBe(0);
+  for (const family of fontFamilies) await expect(page.locator(`link[href*="family=${family}"]`)).toHaveCount(0);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
-  await plainFontRequest;
+  await fontRequest;
   await expect(page.locator('#userFace, #uploadFace')).toHaveCount(0);
 
   const styles = page.locator('#xgrid');
   const text = page.locator('#xtext');
   await text.fill('餅餅捏捏');
-  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Kiwi Maru']) {
+  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Poppins', 'Playfair Display', 'Fredoka', 'Allura', 'Zen Old Mincho', 'M PLUS Rounded 1c', 'Kiwi Maru']) {
     const style = styles.getByRole('button', { name, exact: true });
+    await expect(style).toHaveText('');
     await style.click();
     await expect(style).toHaveAttribute('aria-pressed', 'true');
   }

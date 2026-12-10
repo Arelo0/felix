@@ -600,7 +600,7 @@ ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加
  await loadStickerFonts(TX);
  let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
 /* ---------- text stickers ---------- */
-const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"',yomogi:'Yomogi',kiwi:'"Kiwi Maru"'};
+const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"',yomogi:'Yomogi',kiwi:'"Kiwi Maru"',poppins:'Poppins',playfair:'"Playfair Display"',fredoka:'Fredoka',allura:'Allura',zenold:'"Zen Old Mincho"',mplus:'"M PLUS Rounded 1c"'};
 const TS=[
 {n:'ナンバー風',f:'maru',w:900,fill:'#ed8e9e',st:[['#ed8e9e',.26],['#fff',.14]]},
 {n:'Lucky',f:'bold',w:400,fill:'#2b2220',st:[['#fff',.16]],bg:{t:'paper',c:'#d8b38b'},deco:'spark'},
@@ -663,14 +663,24 @@ TS.push({n:'いちごハート',jelly:true,f:'maru',w:900,fill:'#fff',bg:{t:'cha
 // Append new designs so existing projects keep their original style IDs.
 const firstPlainTextStyle=TS.length;
 TS.push(
- {n:'Yomogi',f:'yomogi',w:400,fill:'#513830',web:true},
+ {n:'Yomogi',f:'yomogi',w:400,fill:'#513830',web:'original'},
  {n:'Klee One',f:'klee',w:600,fill:'#513830'},
  {n:'Yusei Magic',f:'hand',w:400,fill:'#513830'},
- {n:'Kiwi Maru',f:'kiwi',w:500,fill:'#513830',web:true},
+ {n:'Kiwi Maru',f:'kiwi',w:500,fill:'#513830',web:'original'},
+ {n:'Poppins',f:'poppins',w:600,fill:'#513830',web:'latin'},
+ {n:'Playfair Display',f:'playfair',w:600,fill:'#513830',web:'latin'},
+ {n:'Fredoka',f:'fredoka',w:600,fill:'#513830',web:'latin'},
+ {n:'Allura',f:'allura',w:400,fill:'#513830',web:'latin'},
+ {n:'Zen Old Mincho',f:'zenold',w:500,fill:'#513830',web:'japanese'},
+ {n:'M PLUS Rounded 1c',f:'mplus',w:500,fill:'#513830',web:'japanese'},
 );
-// Keep the original indices for text in saved projects and backups.
-const retiredTextStyles=new Set([1,3,4,5,7,8,11,12,13,14,15,16,19,20,21,22,23,25,26,27,29,31,32,34,35,36,37]);
-const selectableTextStyles=TS.map((_,i)=>i).filter(i=>!retiredTextStyles.has(i));
+// The picker order is independent of the IDs used by saved text.
+const selectableTextStyles=[
+ 0,2,28,33,38,10,6,9,18,17,24, // decorated
+ 46,30,39,40,41,                 // script and handwriting
+ 43,45,42,48,                    // sans serif and rounded
+ 47,44,                          // serif
+];
 const personalFonts=new Map();
 let fontStartup;
 function restoreFonts(){
@@ -686,20 +696,29 @@ const txFont=(st,size)=>`${st.i?'italic ':''}${st.w||700} ${size}px ${FONTS[st.f
 const stickerFont=(T,size)=>T.family&&personalFonts.has(T.family)
  ? `${size}px ${T.family},${textFontFallback}`
  : txFont(TS[T.st]||TS[0],size);
-let plainFontSheet;
-function loadPlainFontSheet(){
- return plainFontSheet||=new Promise(resolve=>{
-  const link=document.createElement('link');
-  link.rel='stylesheet';
-  link.href='https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500&family=Yomogi&display=swap';
-  link.onload=()=>{photoAssetsChanged();txPreviews();resolve()};
-  link.onerror=resolve;
-  document.head.append(link);
- });
+const textFontSheets={
+ original:'family=Kiwi+Maru:wght@500&family=Yomogi',
+ latin:'family=Allura&family=Fredoka:wght@600&family=Playfair+Display:wght@600&family=Poppins:wght@600',
+ japanese:'family=M+PLUS+Rounded+1c:wght@500&family=Zen+Old+Mincho:wght@500',
+};
+const textFontSheetRequests=new Map();
+function loadTextFontSheet(group){
+ if(!textFontSheetRequests.has(group)){
+  const ready=new Promise(resolve=>{
+   const link=document.createElement('link');
+   link.rel='stylesheet';
+   link.href='https://fonts.googleapis.com/css2?'+textFontSheets[group]+'&display=swap';
+   link.onload=()=>{photoAssetsChanged();txPreviews();resolve()};
+   link.onerror=resolve;
+   document.head.append(link);
+  });
+  textFontSheetRequests.set(group,ready);
+ }
+ return textFontSheetRequests.get(group);
 }
 function loadStickerFonts(rows){
  return Promise.allSettled(rows.filter(t=>!t.stamp&&t.text?.trim()).map(async t=>{
-  if(TS[t.st]?.web)await loadPlainFontSheet();
+  if(TS[t.st]?.web)await loadTextFontSheet(TS[t.st].web);
   await document.fonts.load(stickerFont(t,40),t.text);
  }));
 }
@@ -864,7 +883,7 @@ async function paintStampShelf(){
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 const STAMP_SCALE_MAX=100;
 ACT.stampScale=dir=>{const T=curTx();if(T?.stamp){T.s=Math.max(2,Math.min(STAMP_SCALE_MAX,T.s*(+dir>0?1.2:1/1.2)));draw();saveTX()}};
-function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadPlainFontSheet();c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
+function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadTextFontSheet(st.web);c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
 c.scale(fit,fit);
@@ -876,7 +895,25 @@ lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*lh;drawGlyphEffects(c,effec
 if(!clean&&!fixed&&!EXP&&T.id===TSEL){c.save();c.strokeStyle='#e0567f';c.lineWidth=Math.max(3,W*.004);c.setLineDash([W*.012,W*.008]);c.strokeRect(-bw/2-size*.2,-bh/2-size*.2,bw+size*.4,bh+size*.4);c.restore()}c.restore();return{w:(bw+size*.4)*fit,h:(bh+size*.4)*fit}}
 function hitTx(q,W,H){for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)return T}return null}
 const curTx=()=>TX.find(t=>t.id===TSEL);
-function txPreviews(){if(appState.page!=='photo'||PT!=='tx')return;const T=textPanelTarget(),box=$('xgrid');if(!box)return;const sample=([...String(T.text||'Abc').split('\n')[0]].slice(0,6).join('').trim())||'Abc';box.querySelectorAll('canvas').forEach(cv=>{const i=+cv.dataset.i,c=cv.getContext('2d'),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);const t={family:i<firstPlainTextStyle?T.family:'',color:T.color,text:T.text.trim()?sample:i>=firstPlainTextStyle?'ふわもち':sample,st:i,x:.5,y:.5,rot:0};let d=drawText(c,t,W,H,40);if(d.w>W*.92||d.h>H*.9){const k=Math.min(W*.92/d.w,H*.9/d.h);c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);drawText(c,t,W,H,40*k)}})}
+function txPreviews(){
+ if(appState.page!=='photo'||PT!=='tx')return;
+ const target=textPanelTarget(),box=$('xgrid');
+ if(!box)return;
+ const sample=[...target.text.split('\n')[0].trim()].slice(0,6).join('');
+ box.querySelectorAll('canvas').forEach(cv=>{
+  const style=Number(cv.dataset.i),plain=style>=firstPlainTextStyle,latin=TS[style].web==='latin';
+  // Keep Latin faces distinguishable while the photo caption is in Japanese.
+  const text=latin&&!/[a-z]/i.test(sample)?'Soft':sample||(plain?'ふわもち':'Abc');
+  const sticker={family:plain?'':target.family,color:target.color,text,st:style,x:.5,y:.5,rot:0};
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const background=()=>{c.fillStyle='#eadfe2';c.fillRect(0,0,W,H)};
+  background();
+  const {w,h}=drawText(c,sticker,W,H,40);
+  const scale=Math.min(W*.92/w,H*.9/h);
+  if(scale<1){background();drawText(c,sticker,W,H,40*scale)}
+ });
+}
+
 let textDraft={text:'',st:0,x:.5,y:.5,s:12,rot:0,family:''};
 function textPanelTarget(){const t=curTx();return t&&!t.stamp?t:textDraft}
 function textPickerColor(T){
@@ -948,7 +985,7 @@ const editText=()=>{
  if(target===textDraft){
   if(!value.trim()){target.text=value;return}
   if(!photoHistory.current)photoHistory.current=capturePhotoEdit();
-  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:retiredTextStyles.has(target.st)?0:target.st,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
+  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:selectableTextStyles.includes(target.st)?target.st:0,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
   // Do not replace the textarea while typing; keep keyboard and IME focus.
   const actions=el.querySelectorAll('[data-act="xCenter"],[data-act="xDup"],[data-act="xDel"]');actions.forEach(b=>b.disabled=false);
   if(!el.querySelector('[data-act="xDone"]')){const row=document.createElement('div');row.className='row';row.innerHTML='<b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button>';el.prepend(row)}
