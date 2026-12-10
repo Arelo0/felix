@@ -1,6 +1,6 @@
 /* Portable backup export, inspection and restore. */
 function createFelixBackup({
-  $, put, get, toast, copy, ask, today, esc, saveFile, openM, closeM,
+  $, put, get, toast, ask, today, esc, saveFile, openM, closeM,
   d2b, storageFmt, materializeShared, backupDataURL, projectExport, sharedWrite,
   captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
@@ -158,16 +158,50 @@ function createFelixBackup({
     await applyFullBackup(x,settings,photos,faces);
    }catch(e){for(const p of photos)if(!currentPhotos().includes(p))URL.revokeObjectURL(p.url);toast('復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
   }
+  function showBackupCopy(data){
+   openM('<h2>バックアップをコピー</h2><p class="mute">ボタンでコピーできない場合は、テキスト欄を長押しして「すべてを選択」→「コピー」を選んでね。</p><textarea id="backupCopyText" aria-label="コピーするバックアップ" readonly></textarea><div class="acts"><button id="backupCopyNow" class="pri">コピー</button><button id="backupCopyFile">ファイルとして保存</button></div>');
+   const field=$('backupCopyText');
+   field.value=data;
+   $('backupCopyNow').onclick=()=>{
+    field.focus();
+    field.select();
+    field.setSelectionRange(0,field.value.length);
+    try{if(document.execCommand('copy'))return toast('コピーしました ♡')}catch{}
+    toast('選択した内容を長押しして「コピー」を押してね');
+   };
+   $('backupCopyFile').onclick=async()=>{
+    const name='felix-full-backup-'+today()+'.json',blob=new Blob([data],{type:'application/json'});
+    if(await saveFile(name,blob)){closeM();await recordBackupExport()}else showBackupDownload(name,blob);
+   };
+  }
   backupActions.bkCopy=async(_,btn)=>{
    if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;
    try{
-    // Start clipboard write in the tap event for Safari; use a manual copy fallback when unavailable.
-    const dataPromise=bkText();let copied=false;
+    const dataPromise=bkText();
     if(typeof ClipboardItem==='function'&&navigator.clipboard?.write){
-     try{await navigator.clipboard.write([new ClipboardItem({'text/plain':dataPromise.then(data=>new Blob([data],{type:'text/plain'}))})]);copied=true;toast('コピーしました ♡')}catch{}
+     try{
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':dataPromise.then(data=>new Blob([data],{type:'text/plain'}))})]);
+      return toast('コピーしました ♡');
+     }catch{}
     }
-    if(!copied)await copy(await dataPromise);
+    const data=await dataPromise;
+    if(!btn||btn.isConnected)showBackupCopy(data);
    }catch{toast('バックアップを作成できませんでした。ファイル保存も試してね')}finally{backupBusy=false;if(btn)btn.disabled=false}
+  };
+  backupActions.rsReadClipboard=async(_,btn)=>{
+   const field=$('rsText');if(!field)return;
+   if(btn)btn.disabled=true;
+   try{
+    const text=await navigator.clipboard.readText();
+    if(!field.isConnected)return;
+    if(!text.trim())return toast('クリップボードにバックアップがありません');
+    field.value=text;
+    toast('貼り付けました。「貼り付けた内容を読み込む」を押してね');
+   }catch{
+    if(!field.isConnected)return;
+    field.focus();
+    toast('入力欄を長押しして「ペースト」を選ぶか、バックアップファイルを選んでね');
+   }finally{if(btn)btn.disabled=false}
   };
   backupActions.rsPaste=async(_,btn)=>{
    if(backupBusy)return;const field=$('rsText');if(!field?.value.trim())return toast('バックアップ内容を貼り付けてね');

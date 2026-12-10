@@ -87,11 +87,16 @@ test('Panda links the packet and its purchase to the same international box', as
     shots: [],
   };
   await openFelix(page, 'setup');
-  await page.locator('#rsText').fill(JSON.stringify({
+  const backup = JSON.stringify({
     felix: 2,
     lens: [purchase],
     pkgs: [packet, { id: 'test-unrelated', track: unrelated, intl: '', items: [], shots: [] }],
-  }));
+  });
+  await page.evaluate(text => {
+    Object.defineProperty(navigator.clipboard, 'readText', { value: async () => text });
+  }, backup);
+  await page.getByRole('button', { name: 'クリップボードから貼り付け' }).click();
+  await expect(page.locator('#rsText')).toHaveValue(backup);
   await page.getByRole('button', { name: '貼り付けた内容を読み込む' }).click();
   await page.getByRole('button', { name: '追加する', exact: true }).click();
   await expect(page.getByText('読み込みました ♡', { exact: true })).toBeVisible();
@@ -190,6 +195,16 @@ test('stamp sliders follow the selection and apply size and angle changes', asyn
   await canvas.click();
   await expect(size).toHaveValue('42');
   await expect(angle).toHaveValue('-30');
+});
+
+test('stamp controls fit a short phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 650 });
+  await openFelix(page, 'photo');
+  await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
+  await page.locator('#stampGrid button').first().click();
+  const panel = page.locator('#photoSettings');
+  await panel.evaluate(el => { el.scrollTop = 0 });
+  await expect(page.locator('#stampAngle')).toBeInViewport({ ratio: 1 });
 });
 
 test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {
