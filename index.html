@@ -54,7 +54,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #m:has(#repairStage){padding:0;background:#282322}#mbox:has(#repairStage){max-width:none;max-height:none;height:100dvh;margin:0;border-radius:0;padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:5px;overflow:hidden}#repairStage{position:relative;flex:1;min-height:90px;overflow:hidden;background:#322e2d;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#repairStage canvas{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}#repairStage~label{margin:0}#stampGroup{display:flex;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;gap:5px;padding:2px 0 6px;margin-bottom:8px;scrollbar-width:thin}#stampGroup button{font-size:12px;flex:0 0 auto;width:auto;min-height:42px;white-space:nowrap;padding:7px 8px;color:var(--mute);background:transparent;border:0;border-radius:10px}#stampGroup button[aria-pressed=true]{background:#fae6ed;color:#934b63;font-weight:800}.topbar#topbar>button{min-height:34px;padding:4px 7px;font-size:11px;white-space:nowrap}.topbar.with-banner{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:3px;align-items:center}.topbar.with-banner[hidden]{display:none}.topbar.with-banner>button{justify-self:start}.topbar.with-banner h1{min-width:0;margin:0;text-align:center;line-height:1}.title-art{display:block;width:100%;height:clamp(43px,13vw,73px);object-fit:contain;mix-blend-mode:multiply}
 .photo-history{display:flex;flex:none;gap:3px}.photo-history button{display:grid;place-items:center;width:32px;height:34px;min-height:0;padding:0;border:1px solid var(--line);border-radius:11px;background:transparent;color:var(--berry);transition:none}.photo-history button:disabled{opacity:.28}.photo-history svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-.lens-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.lens-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.lens-virtual{display:block!important;overflow-anchor:none}.lens-virtual-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;position:absolute;left:0;right:0;align-items:stretch}.lens-virtual .lens-tile{height:100%;box-sizing:border-box}.lens-virtual .lens-tile-photo{flex:none}.panda-titleless #ttl{display:none}
 .lens-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;width:100%;padding:0!important;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--paper,#fff);text-align:left;gap:0;min-height:0}
 .lens-tile-photo{display:block;width:100%;aspect-ratio:1/1;background:#f4e9e7;overflow:hidden}
 .lens-tile-photo img{display:block;width:100%;height:100%;object-fit:cover}
@@ -439,7 +439,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')releasePhotoRenderCaches();document.documentElement.classList.toggle('photo-studio',v==='photo');syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';const banner=Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.toggle('panda-script-title',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';const banner=Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('ttl').hidden=v==='pkg';$('topbar').classList.toggle('panda-titleless',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
 addEventListener('hashchange',async()=>{if(!ready)return;await importTrackingSnapshot();show(location.hash.slice(1)||'home');scrollTo(0,0)});
 document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap');if(nt){e.preventDefault();const el=$(nt.dataset.for);if(!el)return;const f=await formM('数値を入力',[{id:'v',label:`${el.min} 〜 ${el.max} の数字`,type:'number',value:el.value}]);if(!f||f.v===''||!Number.isFinite(+f.v))return;el.value=Math.max(+el.min,Math.min(+el.max,+f.v));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}const a=e.target.closest('[data-act]');if(a&&!a.disabled){ACT[a.dataset.act]?.(a.dataset.id,a,e);return}const z=e.target.closest('img.zoom');if(z)zOpen(lazyNodes.get(z)?.token||z.getAttribute('src')||z.src)});
 
@@ -480,13 +480,58 @@ function lensTile(p){
  const photo=p.photo||p.source;
  return '<button class="lens-tile" data-act="lensDetail" data-id="'+esc(p.id)+'" aria-label="'+esc((p.shop||'')+' '+(p.jp||p.name))+'"><span class="lens-tile-photo">'+(photo?'<img loading="lazy" decoding="async" src="'+esc(photo)+'" alt="'+esc(p.jp||p.name)+'">':'<span class="lens-placeholder">'+ic('heart')+'</span>')+'</span><span class="lens-tile-shop">'+esc(p.shop||'ショップ未登録')+'</span><span class="lens-tile-price">'+(p.price?esc(p.price)+' 元':'—')+'</span></button>';
 }
+// Fixed-height rows for the three-column gallery. Keep only nearby rows mounted.
+let lensVirtual=null;
+function stopLensVirtual(){
+ const v=lensVirtual;if(!v)return;lensVirtual=null;
+ window.removeEventListener('scroll',v.schedule);window.removeEventListener('resize',v.resize);
+ window.visualViewport?.removeEventListener('resize',v.resize);
+ v.observer?.disconnect();if(v.raf)cancelAnimationFrame(v.raf);
+}
+function lensRowRange(count,stride,top,bottom){
+ const rows=Math.ceil(count/3),buffer=4;
+ return [Math.max(0,Math.min(rows,Math.floor(top/stride)-buffer)),Math.max(0,Math.min(rows,Math.ceil(bottom/stride)+buffer))];
+}
+function mountLensVirtual(el,list){
+ stopLensVirtual();el.className='lens-gallery lens-virtual';el.innerHTML='';el.style.position='relative';
+ const v={el,list,rows:new Map(),stride:0,raf:0,observer:null,width:0};
+ lensVirtual=v;
+ const layout=()=>{
+  if(lensVirtual!==v||!el.isConnected)return;
+  const width=el.clientWidth;if(!width)return;
+  if(width!==v.width||!v.stride){
+   v.width=width;
+   // Measure an actual tile without fetching a photo, retaining current CSS and font metrics.
+   const probe=document.createElement('div');probe.className='lens-virtual-row';probe.style.visibility='hidden';
+   probe.innerHTML=lensTile({...list[0],photo:'',source:''});el.append(probe);
+   v.stride=Math.max(1,Math.ceil(probe.getBoundingClientRect().height)+7);probe.remove();
+   for(const row of v.rows.values())row.remove();v.rows.clear();
+   el.style.height=(Math.ceil(list.length/3)*v.stride-7)+'px';
+  }
+  const rect=el.getBoundingClientRect(),vh=window.innerHeight||document.documentElement.clientHeight;
+  const [first,last]=lensRowRange(list.length,v.stride,-rect.top,vh-rect.top);
+  for(const [i,row] of v.rows)if(i<first||i>=last){row.remove();v.rows.delete(i)}
+  for(let i=first;i<last;i++)if(!v.rows.has(i)){
+   const row=document.createElement('div');row.className='lens-virtual-row';row.style.top=(i*v.stride)+'px';row.style.height=(v.stride-7)+'px';
+   row.innerHTML=list.slice(i*3,i*3+3).map(lensTile).join('');v.rows.set(i,row);
+   const next=[...v.rows].filter(([j])=>j>i).sort((a,b)=>a[0]-b[0])[0];el.insertBefore(row,next?.[1]||null);
+  }
+ };
+ v.schedule=()=>{if(!v.raf)v.raf=requestAnimationFrame(()=>{v.raf=0;layout()})};
+ v.resize=()=>{v.width=0;v.schedule()};
+ window.addEventListener('scroll',v.schedule,{passive:true});window.addEventListener('resize',v.resize,{passive:true});
+ window.visualViewport?.addEventListener('resize',v.resize,{passive:true});
+ if(typeof ResizeObserver==='function'){v.observer=new ResizeObserver(()=>{if(el.clientWidth!==v.width)v.schedule()});v.observer.observe(el)}
+ layout();
+}
 function paintCards(append=false){
  if(cur!=='lens')return;
  if(lensDetailId){if(byId(lensDetailId)){show('lens');return}lensDetailId=null;lensReturn=true;show('lens');return}
  const el=$('lcards');if(!el)return;
  const list=lensFiltered(L,LF,lensSort),start=append?Number(el.dataset.shown)||0:0,end=Math.min(lensLimit,list.length);
  $('lcount').textContent=list.length+' / '+L.length+' 商品';
- el.className=lensMode==='grid'?'lens-gallery':'';
+ if(lensMode==='grid'&&list.length){mountLensVirtual(el,list);$('lensMore').hidden=true;return}
+ stopLensVirtual();el.style.height='';el.style.position='';el.className=lensMode==='grid'?'lens-gallery':'';
  const html=list.slice(start,end).map(lensMode==='grid'?lensTile:p=>card(p)).join('');
  if(append&&start<=end)el.insertAdjacentHTML('beforeend',html);else el.innerHTML=html||'<div class="card empty" style="grid-column:1/-1">まだ該当する商品がありません。</div>';
  el.dataset.shown=String(end);const more=$('lensMore');more.hidden=end>=list.length;more.textContent='もっと見る（残り '+(list.length-end)+' 件）';
@@ -2497,7 +2542,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893891';
+const BUILD='1796893892';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
