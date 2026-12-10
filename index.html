@@ -299,12 +299,12 @@ function registerLazyNode(img){
  if(!h||!img.isConnected)return;
  const state={id:h,token:src,url:null,loading:false};lazyNodes.set(img,state);
  img.setAttribute('data-felix-loading','');img.removeAttribute('data-felix-error');
- if(lazyObserver)lazyObserver.observe(img);else loadLazyNode(img,state);
+ if(img.closest('.lens-virtual')){img.loading='eager';loadLazyNode(img,state)}else if(lazyObserver)lazyObserver.observe(img);else loadLazyNode(img,state);
 }
 function startLazyImages(){
  if(typeof IntersectionObserver==='function')lazyObserver=new IntersectionObserver(entries=>{
   for(const entry of entries)if(entry.isIntersecting){const state=lazyNodes.get(entry.target);if(state)loadLazyNode(entry.target,state)}
- },{rootMargin:'400px'});
+ },{rootMargin:'800px'});
  const scan=node=>{if(node.nodeType!==1)return;if(node.matches('img'))registerLazyNode(node);node.querySelectorAll('img').forEach(registerLazyNode)};
  const observer=new MutationObserver(records=>{
   for(const record of records){
@@ -485,11 +485,11 @@ let lensVirtual=null;
 function stopLensVirtual(){
  const v=lensVirtual;if(!v)return;lensVirtual=null;
  window.removeEventListener('scroll',v.schedule);window.removeEventListener('resize',v.resize);
- window.visualViewport?.removeEventListener('resize',v.resize);
+ window.visualViewport?.removeEventListener('resize',v.schedule);
  v.observer?.disconnect();if(v.raf)cancelAnimationFrame(v.raf);
 }
 function lensRowRange(count,stride,top,bottom){
- const rows=Math.ceil(count/3),buffer=4;
+ const rows=Math.ceil(count/3),buffer=10;
  return [Math.max(0,Math.min(rows,Math.floor(top/stride)-buffer)),Math.max(0,Math.min(rows,Math.ceil(bottom/stride)+buffer))];
 }
 function mountLensVirtual(el,list){
@@ -518,9 +518,9 @@ function mountLensVirtual(el,list){
   }
  };
  v.schedule=()=>{if(!v.raf)v.raf=requestAnimationFrame(()=>{v.raf=0;layout()})};
- v.resize=()=>{v.width=0;v.schedule()};
+ v.resize=()=>{v.schedule()};
  window.addEventListener('scroll',v.schedule,{passive:true});window.addEventListener('resize',v.resize,{passive:true});
- window.visualViewport?.addEventListener('resize',v.resize,{passive:true});
+ window.visualViewport?.addEventListener('resize',v.schedule,{passive:true});
  if(typeof ResizeObserver==='function'){v.observer=new ResizeObserver(()=>{if(el.clientWidth!==v.width)v.schedule()});v.observer.observe(el)}
  layout();
 }
@@ -528,9 +528,9 @@ function paintCards(append=false){
  if(cur!=='lens')return;
  if(lensDetailId){if(byId(lensDetailId)){show('lens');return}lensDetailId=null;lensReturn=true;show('lens');return}
  const el=$('lcards');if(!el)return;
- const list=lensFiltered(L,LF,lensSort),start=append?Number(el.dataset.shown)||0:0,end=Math.min(lensLimit,list.length);
+ const list=lensFiltered(L,LF,lensSort),start=append?Number(el.dataset.shown)||0:0,end=lensMode==='grid'?list.length:Math.min(lensLimit,list.length);
  $('lcount').textContent=list.length+' / '+L.length+' 商品';
- if(lensMode==='grid'&&list.length){mountLensVirtual(el,list);$('lensMore').hidden=true;return}
+ if(lensMode==='grid'&&list.length>120){mountLensVirtual(el,list);$('lensMore').hidden=true;return}
  stopLensVirtual();el.style.height='';el.style.position='';el.className=lensMode==='grid'?'lens-gallery':'';
  const html=list.slice(start,end).map(lensMode==='grid'?lensTile:p=>card(p)).join('');
  if(append&&start<=end)el.insertAdjacentHTML('beforeend',html);else el.innerHTML=html||'<div class="card empty" style="grid-column:1/-1">まだ該当する商品がありません。</div>';
@@ -2542,7 +2542,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893892';
+const BUILD='1796893893';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
