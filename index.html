@@ -50,7 +50,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .pkmini .packet-studio{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.875rem;line-height:1.4;color:#805368;margin:2px 0}.packet-mini-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:6px;margin-top:5px}.packet-mini-price{font-size:.78rem;font-weight:600;color:#805368;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.4}.packet-mini-extra{display:block;font-size:.72rem}.box-gallery{margin-top:8px}.box-gallery .pgrid{margin-top:8px}
 .panda-delivery section.card.panda-tools{padding-bottom:10px}
 .panda-delivery .panda-tools .new-packet{display:block;width:65%;margin:10px auto 0;padding:7px 3px;min-height:40px;border-radius:999px;border:2px solid #fff9e9;box-shadow:0 0 0 1px #a6ac88,0 3px 0 #959b73;background:linear-gradient(155deg,#919c74,#707f58);color:#fffdf5;font-weight:700;font-size:clamp(13px,3.7vw,17px)}
-#mbox [hidden]{display:none!important}
+#mbox [hidden]{display:none!important}.receipt-modal-head{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);padding:8px 0;margin:-8px 0 6px}.receipt-modal-head h2{margin:0;min-width:0}.receipt-modal-head .receipt-close{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:22px;color:#a36d81;background:#fff8fa;border:1px solid #ead4db;display:grid;place-items:center}
 #m:has(#repairStage){padding:0;background:#282322}#mbox:has(#repairStage){max-width:none;max-height:none;height:100dvh;margin:0;border-radius:0;padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:5px;overflow:hidden}#repairStage{position:relative;flex:1;min-height:90px;overflow:hidden;background:#322e2d;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#repairStage canvas{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}#repairStage~label{margin:0}#stampGroup{display:flex;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;gap:5px;padding:2px 0 6px;margin-bottom:8px;scrollbar-width:thin}#stampGroup button{font-size:12px;flex:0 0 auto;width:auto;min-height:42px;white-space:nowrap;padding:7px 8px;color:var(--mute);background:transparent;border:0;border-radius:10px}#stampGroup button[aria-pressed=true]{background:#fae6ed;color:#934b63;font-weight:800}.topbar#topbar>button{min-height:34px;padding:4px 7px;font-size:11px;white-space:nowrap}.topbar.with-banner{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:3px;align-items:center}.topbar.with-banner[hidden]{display:none}.topbar.with-banner>button{justify-self:start}.topbar.with-banner h1{min-width:0;margin:0;text-align:center;line-height:1}.title-art{display:block;width:100%;height:clamp(43px,13vw,73px);object-fit:contain;mix-blend-mode:multiply}
 .photo-history{display:flex;flex:none;gap:3px}.photo-history button{display:grid;place-items:center;width:32px;height:34px;min-height:0;padding:0;border:1px solid var(--line);border-radius:11px;background:transparent;color:var(--berry);transition:none}.photo-history button:disabled{opacity:.28}.photo-history svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
@@ -231,7 +231,7 @@ let framed=false;try{framed=window.top!==window}catch(e){framed=true}
 
 /* ---------- dialogs (alert/confirm/prompt are blocked in the viewer) ---------- */
 const toast=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2800)};
-function openM(html){$('mbox').innerHTML=html;$('m').hidden=false}
+function openM(html){$('mbox').innerHTML=html;$('mbox').scrollTop=0;$('m').hidden=false}
 function closeM(){$('m').hidden=true;$('mbox').innerHTML='';$('m').onclick=null}
 function ask(msg,ok='OK'){return new Promise(res=>{openM(`<p class="pre" style="font-size:17px">${esc(msg)}</p><div class="row" style="margin-top:14px"><button class="ghost" data-v="0">やめる</button><button class="pri" data-v="1">${esc(ok)}</button></div>`);$('m').onclick=e=>{const b=e.target.closest('[data-v]');if(b){closeM();res(b.dataset.v==='1')}}})}
 function formM(title,fields){return new Promise(res=>{openM(`<h2>${esc(title)}</h2><form id="mf">${fields.map(f=>`<label for="mf_${f.id}">${esc(f.label)}</label>${f.type==='textarea'?`<textarea id="mf_${f.id}">${esc(f.value)}</textarea>`:`<input id="mf_${f.id}" type="${f.type||'text'}" value="${esc(f.value)}" ${f.type==='number'?'step="any" min="0" inputmode="decimal"':''}>`}`).join('')}<div class="row" style="margin-top:14px"><button type="button" class="ghost" id="mfc">やめる</button><button class="pri">保存 ♡</button></div></form>`);$('mfc').onclick=()=>{closeM();res(null)};$('mf').onsubmit=e=>{e.preventDefault();const o={};for(const f of fields)o[f.id]=$('mf_'+f.id).value;closeM();res(o)}})}
@@ -567,13 +567,17 @@ function orderPanel(p){
  const o=orderSummary(p),packetSources=packetReceiptSources(p),id=esc(p.id),total=o.members.length===o.missing?'未登録':(o.cents/100).toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'+(o.missing?' ＋ 未登録分':'');
  return `<section class="order-journal"><h3>Order Journal ♡</h3><small>${esc(p.shop)} · ${p.orderId?'注文グループ':'個別の商品'}</small><div class="order-metrics"><span>購入商品<b>${o.pieces}点</b></span><span>商品金額<b>${esc(total)}</b></span><span>注文画像<b>${o.sources.length}枚</b></span></div>${o.sources.length?`<button class="wide ghost" data-act="orderImages" data-id="${id}">注文画像をまとめて見る（${o.sources.length}枚）</button>`:''}${packetSources.some(src=>!o.sources.includes(src))?`<button class="wide ghost" data-act="packetReceipts" data-id="${id}">同じパケットの明細を見る（${packetSources.length}枚）</button>`:''}<div class="acts"><button data-act="orderGroup" data-id="${id}">注文グループを編集</button>${p.orderId?`<button class="ghost" data-act="orderDetach" data-id="${id}">この商品を分離</button>`:''}</div></section>`;
 }
+function openReceiptModal(html){
+ openM(html);
+ $('m').onclick=e=>{if(e.target===$('m'))closeM()};
+}
 ACT.orderImages=id=>{
  const p=byId(id);if(!p)return;const o=orderSummary(p);
- openM(`<h2>注文画像 ♡</h2><p class="mute">${esc(p.shop)} · ${o.sources.length}枚</p>${o.sources.map((src,i)=>`<small>注文明細 ${i+1}/${o.sources.length}</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(src)}" alt="注文明細 ${i+1}" style="display:block;width:100%;height:auto;margin:6px 0 14px;border-radius:10px"></img>`).join('')}<button class="wide ghost" data-act="orderClose">閉じる</button>`);
+ openReceiptModal(`<div class="receipt-modal-head"><h2>注文画像 ♡</h2><button type="button" class="ghost receipt-close" data-act="orderClose" aria-label="閉じる">×</button></div><p class="mute">${esc(p.shop)} · ${o.sources.length}枚</p>${o.sources.map((src,i)=>`<small>注文明細 ${i+1}/${o.sources.length}</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(src)}" alt="注文明細 ${i+1}" style="display:block;width:100%;height:auto;margin:6px 0 14px;border-radius:10px"></img>`).join('')}<button class="wide ghost" data-act="orderClose">閉じる</button>`);
 };
 ACT.packetReceipts=id=>{
  const p=byId(id);if(!p)return;const sources=packetReceiptSources(p);
- openM(`<h2>パケットの購入明細 ♡</h2><p class="mute">${esc(p.track)} · ${sources.length}枚<br>同じ国内追跡番号の明細です。別々の注文も含まれます。</p>${sources.map((src,i)=>`<small>注文明細 ${i+1}/${sources.length}</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(src)}" alt="注文明細 ${i+1}" style="display:block;width:100%;height:auto;margin:6px 0 14px;border-radius:10px">`).join('')}<button class="wide ghost" data-act="orderClose">閉じる</button>`);
+ openReceiptModal(`<div class="receipt-modal-head"><h2>パケットの購入明細 ♡</h2><button type="button" class="ghost receipt-close" data-act="orderClose" aria-label="閉じる">×</button></div><p class="mute">${esc(p.track)} · ${sources.length}枚<br>同じ国内追跡番号の明細です。別々の注文も含まれます。</p>${sources.map((src,i)=>`<small>注文明細 ${i+1}/${sources.length}</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(src)}" alt="注文明細 ${i+1}" style="display:block;width:100%;height:auto;margin:6px 0 14px;border-radius:10px">`).join('')}<button class="wide ghost" data-act="orderClose">閉じる</button>`);
 };
 ACT.orderClose=()=>closeM();
 ACT.orderProducts=id=>{
@@ -2625,7 +2629,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893899';
+const BUILD='1796893900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
