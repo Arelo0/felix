@@ -86,6 +86,11 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .sales-month #month::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:center}
 
 #stampGrid{touch-action:pan-y;overscroll-behavior-x:contain}
+
+/* Editing handles may extend beyond the photo into the preview card. */
+#cvw{overflow:visible}
+#th{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:3}
+#th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -2191,7 +2196,22 @@ const TS=[
 {n:'墨',f:'brush',w:700,fill:'#222',st:[['#fff',.12]]},
 {n:'ゴールド',f:'deco',w:700,g:['#fff2b0','#c9952c'],st:[['#6b4a12',.12]],deco:'spark'}];
 let TX=[],TSEL=null,GUIDE={on:false,x:false,y:false,lvl:false};
-function posHandles(){const th=$('th'),cv=$('cv'),T=curTx();if(!th||!cv)return;if(!T||!T._b||EXP){th.hidden=true;return}th.hidden=false;const menu=th.querySelector('[data-h=tl]');menu.textContent=T.stamp?'⇋':'•••';menu.setAttribute('aria-label',T.stamp?'左右反転':'編集');const k=cv.clientWidth/cv.width,a=(T.rot||0)*Math.PI/180,cx=T.x*cv.width,cy=T.y*cv.height,w=T._b.w/2,h=T._b.h/2,pos={tl:[-w,-h],tr:[w,-h],bl:[-w,h],br:[w,h]};th.querySelectorAll('.thb').forEach(b=>{const[x,y]=pos[b.dataset.h];b.style.left=Math.max(21,Math.min(cv.clientWidth-21,(cx+x*Math.cos(a)-y*Math.sin(a))*k))+'px';b.style.top=Math.max(21,Math.min(cv.clientHeight-21,(cy+x*Math.sin(a)+y*Math.cos(a))*k))+'px'})}
+function photoHandlePosition(x,y,bounds,radius){
+ return {x:Math.max(bounds.left+radius,Math.min(bounds.right-radius,x)),y:Math.max(bounds.top+radius,Math.min(bounds.bottom-radius,y))};
+}
+function posHandles(){
+ const th=$('th'),cv=$('cv'),T=curTx();if(!th||!cv)return;
+ if(!T||!T._b||EXP){th.hidden=true;return}th.hidden=false;
+ const menu=th.querySelector('[data-h=tl]');menu.textContent=T.stamp?'⇋':'•••';menu.setAttribute('aria-label',T.stamp?'左右反転':'編集');
+ const wrap=$('cvw'),card=wrap.closest('.psticky'),cr=cv.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),pr=card.getBoundingClientRect(),view=$('view').getBoundingClientRect();
+ const sx=cr.width/cv.width,sy=cr.height/cv.height,a=(T.rot||0)*Math.PI/180,cx=T.x*cv.width,cy=T.y*cv.height,w=T._b.w/2,h=T._b.h/2,pos={tl:[-w,-h],tr:[w,-h],bl:[-w,h],br:[w,h]};
+ const bounds={left:Math.max(pr.left,view.left,4)-wr.left,right:Math.min(pr.right,view.right,window.innerWidth-4)-wr.left,top:Math.max(pr.top,view.top)-wr.top,bottom:Math.min(cr.bottom+16,pr.bottom,view.bottom)-wr.top};
+ th.querySelectorAll('.thb').forEach(btn=>{
+  const [x,y]=pos[btn.dataset.h],r=btn.offsetWidth/2+2;
+  const p=photoHandlePosition(cr.left-wr.left+(cx+x*Math.cos(a)-y*Math.sin(a))*sx,cr.top-wr.top+(cy+x*Math.sin(a)+y*Math.cos(a))*sy,bounds,r);
+  btn.style.left=p.x+'px';btn.style.top=p.y+'px';
+ });
+}
 function hitTxAll(q,W,H){const out=[];for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)out.push(T)}return out}
 const saveTX=()=>{clearTimeout(saveTX.t);saveTX.t=setTimeout(()=>put('ptext',TX.map(({_b,...t})=>t)).catch(()=>{}),400)};
 TS.push({n:'いちごハート',jelly:true,f:'maru',w:900,fill:'#fff',bg:{t:'chars',s:'heart',c:'#ef86a9',colors:['#f6a3be','#ec82a5','#f899b8','#de7198']}});
@@ -2352,7 +2372,10 @@ function bindCanvas(){const cv=$('cv');cv.addEventListener('pointerdown',e=>{
  const idx=hitAt(pt(e));if(PH[idx])ACT.erasePhoto(idx);else toast('写真のある枠をタップしてください')
 },{capture:true});const pp=new Map();let G=null;const curPageChanged=()=>cur!=='photo'||$('cv')!==cv;const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}},photoPoint=q=>new DOMPoint(q.x,q.y).matrixTransform(PhotoFrames.pose(P.frame,cv.width,cv.height).inverse()),hitAt=point=>{const q=photoPoint(point);return hit.findIndex(([x,y,w,h])=>q.x>=x&&q.x<=x+w&&q.y>=y&&q.y<=y+h)},dist=()=>{const[a,b]=[...pp.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 cv.onpointerdown=e=>{e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);cv.setPointerCapture(e.pointerId);if(pp.size===2&&G&&G.tx){clearTimeout(G.timer);G.mode='tpinch';G.d=Math.max(1,dist());G.s0=G.tx.s;return}if(pp.size===2&&G&&G.p){clearTimeout(G.timer);G.mode='pinch';G.d=Math.max(1,dist());G.z=G.p.z;return}if(pp.size!==1)return;const hits=hitTxAll(q,cv.width,cv.height);if(hits.length){const cur=hits.find(t=>t.id===TSEL),T=cur||hits[0];if(TSEL!==T.id){TSEL=T.id;SEL=null;paintSel();paintTx()}goTab(T.stamp?'stamps':'tx');G={tx:T,s:q,mode:'tpend',ox:T.x,oy:T.y,hits,was:!!cur};const held=G;held.timer=setTimeout(()=>{if(G!==held||held.mode!=='tpend'||pp.size!==1||curPageChanged())return;const i=TX.indexOf(T);if(i<0)return;held.mode='tfront';if(i!==TX.length-1){TX.splice(i,1);TX.push(T);saveTX();draw()}},500);draw();return}if(TSEL!=null){TSEL=null;paintTx()}const i=hitAt(q),p=PH[i];G={i,p,s:q,mode:'pending',x:p?.x||0,y:p?.y||0};if(p)G.timer=setTimeout(()=>{if(G&&G.mode==='pending'){G.mode='swap';cv.style.outline='3px solid #c78399';$('pstat').textContent='入れ替えたい枠までドラッグしてね'}},450)};
-cv.onpointermove=e=>{if(curPageChanged()||!pp.has(e.pointerId)||!G)return;e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);const t=G;if(t.tx){if(t.mode==='tpinch'&&pp.size===2){t.tx.s=clamp(t.s0*dist()/t.d,2,60);if($('xs')){$('xs').value=t.tx.s;$('xsv').textContent=Math.round(t.tx.s)}queuePhotoDraw()}else if(t.mode!=='tpinch'){if((t.mode==='tpend'||t.mode==='tfront')&&Math.hypot(q.x-t.s.x,q.y-t.s.y)<cv.width*.012)return;clearTimeout(t.timer);t.mode='tdrag';let nx=clamp(t.ox+(q.x-t.s.x)/cv.width,0,1),ny=clamp(t.oy+(q.y-t.s.y)/cv.height,0,1);GUIDE.on=true;GUIDE.x=Math.abs(nx-.5)<.018;GUIDE.y=Math.abs(ny-.5)<.018;if(GUIDE.x)nx=.5;if(GUIDE.y)ny=.5;GUIDE.lvl=!(t.tx.rot||0);t.tx.x=nx;t.tx.y=ny;queuePhotoDraw()}return}if(!t.p)return;if(t.mode==='pinch'&&pp.size===2){t.p.z=clamp(t.z*dist()/t.d,.5,3);if(SEL===t.i&&$('szr')){$('szr').value=Math.round(t.p.z*100);$('szv').textContent=Math.round(t.p.z*100)+'%'}queuePhotoDraw();return}if(t.mode==='pinch'||t.mode==='swap')return;const dx=q.x-t.s.x,dy=q.y-t.s.y;if(t.mode==='pending'&&Math.hypot(dx,dy)>cv.width*.012){clearTimeout(t.timer);t.mode='pan'}if(t.mode==='pan'){const r=hit[t.i],start=photoPoint(t.s),now=photoPoint(q);t.p.x=clamp(t.x+(now.x-start.x)/r[2]*100,-100,100);t.p.y=clamp(t.y+(now.y-start.y)/r[3]*100,-100,100);queuePhotoDraw()}};
+cv.onpointermove=e=>{if(curPageChanged()||!pp.has(e.pointerId)||!G)return;e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);const t=G;if(t.tx){if(t.mode==='tpinch'&&pp.size===2){t.tx.s=clamp(t.s0*dist()/t.d,2,60);if($('xs')){$('xs').value=t.tx.s;$('xsv').textContent=Math.round(t.tx.s)}queuePhotoDraw()}else if(t.mode!=='tpinch'){if((t.mode==='tpend'||t.mode==='tfront')&&Math.hypot(q.x-t.s.x,q.y-t.s.y)<cv.width*.012)return;clearTimeout(t.timer);t.mode='tdrag';const bw=(t.tx._b?.w||0)/2,bh=(t.tx._b?.h||0)/2,ang=(t.tx.rot||0)*Math.PI/180;
+ const ex=Math.abs(Math.cos(ang))*bw+Math.abs(Math.sin(ang))*bh,ey=Math.abs(Math.sin(ang))*bw+Math.abs(Math.cos(ang))*bh;
+ const mx=Math.min(.15,ex/cv.width*.35),my=Math.min(.15,ey/cv.height*.35);
+ let nx=clamp(t.ox+(q.x-t.s.x)/cv.width,-mx,1+mx),ny=clamp(t.oy+(q.y-t.s.y)/cv.height,-my,1+my);GUIDE.on=true;GUIDE.x=Math.abs(nx-.5)<.018;GUIDE.y=Math.abs(ny-.5)<.018;if(GUIDE.x)nx=.5;if(GUIDE.y)ny=.5;GUIDE.lvl=!(t.tx.rot||0);t.tx.x=nx;t.tx.y=ny;queuePhotoDraw()}return}if(!t.p)return;if(t.mode==='pinch'&&pp.size===2){t.p.z=clamp(t.z*dist()/t.d,.5,3);if(SEL===t.i&&$('szr')){$('szr').value=Math.round(t.p.z*100);$('szv').textContent=Math.round(t.p.z*100)+'%'}queuePhotoDraw();return}if(t.mode==='pinch'||t.mode==='swap')return;const dx=q.x-t.s.x,dy=q.y-t.s.y;if(t.mode==='pending'&&Math.hypot(dx,dy)>cv.width*.012){clearTimeout(t.timer);t.mode='pan'}if(t.mode==='pan'){const r=hit[t.i],start=photoPoint(t.s),now=photoPoint(q);t.p.x=clamp(t.x+(now.x-start.x)/r[2]*100,-100,100);t.p.y=clamp(t.y+(now.y-start.y)/r[3]*100,-100,100);queuePhotoDraw()}};
 const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(!G)return;const t=G;clearTimeout(t.timer);if(pp.size)return;G=null;cv.style.outline='';if(t.tx){if(GUIDE.on){GUIDE={on:false,x:false,y:false,lvl:false};draw()}if(!cancel&&t.mode==='tpend'&&t.was&&t.hits.length>1){const i=t.hits.indexOf(t.tx),n=t.hits[(i+1)%t.hits.length];TSEL=n.id;goTab(n.stamp?'stamps':'tx');paintTx();draw();toast('選択を切り替えました')}saveTX();return}if(cancel)return draw();if(t.mode==='swap'){const j=hitAt(pt(e));if(j>=0&&j<PH.length&&j!==t.i){[PH[t.i],PH[j]]=[PH[j],PH[t.i]];SEL=j;paintThumbs();paintSel()}draw()}else if(t.mode==='pending'&&t.p){SEL=SEL===t.i?null:t.i;if(SEL!=null)goTab('ph');paintSel();draw()}else if(t.mode==='pan'&&SEL!==t.i){SEL=t.i;paintSel();draw()}else if(t.mode==='pending'&&!t.p&&t.i>=0)$('pfiles').click()};
 {const rb=$('throt');let R0=null;rb.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const T=curTx();if(!T)return;rb.setPointerCapture(e.pointerId);const b=cv.getBoundingClientRect(),cx=b.left+T.x*b.width,cy=b.top+T.y*b.height;R0={T,cx,cy,a0:Math.atan2(e.clientY-cy,e.clientX-cx),d0:Math.max(1,Math.hypot(e.clientX-cx,e.clientY-cy)),r0:T.rot||0,s0:T.s}};rb.onpointermove=e=>{if(!R0||curPageChanged())return;const{T,cx,cy}=R0,a=Math.atan2(e.clientY-cy,e.clientX-cx),d=Math.hypot(e.clientX-cx,e.clientY-cy);let r=R0.r0+(a-R0.a0)*180/Math.PI;r=((r+180)%360+360)%360-180;GUIDE.on=true;GUIDE.x=GUIDE.y=false;GUIDE.lvl=false;for(const sn of[0,90,-90,180,-180])if(Math.abs(r-sn)<5){r=sn;GUIDE.lvl=sn===0}T.rot=Math.round(r);T.s=clamp(R0.s0*d/R0.d0,2,60);if($('xs')){$('xs').value=T.s;$('xsv').textContent=Math.round(T.s);$('xr').value=T.rot;$('xrv').textContent=T.rot+'°'}queuePhotoDraw()};rb.onpointerup=rb.onpointercancel=()=>{if(R0){R0=null;GUIDE={on:false,x:false,y:false,lvl:false};draw();saveTX();if(!curPageChanged())recordPhotoEdit()}};rb.onlostpointercapture=rb.onpointercancel}
 const finish=(e,cancel)=>{const editing=pp.has(e.pointerId)&&!curPageChanged();fin(e,cancel);if(editing&&!pp.size)recordPhotoEdit()};
@@ -2365,7 +2388,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796883393';
+const BUILD='1796883394';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
