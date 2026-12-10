@@ -491,6 +491,11 @@ test('My Settings keeps its frames and storage status visible across open and cl
   await expect(backup.locator('#rsText')).toHaveValue('draft');
   await expect(page.locator('#stInfo')).toBeVisible();
   expect(await page.locator('.fs-footer').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(390);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => page.evaluate(() => Math.abs(
+    document.querySelector('.fs-footer').getBoundingClientRect().bottom -
+    document.querySelector('#nav').getBoundingClientRect().top
+  ))).toBeLessThan(1);
   await page.reload();
   await page.locator('.fs-details summary').first().click();
   await expect(page.locator('#sk')).toHaveValue('512');
