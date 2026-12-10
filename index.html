@@ -79,6 +79,11 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .home-search #hq::placeholder{color:#aa929b;opacity:1;font-size:clamp(12px,3.55vw,16px)}
 .home-search button[data-act="hFind"]{position:absolute;left:0;top:0;bottom:0;width:39px;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;display:grid;place-items:center;color:#b58f9d;border-radius:15px 0 0 15px;z-index:1}
 .home-search #hq:focus-visible,.home-search button:focus-visible{outline:2px solid #c99eac;outline-offset:1px}
+
+/* Sales Journal: match banner spacing and constrain iOS native month input. */
+.sales-entry{margin-top:12px}
+.sales-month #month{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-left:0;margin-right:0;-webkit-appearance:none;appearance:none;text-align:center;padding:11px 8px}
+.sales-month #month::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:center}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -1362,7 +1367,7 @@ AFTER.photoSale=()=>{
   };update();
 };
 
-V.stats=()=>{const m=today().slice(0,7),sold=S.items.filter(i=>i.sold&&String(i.date).startsWith(m)),a=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);const k=d.toLocaleDateString('sv-SE').slice(0,7);return{k,v:S.items.filter(x=>x.sold&&String(x.date).startsWith(k)).reduce((s,x)=>s+(+x.profit||0),0)}}),mx=Math.max(1,...a.map(x=>Math.abs(x.v)));return `<button class="pri wide" data-go="photoSale">購入商品の写真から売上を記録</button><section class="card"><small>今月の販売利益（税引前・登録分）</small><div class="big">${yen(sold.reduce((s,i)=>s+(+i.profit||0),0))}</div><div class="g2" style="margin-top:8px"><div><small>販売済み</small><br><b>${sold.length}件</b></div><div><small>在庫</small><br><b>${S.items.filter(i=>!i.sold).length}個</b></div></div><div class="chart" role="img" aria-label="過去12か月の販売利益">${a.map(x=>`<div class="bc" title="${x.k}: ${yen(x.v)}"><div class="bar ${x.v<0?'neg':''}" style="height:${Math.max(2,Math.abs(x.v)/mx*72)}px"></div><small>${Number(x.k.slice(5))}月</small></div>`).join('')}</div><small>過去12か月の利益（赤は赤字）</small></section><section class="card"><h2>月別集計</h2>${field('month','対象月',m,'month')}<div id="monthly"></div></section>`};
+V.stats=()=>{const m=today().slice(0,7),sold=S.items.filter(i=>i.sold&&String(i.date).startsWith(m)),a=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);const k=d.toLocaleDateString('sv-SE').slice(0,7);return{k,v:S.items.filter(x=>x.sold&&String(x.date).startsWith(k)).reduce((s,x)=>s+(+x.profit||0),0)}}),mx=Math.max(1,...a.map(x=>Math.abs(x.v)));return `<button class="pri wide sales-entry" data-go="photoSale">購入商品の写真から売上を記録</button><section class="card"><small>今月の販売利益（税引前・登録分）</small><div class="big">${yen(sold.reduce((s,i)=>s+(+i.profit||0),0))}</div><div class="g2" style="margin-top:8px"><div><small>販売済み</small><br><b>${sold.length}件</b></div><div><small>在庫</small><br><b>${S.items.filter(i=>!i.sold).length}個</b></div></div><div class="chart" role="img" aria-label="過去12か月の販売利益">${a.map(x=>`<div class="bc" title="${x.k}: ${yen(x.v)}"><div class="bar ${x.v<0?'neg':''}" style="height:${Math.max(2,Math.abs(x.v)/mx*72)}px"></div><small>${Number(x.k.slice(5))}月</small></div>`).join('')}</div><small>過去12か月の利益（赤は赤字）</small></section><section class="card sales-month"><h2>月別集計</h2>${field('month','対象月',m,'month')}<div id="monthly"></div></section>`};
 AFTER.stats=()=>{
   const paint=()=>{
     const month=val('month');
@@ -2331,7 +2336,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796883391';
+const BUILD='1796883392';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
