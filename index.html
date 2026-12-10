@@ -92,6 +92,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #th{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:3}
 #th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px;object-fit:contain}
+.panda-cloud img.panda-stacked-outline{filter:drop-shadow(0.65px 0 0 #927b60) drop-shadow(-0.65px 0 0 #927b60) drop-shadow(0 0.65px 0 #927b60) drop-shadow(0 -0.65px 0 #927b60)}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -879,7 +880,7 @@ AFTER.parcelProducts=()=>{const details=$('view').querySelectorAll('.lc details'
 ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
-<section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="${icon==='box'?pandaStackedBoxes:'panda/'+icon+'.webp'}" alt=""><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div><button class="new-packet" data-act="newPacket">＋ 新しい荷物を登録 ♡</button></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
+<section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="${icon==='box'?pandaStackedBoxes:'panda/'+icon+'.webp'}" alt="" ${icon==='box'?'class="panda-stacked-outline"':''}><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div><button class="new-packet" data-act="newPacket">＋ 新しい荷物を登録 ♡</button></section><section class="card"><button class="wide" data-act="zMatch">${ic('truck')}明細画像で照合</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
 <form id="pandaBox" class="card"><details><summary>中台の明細を貼って箱にまとめる</summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><label>未登録の商品点数<input name="extra" type="number" inputmode="numeric" min="0" step="1" placeholder="開封までは空欄・未登録商品がなければ0点"></label><small>未登録パケットに入っていた商品の合計点数。空欄の間は送料を暫定表示します。</small><label>この箱の海外送料（任意）<input name="amount" type="number" min="0" step="any" placeholder="送料総額"></label><div class="g2"><label>支払通貨<select name="currency"><option value="CNY">元</option><option value="JPY">円</option></select></label><label>箱の総重量（kg）<input name="weight" type="number" min="0" step="any"></label></div><label id="manifestRate">支払いレート（円/元）<input name="rate" type="number" min="0" step="any" value="${esc(effRate())}"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form>
 <div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div>${packageDeliveries()}</div>`;
 function excludedFromBox(record){
@@ -2481,7 +2482,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893884';
+const BUILD='1796893885';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
