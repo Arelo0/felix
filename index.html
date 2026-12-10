@@ -52,6 +52,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .panda-delivery .panda-tools .new-packet{display:block;width:65%;margin:10px auto 0;padding:7px 3px;min-height:40px;border-radius:999px;border:2px solid #fff9e9;box-shadow:0 0 0 1px #a6ac88,0 3px 0 #959b73;background:linear-gradient(155deg,#919c74,#707f58);color:#fffdf5;font-weight:700;font-size:clamp(13px,3.7vw,17px)}
 #mbox [hidden]{display:none!important}
 #m:has(#repairStage){padding:0;background:#282322}#mbox:has(#repairStage){max-width:none;max-height:none;height:100dvh;margin:0;border-radius:0;padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:5px;overflow:hidden}#repairStage{position:relative;flex:1;min-height:90px;overflow:hidden;background:#322e2d;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#repairStage canvas{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}#repairStage~label{margin:0}#stampGroup{display:flex;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;gap:5px;padding:2px 0 6px;margin-bottom:8px;scrollbar-width:thin}#stampGroup button{font-size:12px;flex:0 0 auto;width:auto;min-height:42px;white-space:nowrap;padding:7px 8px;color:var(--mute);background:transparent;border:0;border-radius:10px}#stampGroup button[aria-pressed=true]{background:#fae6ed;color:#934b63;font-weight:800}.topbar#topbar>button{min-height:34px;padding:4px 7px;font-size:11px;white-space:nowrap}.topbar.with-banner{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:3px;align-items:center}.topbar.with-banner[hidden]{display:none}.topbar.with-banner>button{justify-self:start}.topbar.with-banner h1{min-width:0;margin:0;text-align:center;line-height:1}.title-art{display:block;width:100%;height:clamp(43px,13vw,73px);object-fit:contain;mix-blend-mode:multiply}
+.photo-history{display:flex;flex:none;gap:3px}.photo-history button{display:grid;place-items:center;width:32px;height:34px;min-height:0;padding:0;border:1px solid var(--line);border-radius:11px;background:transparent;color:var(--berry);transition:none}.photo-history button:disabled{opacity:.28}.photo-history svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -1326,8 +1327,8 @@ ACT.fxGet=async(_,b)=>{b.disabled=true;F.status='取得中…';fxPaint();const a
 /* ---------- SETUP & BACKUP ---------- */
 V.setup=()=>`<section class="card"><h2>初期値の設定</h2><div class="fxp"><label class="inl" style="margin:0"><input type="checkbox" id="sauto" ${S.settings.autoRate!==false?'checked':''}> 最新レートを自動で使う（6時間ごとに更新）</label><p class="mute" style="margin:6px 0 0">${LIVE?`最新：1元 = ${esc(LIVE.rate)}円（${esc(LIVE.date)} 更新）`:'最新レートはまだ読み込まれていません'}</p>${field('spf','カード・Alipayの手数料（%）',S.settings.payFee??2)}<small>自動の時は「最新レート＋手数料」を使います。オフの時は下の決済レートを使います。</small></div>${field('sr','決済レート（手入力・円/元）',S.settings.rate)}${field('sk','標準海外送料（円/kg）',S.settings.kg)}${field('sf2','販売手数料（%）',S.settings.fee)}<div class="g2">${S.settings.weights.map((w,i)=>`<div>${field('w'+i,SIZES[i]+'（g）',w)}</div>`).join('')}</div><button class="pri wide" data-act="saveSet" style="margin-top:12px">設定を保存</button></section>
 <section class="card"><h2>読み取りに使うAI</h2><p class="mute">画像の自動読み取り（翻訳・荷物）に使うAIを選べます。Claude以外を選ぶと、Claudeの利用上限とは関係なく使えます。</p><label for="akp">AI</label><select id="akp"><option value="claude" ${AK.prov==='claude'?'selected':''}>Claude（このリンクで開いた時のみ）</option><option value="gemini" ${AK.prov==='gemini'?'selected':''}>Google Gemini（無料枠あり・おすすめ）</option><option value="openai" ${AK.prov==='openai'?'selected':''}>OpenAI（ChatGPTのAPI・従量課金）</option><option value="qwen" ${AK.prov==='qwen'?'selected':''}>Qwen（通義千問・Alibaba）</option><option value="custom" ${AK.prov==='custom'?'selected':''}>その他（OpenAI互換のAI）</option></select><div id="akx" ${AK.prov==='claude'?'hidden':''}><label for="akk">APIキー</label><input id="akk" type="password" autocomplete="off" value="${esc(AK.key)}" placeholder="ここに貼り付け"><div id="akbw" ${AK.prov==='custom'?'':'hidden'}><label for="akb">APIのアドレス（…/v1 まで）</label><input id="akb" value="${esc(AK.base)}" placeholder="https://…/v1"></div><label for="akm">モデル名（空欄なら標準）</label><input id="akm" value="${esc(AK.model)}" placeholder="${esc(MODELS[AK.prov==='openai'?'openai':'gemini'])}"><small>キーはこのスマホの中だけに保存され、バックアップにも入りません。</small>${framed?'<p class="danger" style="font-size:14px">⚠️ Claudeのリンクの中では、外部AIへの通信がブロックされるため使えません。ファイル版（Felix.html）や自分のサイトで開いた時に使えます。</p>':''}</div><button class="pri wide" data-act="akSave" style="margin-top:10px">AI設定を保存</button><button class="ghost wide" data-act="akTest" style="margin-top:8px">接続テスト</button><p id="akr" class="mute"></p></section>
-<section class="card"><h2>Backup Journal ♡</h2><p class="mute">購入・売上・荷物・用語集・定型文・設定に加え、写真加工の設定・文字・スタンプ・編集中の写真・保存した作品・追加フォントも1つのファイルに保存します。APIキーと配送サービスの接続情報は含みません。復元した編集中の写真はページを再読み込みする前に保存してね。</p><button class="pri wide" data-act="bkSave">完全バックアップを保存</button><button class="wide" data-act="bkGzip" style="margin-top:8px">圧縮バックアップを保存 (.json.gz)</button><p id="backupCompressionStatus" class="mute" style="font-size:12px">画質そのまま・解凍不要</p><button class="ghost wide" data-act="bkCopy" style="margin-top:8px">バックアップ内容をコピー</button><p id="backupLast" class="mute"></p><label class="pick wide" style="margin-top:10px">バックアップを検査<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="backupInspectFile" hidden></label><div id="backupInspection" style="margin-top:8px"></div><small>通常版・圧縮版のどちらも検査できます。検査だけでは現在のデータは変更されません。</small></section>
-<section class="card"><h2>データを読み込む・移行</h2><p class="mute">通常版・圧縮版は自動判別します。完全バックアップは現在のデータを置き換えます。旧形式は追加・置き換えを選べます。旧「Felix's Squishy Studio」と旧「Felix Lens」のバックアップもそのまま読み込めます。</p><label class="pick wide">バックアップファイルを選ぶ<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="rsFile" hidden></label><label for="rsText">またはバックアップ内容を貼り付け</label><textarea id="rsText" placeholder="{ ... }"></textarea><button class="wide" data-act="rsPaste" style="margin-top:8px">貼り付けた内容を読み込む</button></section>
+<section class="card"><h2>Backup Journal ♡</h2><p class="mute">購入・売上・荷物・用語集・定型文・設定に加え、写真加工の設定・文字・スタンプ・編集中の写真・保存した作品・追加フォントも1つのファイルに保存します。APIキーと配送サービスの接続情報は含みません。復元した編集中の写真はページを再読み込みする前に保存してね。</p><button class="pri wide" data-act="bkSave">完全バックアップを保存</button><button class="wide" data-act="bkGzip" style="margin-top:8px">圧縮バックアップを保存 (.json.gz)</button><p id="backupCompressionStatus" class="mute" style="font-size:12px">画質そのまま・解凍不要</p><p id="backupLast" class="mute"></p><label class="pick wide" style="margin-top:10px">バックアップを検査<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="backupInspectFile" hidden></label><div id="backupInspection" style="margin-top:8px"></div><small>通常版・圧縮版のどちらも検査できます。検査だけでは現在のデータは変更されません。</small></section>
+<section class="card"><h2>データを読み込む・移行</h2><p class="mute">通常版・圧縮版は自動判別します。完全バックアップは現在のデータを置き換えます。旧形式は追加・置き換えを選べます。旧「Felix's Squishy Studio」と旧「Felix Lens」のバックアップもそのまま読み込めます。</p><label class="pick wide">バックアップファイルを選ぶ<input type="file" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain" id="rsFile" hidden></label></section>
 <section class="card"><h2>Storage Journal ♡</h2><p class="mute">保存容量と画像の重複排除の効果を確認できます。データは変更しません。</p><button class="wide ghost" data-act="storageScan">容量を確認 ↻</button><div id="storageAnalysis" style="margin-top:12px"></div></section><section class="card"><h2>保存状態</h2><p id="stInfo" class="mute">確認中…</p><small>データはこの端末のこのブラウザの中だけに保存されます。外部には送信されません。</small></section>`;
 
 function storageSize(v){
@@ -1412,7 +1413,7 @@ ACT.bkGzip=async(_,btn)=>{
  try{
   const raw=new Blob([await bkText()],{type:'application/json'}),compressed=await makeCompressedBackup(raw);
   const ok=await saveFile('felix-full-backup-'+today()+'.json.gz',new Blob([compressed],{type:'application/gzip'}));
-  if(!ok){if(status)status.textContent='圧縮ファイルを保存できませんでした。通常版を使用してね。';return}
+  if(!ok){if(status)status.textContent='圧縮ファイルはダウンロード画面から保存できます。';showBackupDownload('felix-full-backup-'+today()+'.json.gz',compressed);return}
   await recordBackupExport();
   const percent=raw.size?Math.round((1-compressed.size/raw.size)*100):0;
   if(status)status.textContent=storageFmt(raw.size)+' → '+storageFmt(compressed.size)+(percent>0?'（約'+percent+'%削減）':'（容量削減なし）')+' · 保存操作完了';
@@ -1483,10 +1484,11 @@ let backupBusy=false;
 const backupDataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
 async function bkText(){
  const snapshot=JSON.parse(JSON.stringify({felix:3,date:today(),studio:S,lens:L,gloss:G,pkgs:PK,fx:F,photo:P,ptext:TX.map(({_b,...t})=>t)}));
- snapshot.projects=await projectExport();
- const photos=PH.map(p=>({url:p.url,z:p.z,x:p.x,y:p.y,rot:p.rot}));
- snapshot.photos=[];
- for(const p of photos){const response=await fetch(p.url);if(!response.ok)throw Error('photo');const blob=await response.blob();snapshot.photos.push({...p,url:await backupDataURL(blob)})}
+ const photos=PH.map(async ({url,z,x,y,rot})=>{
+  const response=await fetch(url);if(!response.ok)throw Error('photo');
+  return {z,x,y,rot,url:await backupDataURL(await response.blob())};
+ });
+ [snapshot.projects,snapshot.photos]=await Promise.all([projectExport(),Promise.all(photos)]);
  snapshot.fonts=[];
  for(const row of await get('studioFontList')||[]){
   const bytes=await get('studioFont:'+row.key);if(!(bytes instanceof ArrayBuffer))throw Error('font');
@@ -1494,9 +1496,21 @@ async function bkText(){
  }
  const imageTable=[],imageIds=new Map();const encode=v=>{if(typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)){if(!imageIds.has(v)){imageIds.set(v,imageTable.length);imageTable.push(v)}return {felixImage:imageIds.get(v)}}if(Array.isArray(v))return v.map(encode);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]));return v};const packed=encode(snapshot);packed.felix=4;packed.imageTable=imageTable;return JSON.stringify(packed);
 }
-ACT.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)await copy(data);else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
-ACT.bkCopy=async()=>{if(backupBusy)return;backupBusy=true;try{await copy(await bkText())}catch{toast('バックアップを作成できませんでした')}finally{backupBusy=false}};
-ACT.rsPaste=async()=>{try{await restore(JSON.parse($('rsText').value))}catch{toast('内容を読み込めません')}};
+function showBackupDownload(name,blob){
+ openM('<h2>バックアップをダウンロード</h2><p>下のリンクからファイルを保存してね。</p><a id="backupDownload">ファイルをダウンロード</a><button id="closeBackupDownload" class="wide ghost" style="margin-top:12px">閉じる</button>');
+ const link=$('backupDownload'),url=URL.createObjectURL(blob);
+ $('closeBackupDownload').onclick=closeM;
+ link.href=url;link.download=name;
+ let clicked=false;
+ link.onclick=()=>{clicked=true;recordBackupExport()};
+ const observer=new MutationObserver(()=>{
+  if(link.isConnected)return;
+  observer.disconnect();
+  if(clicked)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);
+ });
+ observer.observe($('mbox'),{childList:true});
+}
+ACT.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
 async function writeFullBackup(entries){
  if(!idb)throw Error('IndexedDB required');
  await sharedWrite(entries);
@@ -1525,7 +1539,7 @@ async function restoreFull(x){
   const projectPrepared=x.projects===undefined?null:await projectPrepareAll(x.projects);
   clearTimeout(savePT.t);clearTimeout(saveTX.t);
   await projectWrite([['studio',nextS],['lens',nextL],['gloss',nextG],['pkgs',nextPK],['fx',nextF],['photo',settings],['ptext',nextTX],...(projectPrepared?projectPrepared.entries:[]),['studioFontList',faces.map(({key,name})=>({key,name}))],...faces.map(f=>['studioFont:'+f.key,f.bytes])],projectPrepared?['projects',...projects.filter(p=>!projectPrepared.index.some(v=>v.id===p.id)).map(p=>projectKey(p.id)),...projectUnused(projects,projectPrepared.index)]:[]);
-  PH.forEach(p=>URL.revokeObjectURL(p.url));PH=photos;activeProject=null;if(projectPrepared){projects=projectPrepared.index;projectStorageReady=true}SEL=null;TSEL=null;S=nextS;L=nextL;G=nextG;PK=nextPK;F=nextF;P=settings;TX=nextTX;
+  const previousPhotos=PH;PH=photos;resetPhotoHistory(previousPhotos);activeProject=null;if(projectPrepared){projects=projectPrepared.index;projectStorageReady=true}SEL=null;TSEL=null;S=nextS;L=nextL;G=nextG;PK=nextPK;F=nextF;P=settings;TX=nextTX;
   for(const face of document.fonts)if(personalFonts.has(face.family))document.fonts.delete(face);
   personalFonts.clear();for(const f of faces){document.fonts.add(f.face);personalFonts.set(f.key,f.name)}fontStartup=Promise.resolve();
   adjLut=null;photoBaseKey='';photoFrameKey='';photoAssetVersion++;toast('完全バックアップを復元しました ♡');show('setup');
@@ -1602,9 +1616,11 @@ function projectShape(p){
  return !!p&&typeof p.id==='string'&&typeof p.name==='string'&&p.settings&&typeof p.settings==='object'&&Array.isArray(p.text)&&Array.isArray(p.photos)&&p.photos.length<=12&&p.photos.every(v=>v&&typeof v.url==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v.url)&&[v.x,v.y,v.z,v.rot].every(Number.isFinite)&&v.z>0);
 }
 async function projectSnapshot(name,id){
- const settings=JSON.parse(JSON.stringify(P)),text=JSON.parse(JSON.stringify(TX.map(({_b,...t})=>t))),photos=[];
- const rows=PH.map(p=>({url:p.url,x:p.x,y:p.y,z:p.z,rot:p.rot}));
- for(const p of rows){const res=await fetch(p.url);if(!res.ok)throw Error('photo');photos.push({...p,blob:await res.blob()})}
+ const settings=JSON.parse(JSON.stringify(P)),text=JSON.parse(JSON.stringify(TX.map(({_b,...t})=>t)));
+ const photos=await Promise.all(PH.map(async ({url,x,y,z,rot})=>{
+  const res=await fetch(url);if(!res.ok)throw Error('photo');
+  return {url,x,y,z,rot,blob:await res.blob()};
+ }));
  return {id,name,updated:new Date().toISOString(),settings,text,photos};
 }
 function projectMenu(){
@@ -1628,12 +1644,69 @@ async function applyProject(p){
  try{for(const row of p.photos){const stored=await projectRead(projectImageKey(row.hash));if(!(stored instanceof Blob))throw Error('missing image');const url=URL.createObjectURL(stored.type===row.mime?stored:new Blob([stored],{type:row.mime})),im=new Image();photos.push({url,im,x:row.x,y:row.y,z:row.z,rot:row.rot});im.src=url;await im.decode()}
  const text=JSON.parse(JSON.stringify(p.text));clearTimeout(savePT.t);clearTimeout(saveTX.t);
  if(idb)await writeFullBackup([['photo',settings],['ptext',text]]);else{await put('photo',settings);await put('ptext',text)}
- PH.forEach(v=>URL.revokeObjectURL(v.url));PH=photos;P=settings;TX=text;SEL=null;TSEL=null;activeProject=p.id;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo');
+ const previousPhotos=PH;PH=photos;resetPhotoHistory(previousPhotos);P=settings;TX=text;SEL=null;TSEL=null;activeProject=p.id;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo');
  }catch(e){for(const v of photos)if(!PH.includes(v))URL.revokeObjectURL(v.url);throw e}
 }
 ACT.projectOpen=async id=>{if(projectBusy)return;const p=projects.find(v=>v.id===id);if(!p)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','再開する'))return;if(projectBusy)return;projectBusy=true;try{await applyProject(await projectRead(projectKey(p.id)))}catch{toast('作品を読み込めませんでした')}finally{projectBusy=false}};
-ACT.projectNew=async()=>{if(projectBusy)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','新しく作る'))return;if(projectBusy)return;projectBusy=true;try{clearTimeout(savePT.t);clearTimeout(saveTX.t);if(idb)await writeFullBackup([['photo',{...PD}],['ptext',[]]]);else{await put('photo',{...PD});await put('ptext',[])}PH.forEach(v=>URL.revokeObjectURL(v.url));PH=[];P={...PD};TX=[];SEL=null;TSEL=null;activeProject=null;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo')}catch{toast('新しい作品を作れませんでした')}finally{projectBusy=false}};
+ACT.projectNew=async()=>{if(projectBusy)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','新しく作る'))return;if(projectBusy)return;projectBusy=true;try{clearTimeout(savePT.t);clearTimeout(saveTX.t);if(idb)await writeFullBackup([['photo',{...PD}],['ptext',[]]]);else{await put('photo',{...PD});await put('ptext',[])}const previousPhotos=PH;PH=[];resetPhotoHistory(previousPhotos);P={...PD};TX=[];SEL=null;TSEL=null;activeProject=null;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo')}catch{toast('新しい作品を作れませんでした')}finally{projectBusy=false}};
 ACT.projectDelete=async id=>{if(projectBusy||!await ask('保存した作品を削除しますか？','削除する'))return;if(projectBusy)return;projectBusy=true;try{const next=projects.filter(p=>p.id!==id);await projectWrite([[projectIndexKey,next]],[projectKey(id),...projectUnused(projects,next)]);projects=next;if(activeProject===id)activeProject=null;projectMenu()}catch{toast('作品を削除できませんでした')}finally{projectBusy=false}};
+
+// Session-only edits. Keep original decoded photos by URL and snapshot only their placement.
+const photoHistory={past:[],future:[],current:null,images:new Map(),group:null,session:0};
+function photoHistoryButtons(){
+ const undo=$('pUndo'),redo=$('pRedo');
+ if(undo)undo.disabled=!photoHistory.past.length;
+ if(redo)redo.disabled=!photoHistory.future.length;
+}
+function capturePhotoEdit(){
+ const photos=PH.map(({url,im,x,y,z,rot})=>{
+  photoHistory.images.set(url,im);
+  return {url,x,y,z,rot};
+ });
+ const settings={...P},text=TX.map(({_b,...item})=>({...item, ...(item.stamp?{stamp:[...item.stamp]}:{})}));
+ return {photos,settings,text,key:JSON.stringify([photos,settings,text])};
+}
+function releaseUnusedPhotoURLs(){
+ const keep=new Set(PH.map(p=>p.url));
+ for(const state of [...photoHistory.past,photoHistory.current,...photoHistory.future]){
+  for(const photo of state?.photos||[])keep.add(photo.url);
+ }
+ for(const url of photoHistory.images.keys())if(!keep.has(url)){
+  URL.revokeObjectURL(url);photoHistory.images.delete(url);
+ }
+}
+function resetPhotoHistory(previous){
+ for(const {url,im} of previous)photoHistory.images.set(url,im);
+ photoHistory.past=[];photoHistory.future=[];photoHistory.current=null;
+ photoHistory.group=null;photoHistory.session++;releaseUnusedPhotoURLs();
+}
+function recordPhotoEdit(group=null){
+ fixTpl();
+ const state=capturePhotoEdit(),history=photoHistory;
+ if(history.current?.key===state.key)return;
+ if(history.current&&(!group||group!==history.group)){
+  history.past.push(history.current);
+  if(history.past.length>30)history.past.shift();
+ }
+ history.current=state;history.group=group;history.future=[];
+ releaseUnusedPhotoURLs();photoHistoryButtons();
+}
+function stepPhotoHistory(from,to){
+ const history=photoHistory,state=history[from].pop();
+ if(!state)return;
+ history[to].push(history.current);history.current=state;history.group=null;
+ const live=new Map(PH.map(photo=>[photo.url,photo]));
+ PH=state.photos.map(photo=>Object.assign(live.get(photo.url)||{im:history.images.get(photo.url)},photo));
+ P={...state.settings};TX=state.text.map(item=>({...item,...(item.stamp?{stamp:[...item.stamp]}:{})}));
+ SEL=null;TSEL=null;GUIDE={on:false,x:false,y:false,lvl:false};adjLut=null;
+ clearTimeout(adjT);
+ const panel=$('photoSettings'),scroll=panel.scrollTop,expanded=$('photoDrawer').dataset.open==='true';
+ savePT();saveTX();show('photo');
+ if(expanded)setDrawerExpanded(true);
+ $('photoSettings').scrollTop=scroll;
+}
+ACT.pUndo=()=>stepPhotoHistory('past','future');
+ACT.pRedo=()=>stepPhotoHistory('future','past');
 
 const RATIOS=['1:1','4:5','3:4','2:3','9:16','3:2','4:3'],NCOLS=['#ed8e9e','#b96e83','#f2a65a','#f4c84b','#7fb38a','#7aa6d6','#9b86c9','#6b4743','#ffffff'],BGS=['#ffffff','#fff3e6','#fbe1e9','#ece4f6','#e3eedc','#353535'];
 const savePT=()=>{clearTimeout(savePT.t);savePT.t=setTimeout(()=>put('photo',P).catch(()=>{}),400)};
@@ -1738,7 +1811,10 @@ function draw(){const cv=$('cv');if(!cv)return;fixTpl();const c=cv.getContext('2
 const tplSvg=t=>{const[a,b]=P.ratio.split(':').map(Number),W=60,H=Math.round(60*b/a),r=rects(t,W,H,3,3),n=cells();return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="#f6eef0"/>${r.map(([x,y,w,h],i)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${i<n?'#e5c6cf':'#f6eef0'}" ${i<n?'':'stroke="#e5c6cf" stroke-dasharray="2 2"'}/>`).join('')}</svg>`};
 const rng=(k,l,min,max,st,u='%')=>`<label class="rv" for="p_${k}">${l}<span id="pv_${k}" data-for="p_${k}" class="numtap">${P[k]}${u}</span></label><input type="range" id="p_${k}" data-p="${k}" data-u="${u}" min="${min}" max="${max}" step="${st}" value="${P[k]}">`;
 const swatch=(k,list)=>`<div class="sw">${list.map(cl=>`<button data-act="pSw" data-id="${k}|${cl}" class="${P[k].toLowerCase()===cl?'on':''}" style="background:${cl}" aria-label="${cl}"></button>`).join('')}<input type="color" data-p="${k}" value="${P[k]}" aria-label="色を選ぶ"></div>`;
-V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1"></small><button class="pri" id="pSave" data-act="pSave" style="flex:none;min-height:40px">保存 ♡</button></div><div class="ptabs"><button data-act="pTab" data-id="ph" class="${PT==='ph'?'on':''}">写真</button><button data-act="pTab" data-id="lay" class="${PT==='lay'?'on':''}">レイアウト</button><button data-act="pTab" data-id="des" class="${PT==='des'?'on':''}">デザイン</button><button data-act="pTab" data-id="adj" class="${PT==='adj'?'on':''}">フィルター</button><button data-act="pTab" data-id="num" class="${PT==='num'?'on':''}">番号</button><button data-act="pTab" data-id="tx" class="${PT==='tx'?'on':''}">文字</button><button data-act="pTab" data-id="stamps" class="${PT==='stamps'?'on':''}">スタンプ</button><button data-act="pTab" data-id="frames" class="${PT==='frames'?'on':''}">フレーム</button><button data-act="pTab" data-id="erase" class="${PT==='erase'?'on':''}">消しゴム</button></div></section>
+V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1;min-width:0"></small><div class="photo-history">
+ <button type="button" id="pUndo" data-act="pUndo" aria-label="戻る" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h11a5 5 0 0 1 0 10h-3"/></svg></button>
+ <button type="button" id="pRedo" data-act="pRedo" aria-label="やり直す" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></svg></button>
+ </div><button class="pri" id="pSave" data-act="pSave" style="flex:none;min-height:40px">保存 ♡</button></div><div class="ptabs"><button data-act="pTab" data-id="ph" class="${PT==='ph'?'on':''}">写真</button><button data-act="pTab" data-id="lay" class="${PT==='lay'?'on':''}">レイアウト</button><button data-act="pTab" data-id="des" class="${PT==='des'?'on':''}">デザイン</button><button data-act="pTab" data-id="adj" class="${PT==='adj'?'on':''}">フィルター</button><button data-act="pTab" data-id="num" class="${PT==='num'?'on':''}">番号</button><button data-act="pTab" data-id="tx" class="${PT==='tx'?'on':''}">文字</button><button data-act="pTab" data-id="stamps" class="${PT==='stamps'?'on':''}">スタンプ</button><button data-act="pTab" data-id="frames" class="${PT==='frames'?'on':''}">フレーム</button><button data-act="pTab" data-id="erase" class="${PT==='erase'?'on':''}">消しゴム</button></div></section>
 <div id="drawerSlot"><div id="photoDrawer"><button type="button" id="photoDrawerToggle" aria-expanded="false" aria-controls="photoSettings" aria-label="設定欄を広げる"></button><div id="photoSettings" role="region" aria-label="写真の編集設定"><div id="pout" class="card" hidden><p class="mute">うまく保存できない時は、下の画像を長押し →「"写真"に保存」</p><img id="poutimg" alt="完成したコラージュ"></div>
 <section class="card" data-tab="ph" ${PT==='ph'?'':'hidden'}><button class="wide ghost" data-act="projects" style="margin-bottom:8px">My Projects ♡</button><div class="row"><label class="pick" style="margin:0">＋ 写真を追加<input type="file" id="pfiles" accept="image/*" multiple hidden></label>${PH.length?`<button class="ghost" style="flex:0 0 auto" data-act="pClear">全部外す</button>`:''}</div><div class="pthumbs" id="pthumbs"></div><small>最大12枚。← で順番を入れ替え、× で外します。</small><div id="psel" class="fxp"></div><small>タップ：写真を選ぶ（回転・サイズ・入れ替え）／ ドラッグ：位置調整 ／ 長押し→ドラッグ：入れ替え ／ 2本指：拡大縮小 ／ 空き枠タップ：写真を追加</small></section>
 <section class="card" data-tab="lay" ${PT==='lay'?'':'hidden'}><h2>比率</h2><div class="chips" id="pratio">${RATIOS.map(r=>{const[a,b]=r.split(':').map(Number),k=22/Math.max(a,b);return `<button class="chip ${P.ratio===r?'on':''}" data-act="pRatio" data-id="${r}"><i style="width:${Math.round(a*k)}px;height:${Math.round(b*k)}px"></i>${r}</button>`}).join('')}</div><div class="row"><h2 style="margin:10px 0 0">レイアウト</h2><select id="p_cells" data-p="cells" style="flex:0 0 auto;width:auto" aria-label="枠の数"><option value="auto">枠：写真の枚数</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${String(P.cells)===String(i+1)?'selected':''}>枠：${i+1}</option>`).join('')}</select></div><div class="tg" id="ptg"></div></section>
@@ -1911,7 +1987,7 @@ ACT.erasePhoto=i=>{
  stage.onpointerup=stage.onpointercancel=e=>{if(!pointers.delete(e.pointerId))return;if(before){x.putImageData(before,0,0);if(e.type==='pointerup'&&heal()){history.push(before);if(history.length>4)history.shift();$('backStroke').disabled=false;$('keepRepair').disabled=false}before=path=null}if(!pointers.size)gesture=null};
  $('backStroke').onclick=()=>{const prev=history.pop();if(prev)x.putImageData(prev,0,0);$('backStroke').disabled=!history.length};
  $('cancelRepair').onclick=closeM;
- $('keepRepair').onclick=()=>{c.toBlob(async blob=>{if(!blob)return;const url=URL.createObjectURL(blob),im=new Image();im.src=url;try{await im.decode();URL.revokeObjectURL(photo.url);Object.assign(photo,{im,url,ak:null,ac:null});closeM();paintPhoto()}catch{URL.revokeObjectURL(url);toast('写真に適用できませんでした')}},'image/png')}
+ $('keepRepair').onclick=()=>{c.toBlob(async blob=>{if(!blob)return;const url=URL.createObjectURL(blob),im=new Image();im.src=url;try{await im.decode();if(!PH.includes(photo)){URL.revokeObjectURL(url);return}Object.assign(photo,{im,url,ak:null,ac:null});closeM();paintPhoto();recordPhotoEdit()}catch{URL.revokeObjectURL(url);toast('写真に適用できませんでした')}},'image/png')}
 };
 function paintThumbs(){$('eraseList').innerHTML=PH.map((p,i)=>`<button data-act="erasePhoto" data-id="${i}"><img src="${p.url}" width="66" height="66" style="object-fit:cover" alt="写真${i+1}を補修"></button>`).join('')||'写真を追加するとここに表示されます';$('pthumbs').innerHTML=PH.map((p,i)=>`<div class="pt"><img src="${p.url}" alt="写真${i+1}"><b>${(+P.start||0)+i}</b><div class="row">${i?`<button data-act="pLeft" data-id="${i}" aria-label="前へ">←</button>`:''}<button data-act="pDel" data-id="${i}" aria-label="外す">×</button></div></div>`).join('')}
 function paintTpl(){const l=fixTpl();$('ptg').innerHTML=l.map(t=>`<button class="${t===P.tpl?'on':''}" data-act="pTpl" data-id="${t}" aria-label="レイアウト ${t}">${tplSvg(t)}</button>`).join('')}
@@ -1923,15 +1999,29 @@ ACT.sReset=()=>{const p=PH[SEL];if(!p)return;Object.assign(p,{z:1,x:0,y:0,rot:0}
 ACT.sNone=()=>{SEL=null;paintSel();draw()};
 AFTER.photo=()=>{
  bindPhotoDrawer();
- if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};bindCanvas();paintPhoto()};
-async function addPhotos(files){for(const f of [...files].slice(0,12-PH.length)){const url=URL.createObjectURL(f),im=new Image();try{await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=url});PH.push({url,im,z:1,x:0,y:0,rot:0})}catch(e){URL.revokeObjectURL(url);toast('読み込めない写真がありました')}}if(files.length>12)toast('最大12枚までです');paintPhoto()}
-ACT.pDel=i=>{SEL=null;const[p]=PH.splice(+i,1);URL.revokeObjectURL(p.url);paintPhoto()};
+ if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(e.type==='input')recordPhotoEdit(t);else{recordPhotoEdit(t);photoHistory.group=null}if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};sec.addEventListener('input',e=>{if(e.target.matches('#szr,#xs,#xr,#xtext'))recordPhotoEdit(e.target)});
+ sec.addEventListener('change',e=>{if(e.target.id==='userFace')recordPhotoEdit();if(photoHistory.group===e.target)photoHistory.group=null});
+ sec.addEventListener('focusout',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
+ bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
+async function addPhotos(files){
+ const session=photoHistory.session,added=[];
+ for(const file of [...files].slice(0,12-PH.length)){
+  const url=URL.createObjectURL(file),im=new Image();
+  try{im.src=url;await im.decode();added.push({url,im,z:1,x:0,y:0,rot:0})}
+  catch{URL.revokeObjectURL(url);toast('読み込めない写真がありました')}
+ }
+ const accepted=session===photoHistory.session?added.splice(0,12-PH.length):[];
+ for(const photo of added)URL.revokeObjectURL(photo.url);
+ if(accepted.length){PH.push(...accepted);paintPhoto();recordPhotoEdit()}
+ if(files.length>12)toast('最大12枚までです');
+}
+ACT.pDel=i=>{SEL=null;PH.splice(+i,1);paintPhoto()};
 ACT.pLeft=i=>{i=+i;SEL=null;[PH[i-1],PH[i]]=[PH[i],PH[i-1]];paintPhoto()};
-ACT.pClear=async()=>{if(await ask('写真をすべて外しますか？','外す')){PH.forEach(p=>URL.revokeObjectURL(p.url));PH=[];SEL=null;show('photo')}};
+ACT.pClear=async()=>{const session=photoHistory.session;if(await ask('写真をすべて外しますか？','外す')&&session===photoHistory.session){PH=[];SEL=null;show('photo');recordPhotoEdit()}};
 ACT.pRatio=r=>{P.ratio=r;document.querySelectorAll('#pratio .chip').forEach(b=>b.classList.toggle('on',b.dataset.id===r));paintTpl();draw();if($('photoDrawer')?.dataset.open==='true')setDrawerExpanded(true);savePT()};
 ACT.pTpl=t=>{P.tpl=t;paintTpl();draw();savePT()};
 ACT.pSw=s=>{const[k,v]=s.split('|');P[k]=v;show('photo');savePT()};
-ACT.pReset=async()=>{if(await ask('デザインを初期設定に戻しますか？','戻す')){P={...PD};savePT();show('photo')}};
+ACT.pReset=async()=>{const session=photoHistory.session;if(await ask('デザインを初期設定に戻しますか？','戻す')&&session===photoHistory.session){P={...PD};adjLut=null;savePT();show('photo');recordPhotoEdit()}};
 ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加してね');if(P.frame==='feather'){try{await PhotoFrames.plume.decode()}catch{return toast('羽根を読み込めませんでした。もう一度試してね')}}try{await Promise.all(TX.filter(t=>t.stamp).map(t=>atlasFor(t.stamp[0]).ready))}catch{return toast('スタンプを読み込めませんでした。再度保存してください')}let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
 /* ---------- text stickers ---------- */
 const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"'};
@@ -2065,7 +2155,7 @@ async function paintStampShelf(){
  stampSets[group][1].forEach(([sx,sy,w,h],i)=>{
   const b=document.createElement('button'),cv=document.createElement('canvas');b.type='button';b.style.cssText='padding:4px;background:'+(group===9||group===10?'#8c8890':'#fff9f5');b.setAttribute('aria-label',name+' '+(++number));
   cv.width=cv.height=144;cv.style.cssText='display:block;width:100%;height:auto';let k=136/Math.max(w,h);cv.getContext('2d').drawImage(image,sx,sy,w,h,(144-w*k)/2,(144-h*k)/2,w*k,h*k);
-  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:23,rot:0};setDrawerExpanded(false);TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX()};b.append(cv);grid.append(b)
+  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:23,rot:0};setDrawerExpanded(false);TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX();recordPhotoEdit()};b.append(cv);grid.append(b)
  })
  })
 }
@@ -2091,7 +2181,7 @@ $('uploadFace').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{await restoreFonts();const key='FelixFont'+crypto.randomUUID().replaceAll('-',''),data=await file.arrayBuffer(),face=new FontFace(key,data);await face.load();if(!idb)throw Error();
  await put('studioFont:'+key,data);personalFonts.set(key,file.name);try{await put('studioFontList',[...personalFonts].map(([key,name])=>({key,name})))}catch(err){personalFonts.delete(key);throw err}
- document.fonts.add(face);T.family=key;saveTX();paintTx();photoAssetsChanged()}catch{toast('フォントを読み込み・保存できませんでした')}
+ document.fonts.add(face);if(TX.includes(T)){T.family=key;saveTX();paintTx();recordPhotoEdit()}photoAssetsChanged()}catch{toast('フォントを読み込み・保存できませんでした')}
 };
 $('xtext').oninput=e=>{T.text=e.target.value;draw();saveTX();clearTimeout(paintTx.t);paintTx.t=setTimeout(txPreviews,250)};$('xs').oninput=e=>{T.s=+e.target.value;$('xsv').textContent=Math.round(T.s);draw();saveTX()};$('xr').oninput=e=>{let v=+e.target.value;if(Math.abs(v)<3)v=0;T.rot=v;e.target.value=v;$('xrv').textContent=T.rot+'°';draw();saveTX()};txPreviews()}
 const loadFonts=()=>{try{Promise.all(TS.map(s=>document.fonts.load(txFont(s,40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
@@ -2102,20 +2192,27 @@ ACT.xMenu=()=>{if(curTx()?.stamp){ACT.stampFlip();return}goTab('tx');$('photoSet
 ACT.xDone=()=>{const t=curTx();if(t&&!t.stamp&&!t.text?.trim()){ACT.xDelNow();return}TSEL=null;paintTx();draw()};
 ACT.xDup=()=>{const T=curTx();if(!T)return;const n={...T,id:uid(),x:Math.min(.95,T.x+.05),y:Math.min(.95,T.y+.05)};delete n._b;TX.push(n);TSEL=n.id;paintTx();draw();saveTX()};
 ACT.xCenter=()=>{const T=curTx();if(!T)return;T.x=.5;T.y=.5;draw();saveTX()};
-ACT.xDel=async()=>{const T=curTx();if(!T)return;if(await ask('この文字を削除しますか？','削除する')){TX=TX.filter(t=>t!==T);TSEL=null;paintTx();draw();saveTX()}};
+ACT.xDel=async()=>{const T=curTx();if(!T)return;if(await ask('この文字を削除しますか？','削除する')&&TX.includes(T)){TX=TX.filter(t=>t!==T);TSEL=null;paintTx();draw();saveTX();recordPhotoEdit()}};
 
 function bindCanvas(){const cv=$('cv');cv.addEventListener('pointerdown',e=>{
  if(PT!=='erase')return;e.preventDefault();e.stopImmediatePropagation();
  const idx=hitAt(pt(e));if(PH[idx])ACT.erasePhoto(idx);else toast('写真のある枠をタップしてください')
 },{capture:true});const pp=new Map();let G=null;const curPageChanged=()=>cur!=='photo'||$('cv')!==cv;const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}},photoPoint=q=>new DOMPoint(q.x,q.y).matrixTransform(PhotoFrames.pose(P.frame,cv.width,cv.height).inverse()),hitAt=point=>{const q=photoPoint(point);return hit.findIndex(([x,y,w,h])=>q.x>=x&&q.x<=x+w&&q.y>=y&&q.y<=y+h)},dist=()=>{const[a,b]=[...pp.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 cv.onpointerdown=e=>{e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);cv.setPointerCapture(e.pointerId);if(pp.size===2&&G&&G.tx){clearTimeout(G.timer);G.mode='tpinch';G.d=Math.max(1,dist());G.s0=G.tx.s;return}if(pp.size===2&&G&&G.p){clearTimeout(G.timer);G.mode='pinch';G.d=Math.max(1,dist());G.z=G.p.z;return}if(pp.size!==1)return;const hits=hitTxAll(q,cv.width,cv.height);if(hits.length){const cur=hits.find(t=>t.id===TSEL),T=cur||hits[0];if(TSEL!==T.id){TSEL=T.id;SEL=null;paintSel();paintTx()}goTab(T.stamp?'stamps':'tx');G={tx:T,s:q,mode:'tpend',ox:T.x,oy:T.y,hits,was:!!cur};const held=G;held.timer=setTimeout(()=>{if(G!==held||held.mode!=='tpend'||pp.size!==1||curPageChanged())return;const i=TX.indexOf(T);if(i<0)return;held.mode='tfront';if(i!==TX.length-1){TX.splice(i,1);TX.push(T);saveTX();draw()}},500);draw();return}if(TSEL!=null){TSEL=null;paintTx()}const i=hitAt(q),p=PH[i];G={i,p,s:q,mode:'pending',x:p?.x||0,y:p?.y||0};if(p)G.timer=setTimeout(()=>{if(G&&G.mode==='pending'){G.mode='swap';cv.style.outline='3px solid #c78399';$('pstat').textContent='入れ替えたい枠までドラッグしてね'}},450)};
-cv.onpointermove=e=>{if(!pp.has(e.pointerId)||!G)return;e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);const t=G;if(t.tx){if(t.mode==='tpinch'&&pp.size===2){t.tx.s=clamp(t.s0*dist()/t.d,2,60);if($('xs')){$('xs').value=t.tx.s;$('xsv').textContent=Math.round(t.tx.s)}queuePhotoDraw()}else if(t.mode!=='tpinch'){if((t.mode==='tpend'||t.mode==='tfront')&&Math.hypot(q.x-t.s.x,q.y-t.s.y)<cv.width*.012)return;clearTimeout(t.timer);t.mode='tdrag';let nx=clamp(t.ox+(q.x-t.s.x)/cv.width,0,1),ny=clamp(t.oy+(q.y-t.s.y)/cv.height,0,1);GUIDE.on=true;GUIDE.x=Math.abs(nx-.5)<.018;GUIDE.y=Math.abs(ny-.5)<.018;if(GUIDE.x)nx=.5;if(GUIDE.y)ny=.5;GUIDE.lvl=!(t.tx.rot||0);t.tx.x=nx;t.tx.y=ny;queuePhotoDraw()}return}if(!t.p)return;if(t.mode==='pinch'&&pp.size===2){t.p.z=clamp(t.z*dist()/t.d,.5,3);if(SEL===t.i&&$('szr')){$('szr').value=Math.round(t.p.z*100);$('szv').textContent=Math.round(t.p.z*100)+'%'}queuePhotoDraw();return}if(t.mode==='pinch'||t.mode==='swap')return;const dx=q.x-t.s.x,dy=q.y-t.s.y;if(t.mode==='pending'&&Math.hypot(dx,dy)>cv.width*.012){clearTimeout(t.timer);t.mode='pan'}if(t.mode==='pan'){const r=hit[t.i],start=photoPoint(t.s),now=photoPoint(q);t.p.x=clamp(t.x+(now.x-start.x)/r[2]*100,-100,100);t.p.y=clamp(t.y+(now.y-start.y)/r[3]*100,-100,100);queuePhotoDraw()}};
+cv.onpointermove=e=>{if(curPageChanged()||!pp.has(e.pointerId)||!G)return;e.preventDefault();const q=pt(e);pp.set(e.pointerId,q);const t=G;if(t.tx){if(t.mode==='tpinch'&&pp.size===2){t.tx.s=clamp(t.s0*dist()/t.d,2,60);if($('xs')){$('xs').value=t.tx.s;$('xsv').textContent=Math.round(t.tx.s)}queuePhotoDraw()}else if(t.mode!=='tpinch'){if((t.mode==='tpend'||t.mode==='tfront')&&Math.hypot(q.x-t.s.x,q.y-t.s.y)<cv.width*.012)return;clearTimeout(t.timer);t.mode='tdrag';let nx=clamp(t.ox+(q.x-t.s.x)/cv.width,0,1),ny=clamp(t.oy+(q.y-t.s.y)/cv.height,0,1);GUIDE.on=true;GUIDE.x=Math.abs(nx-.5)<.018;GUIDE.y=Math.abs(ny-.5)<.018;if(GUIDE.x)nx=.5;if(GUIDE.y)ny=.5;GUIDE.lvl=!(t.tx.rot||0);t.tx.x=nx;t.tx.y=ny;queuePhotoDraw()}return}if(!t.p)return;if(t.mode==='pinch'&&pp.size===2){t.p.z=clamp(t.z*dist()/t.d,.5,3);if(SEL===t.i&&$('szr')){$('szr').value=Math.round(t.p.z*100);$('szv').textContent=Math.round(t.p.z*100)+'%'}queuePhotoDraw();return}if(t.mode==='pinch'||t.mode==='swap')return;const dx=q.x-t.s.x,dy=q.y-t.s.y;if(t.mode==='pending'&&Math.hypot(dx,dy)>cv.width*.012){clearTimeout(t.timer);t.mode='pan'}if(t.mode==='pan'){const r=hit[t.i],start=photoPoint(t.s),now=photoPoint(q);t.p.x=clamp(t.x+(now.x-start.x)/r[2]*100,-100,100);t.p.y=clamp(t.y+(now.y-start.y)/r[3]*100,-100,100);queuePhotoDraw()}};
 const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(!G)return;const t=G;clearTimeout(t.timer);if(pp.size)return;G=null;cv.style.outline='';if(t.tx){if(GUIDE.on){GUIDE={on:false,x:false,y:false,lvl:false};draw()}if(!cancel&&t.mode==='tpend'&&t.was&&t.hits.length>1){const i=t.hits.indexOf(t.tx),n=t.hits[(i+1)%t.hits.length];TSEL=n.id;goTab(n.stamp?'stamps':'tx');paintTx();draw();toast('選択を切り替えました')}saveTX();return}if(cancel)return draw();if(t.mode==='swap'){const j=hitAt(pt(e));if(j>=0&&j<PH.length&&j!==t.i){[PH[t.i],PH[j]]=[PH[j],PH[t.i]];SEL=j;paintThumbs();paintSel()}draw()}else if(t.mode==='pending'&&t.p){SEL=SEL===t.i?null:t.i;if(SEL!=null)goTab('ph');paintSel();draw()}else if(t.mode==='pan'&&SEL!==t.i){SEL=t.i;paintSel();draw()}else if(t.mode==='pending'&&!t.p&&t.i>=0)$('pfiles').click()};
-{const rb=$('throt');let R0=null;rb.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const T=curTx();if(!T)return;rb.setPointerCapture(e.pointerId);const b=cv.getBoundingClientRect(),cx=b.left+T.x*b.width,cy=b.top+T.y*b.height;R0={T,cx,cy,a0:Math.atan2(e.clientY-cy,e.clientX-cx),d0:Math.max(1,Math.hypot(e.clientX-cx,e.clientY-cy)),r0:T.rot||0,s0:T.s}};rb.onpointermove=e=>{if(!R0)return;const{T,cx,cy}=R0,a=Math.atan2(e.clientY-cy,e.clientX-cx),d=Math.hypot(e.clientX-cx,e.clientY-cy);let r=R0.r0+(a-R0.a0)*180/Math.PI;r=((r+180)%360+360)%360-180;GUIDE.on=true;GUIDE.x=GUIDE.y=false;GUIDE.lvl=false;for(const sn of[0,90,-90,180,-180])if(Math.abs(r-sn)<5){r=sn;GUIDE.lvl=sn===0}T.rot=Math.round(r);T.s=clamp(R0.s0*d/R0.d0,2,60);if($('xs')){$('xs').value=T.s;$('xsv').textContent=Math.round(T.s);$('xr').value=T.rot;$('xrv').textContent=T.rot+'°'}queuePhotoDraw()};rb.onpointerup=rb.onpointercancel=()=>{if(R0){R0=null;GUIDE={on:false,x:false,y:false,lvl:false};draw();saveTX()}}}
-cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.onlostpointercapture=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
+{const rb=$('throt');let R0=null;rb.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const T=curTx();if(!T)return;rb.setPointerCapture(e.pointerId);const b=cv.getBoundingClientRect(),cx=b.left+T.x*b.width,cy=b.top+T.y*b.height;R0={T,cx,cy,a0:Math.atan2(e.clientY-cy,e.clientX-cx),d0:Math.max(1,Math.hypot(e.clientX-cx,e.clientY-cy)),r0:T.rot||0,s0:T.s}};rb.onpointermove=e=>{if(!R0||curPageChanged())return;const{T,cx,cy}=R0,a=Math.atan2(e.clientY-cy,e.clientX-cx),d=Math.hypot(e.clientX-cx,e.clientY-cy);let r=R0.r0+(a-R0.a0)*180/Math.PI;r=((r+180)%360+360)%360-180;GUIDE.on=true;GUIDE.x=GUIDE.y=false;GUIDE.lvl=false;for(const sn of[0,90,-90,180,-180])if(Math.abs(r-sn)<5){r=sn;GUIDE.lvl=sn===0}T.rot=Math.round(r);T.s=clamp(R0.s0*d/R0.d0,2,60);if($('xs')){$('xs').value=T.s;$('xsv').textContent=Math.round(T.s);$('xr').value=T.rot;$('xrv').textContent=T.rot+'°'}queuePhotoDraw()};rb.onpointerup=rb.onpointercancel=()=>{if(R0){R0=null;GUIDE={on:false,x:false,y:false,lvl:false};draw();saveTX();if(!curPageChanged())recordPhotoEdit()}};rb.onlostpointercapture=rb.onpointercancel}
+const finish=(e,cancel)=>{const editing=pp.has(e.pointerId)&&!curPageChanged();fin(e,cancel);if(editing&&!pp.size)recordPhotoEdit()};
+ cv.onpointerup=e=>finish(e,false);cv.onpointercancel=e=>finish(e,true);cv.onlostpointercapture=e=>finish(e,true);cv.oncontextmenu=e=>e.preventDefault()}
+
+for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset',
+ 'photoFrame','photoLook','adjReset','stampFlip','stampScale','xAdd','xSt','xDelNow','xDup','xCenter']){
+ const edit=ACT[action];
+ ACT[action]=(...args)=>{edit(...args);recordPhotoEdit()};
+}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796868009';
+const BUILD='1796883386';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
