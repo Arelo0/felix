@@ -1,0 +1,182 @@
+/* Portable backup export, inspection and restore. */
+function createFelixBackup({
+  $, put, get, toast, copy, ask, today, esc, saveFile, openM, closeM,
+  d2b, storageFmt, materializeShared, backupDataURL, projectExport, sharedWrite,
+  captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
+  buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
+}) {
+  const backupActions = {};
+
+  function backupIsGzip(bytes){return bytes.length>=2&&bytes[0]===31&&bytes[1]===139}
+  async function readBackupFile(file){
+   if(!file)throw Error('ファイルが選択されていません');
+   const header=new Uint8Array(await file.slice(0,2).arrayBuffer());
+   if(!backupIsGzip(header))return JSON.parse(await file.text());
+   if(typeof DecompressionStream!=='function')throw Error('このブラウザは圧縮バックアップの読み込みに対応していません。通常版を使用してください');
+   const reader=file.stream().pipeThrough(new DecompressionStream('gzip')).getReader(),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];
+   try{while(true){const {done,value}=await reader.read();if(done)break;parts.push(decoder.decode(value,{stream:true}))}parts.push(decoder.decode());return JSON.parse(parts.join(''))}finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+  }
+  async function makeCompressedBackup(blob){
+   if(typeof CompressionStream!=='function')throw Error('このブラウザは圧縮保存に対応していません');
+   return new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  }
+  async function recordBackupExport(){
+   const time=new Date().toISOString();try{await put('backupLastV1',time);if($('backupLast'))$('backupLast').textContent='前回のファイル保存操作：'+new Date(time).toLocaleString('ja-JP')}catch{}
+  }
+  backupActions.bkGzip=async(_,btn)=>{
+   if(backupBusy)return;
+   if(typeof CompressionStream!=='function')return toast('このブラウザでは圧縮保存が使えません。通常版を保存してね');
+   backupBusy=true;if(btn)btn.disabled=true;
+   const status=$('backupCompressionStatus');if(status)status.textContent='圧縮バックアップを作成中…';
+   try{
+    const raw=new Blob([await bkText()],{type:'application/json'}),compressed=await makeCompressedBackup(raw);
+    const ok=await saveFile('felix-full-backup-'+today()+'.json.gz',new Blob([compressed],{type:'application/gzip'}));
+    if(!ok){if(status)status.textContent='圧縮ファイルはダウンロード画面から保存できます。';showBackupDownload('felix-full-backup-'+today()+'.json.gz',compressed);return}
+    await recordBackupExport();
+    const percent=raw.size?Math.round((1-compressed.size/raw.size)*100):0;
+    if(status)status.textContent=storageFmt(raw.size)+' → '+storageFmt(compressed.size)+(percent>0?'（約'+percent+'%削減）':'（容量削減なし）')+' · 保存操作完了';
+   }catch{if(status)status.textContent='圧縮バックアップを作成できませんでした。通常版は今まで通り使えます。';toast('圧縮保存できませんでした')}finally{backupBusy=false;if(btn)btn.disabled=false}
+  };
+
+  let backupReport='',backupInspectBusy=false;
+  function inspectBackupStructure(x){
+   const errors=[],warnings=[],images=new Map(),counts={},fontRows=[],obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+   const error=(path,reason,id)=>errors.push({path,reason,...(typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)?{id}:{})});
+   const array=(v,path,required=true)=>{if(!Array.isArray(v)){if(required)error(path,'配列がありません');return []}counts[path]=v.length;return v};
+   const ids=(rows,path)=>{const seen=new Set();rows.forEach((v,i)=>{if(!obj(v)||typeof v.id!=='string'||!v.id)error(path+'['+i+']','IDがありません');else if(seen.has(v.id))error(path+'['+i+']','IDが重複',v.id);else seen.add(v.id)});return seen};
+   const version=x?.felix;
+   if(![2,3,4].includes(version)){error('felix','完全バックアップ形式ではありません（旧単体形式は復元のみ対応）');return {errors,warnings,images,counts,fontRows,version:'unknown'}}
+   const table=version===4?array(x.imageTable,'imageTable'):[];
+   const pattern=/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i;
+   const addImage=(v,path,id)=>{if(typeof v!=='string'||!pattern.test(v)){error(path,'画像形式が不正',id);return}if(!images.has(v))images.set(v,{path,id})};
+   const walk=(v,path,id)=>{
+    if(typeof v==='string'&&v.startsWith('data:image/'))addImage(v,path,id);
+    else if(Array.isArray(v))v.forEach((a,i)=>walk(a,path+'['+i+']',id));
+    else if(obj(v)){
+     if(typeof v.id==='string')id=v.id;
+     if(Object.hasOwn(v,'felixImage')){if(version!==4||Object.keys(v).length!==1||!Number.isInteger(v.felixImage)||!table[v.felixImage])error(path,'画像の参照切れ',id);else addImage(table[v.felixImage],path,id);return}
+     for(const [k,a] of Object.entries(v))if(!['imageTable','fonts'].includes(k))walk(a,path+'.'+k.replace(/[^a-zA-Z0-9_]/g,'_').slice(0,40),id);
+    }
+   };
+   const lens=array(x.lens,'lens'),pkgs=array(x.pkgs,'pkgs'),studio=obj(x.studio)?x.studio:{};
+   if(!obj(x.studio))error('studio','記録がありません');
+   const purchaseIds=ids(lens,'lens');ids(pkgs,'pkgs');
+   lens.forEach((v,i)=>{if(!obj(v)||!v.shop||!v.name)error('lens['+i+']','商品名またはショップ名がありません',v?.id)});
+   pkgs.forEach((p,i)=>{if(!obj(p)||!Array.isArray(p.items)){error('pkgs['+i+']','荷物の商品一覧が不正',p?.id);return}p.items.forEach((v,j)=>{if(v?.lensId&&!purchaseIds.has(v.lensId))warnings.push({path:'pkgs['+i+'].items['+j+']',reason:'購入記録にない商品リンク（復元後の整理対象）'})})});
+   array(studio.items,'studio.items');array(studio.shipments,'studio.shipments');array(studio.templates,'studio.templates');array(x.gloss,'gloss');
+   if(version>=3){
+    if(!obj(x.fx))error('fx','為替設定がありません');
+    if(!obj(x.photo)||!RATIOS.includes(x.photo.ratio)||![800,1200,1600,2000].includes(+x.photo.size))error('photo','写真設定が不正');
+    const decoration=(rows,path)=>array(rows,path).forEach((t,i)=>{if(!obj(t)||typeof t.id!=='string'||![t.x,t.y,t.s].every(Number.isFinite)||t.s<=0||(!t.stamp&&typeof t.text!=='string')||(t.stamp&&(!Array.isArray(t.stamp)||!stampSets[t.stamp[0]]?.[1]?.[t.stamp[1]])))error(path+'['+i+']','文字・スタンプ設定が不正',t?.id)});
+    const photos=(rows,path)=>{const a=array(rows,path);if(a.length>12)error(path,'写真が12枚を超えています');a.forEach((p,i)=>{if(!obj(p)||![p.x,p.y,p.z,p.rot].every(Number.isFinite)||p.z<=0||!(typeof p.url==='string'&&pattern.test(p.url)||obj(p.url)&&Object.hasOwn(p.url,'felixImage')))error(path+'['+i+']','写真設定が不正')})};
+    decoration(x.ptext,'ptext');photos(x.photos,'photos');
+    if(x.projects!==undefined){const rows=array(x.projects,'projects');ids(rows,'projects');rows.forEach((p,i)=>{const path='projects['+i+']';if(!obj(p)||typeof p.name!=='string'||!obj(p.settings)||!RATIOS.includes(p.settings.ratio)||![800,1200,1600,2000].includes(+p.settings.size)){error(path,'作品設定が不正',p?.id);return}decoration(p.text,path+'.text');photos(p.photos,path+'.photos')})}
+    if(x.presets!==undefined){const rows=array(x.presets,'presets');ids(rows,'presets');rows.forEach((p,i)=>{if(!presetShape(p))error('presets['+i+']','デザイン設定が不正',p?.id);else decoration(p.text,'presets['+i+'].text')})}
+    const fonts=array(x.fonts,'fonts'),seen=new Set();fonts.forEach((f,i)=>{if(!obj(f)||!/^FelixFont[a-f0-9]{32}$/i.test(f.key)||seen.has(f.key)||typeof f.name!=='string'||typeof f.data!=='string'||!/^data:application\/octet-stream;base64,[A-Za-z0-9+/]+={0,2}$/.test(f.data))error('fonts['+i+']','フォント形式が不正');else{seen.add(f.key);fontRows.push({key:f.key,data:f.data,path:'fonts['+i+']'})}});
+   }else warnings.push({path:'felix',reason:'旧形式：写真編集・フォント等の完全検査は対象外'});
+   walk(x,'backup');table.forEach((v,i)=>addImage(v,'imageTable['+i+']'));
+   counts.images=images.size;return {errors,warnings,images,counts,fontRows,version};
+  }
+  async function inspectBackupFile(file){
+   let result;
+   try{result=inspectBackupStructure(await readBackupFile(file))}catch{return {version:'unknown',counts:{},errors:[{path:'JSON',reason:'ファイルを解析できません'}],warnings:[]}}
+   for(const [data,where] of result.images){
+    let url;try{url=URL.createObjectURL(d2b(data));const im=new Image();im.src=url;await im.decode();if(!im.naturalWidth)throw Error('image')}catch{result.errors.push({path:where.path,reason:'画像を展開できません'})}finally{if(url)URL.revokeObjectURL(url)}
+   }
+   for(const f of result.fontRows){try{const face=new FontFace(f.key,await d2b(f.data).arrayBuffer());await face.load()}catch{result.errors.push({path:f.path,reason:'フォントを読み込めません'})}}
+   return {version:result.version,counts:result.counts,errors:result.errors,warnings:result.warnings};
+  }
+  async function runBackupInspection(file){
+   if(!file||backupInspectBusy)return;const panel=$('backupInspection');if(!panel)return;backupInspectBusy=true;backupReport='';panel.textContent='バックアップを検査中…（データは変更しません）';
+   try{
+    const result=await inspectBackupFile(file);
+    backupReport=JSON.stringify({build:buildVersion(),checked:new Date().toISOString(),format:result.version,bytes:file.size,counts:result.counts,errors:result.errors,warnings:result.warnings},null,2);
+    if(!panel.isConnected)return;
+    const labels={'lens':'購入商品','pkgs':'荷物','studio.items':'在庫・販売記録','studio.shipments':'送料記録','studio.templates':'定型文','gloss':'用語集','photos':'編集中の写真','projects':'保存作品','presets':'保存デザイン','fonts':'追加フォント','images':'異なる画像データ'};
+    panel.innerHTML='<div class="fxp"><b>'+(!result.errors.length?(result.warnings.length?'検査完了・注意事項あり':'検査合格 ♡'):'要確認：'+result.errors.length+'件の異常')+'</b><p class="mute">形式 Ver.'+esc(result.version)+' · '+storageFmt(file.size)+'</p>'+Object.entries(labels).filter(([k])=>Object.hasOwn(result.counts,k)).map(([k,l])=>'<div class="row"><small style="flex:1">'+l+'</small><b>'+result.counts[k]+'</b></div>').join('')+[...result.errors,...result.warnings].slice(0,12).map(v=>'<p class="mute" style="overflow-wrap:anywhere">'+esc(v.path+'：'+v.reason)+'</p>').join('')+'<small>読み取り専用の検査です。実機での復元成功を保証するものではありません。</small></div><button class="wide ghost" data-act="backupReportCopy" style="margin-top:8px">診断結果をコピー</button>';
+   }catch{if(panel.isConnected)panel.textContent='検査できませんでした。ファイルと端末の空き容量を確認してね'}finally{backupInspectBusy=false}
+  }
+  backupActions.backupReportCopy=()=>{if(backupReport)copy(backupReport)};
+
+  /* Full portable backup: explicit allowlist, no credentials. */
+  let backupBusy=false;
+  async function bkText(){
+   const captured=JSON.parse(JSON.stringify(captureBackup()));
+   const snapshot=await materializeShared(captured);
+   const photos=currentPhotos().map(async ({url,z,x,y,rot})=>{
+    const response=await fetch(url);if(!response.ok)throw Error('photo');
+    return {z,x,y,rot,url:await backupDataURL(await response.blob())};
+   });
+   [snapshot.projects,snapshot.photos]=await Promise.all([projectExport(),Promise.all(photos)]);
+   snapshot.fonts=[];
+   for(const row of await get('studioFontList')||[]){
+    const bytes=await get('studioFont:'+row.key);if(!(bytes instanceof ArrayBuffer))throw Error('font');
+    snapshot.fonts.push({key:row.key,name:row.name,data:await backupDataURL(new Blob([bytes],{type:'application/octet-stream'}))});
+   }
+   const imageTable=[],imageIds=new Map();const encode=v=>{if(typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)){if(!imageIds.has(v)){imageIds.set(v,imageTable.length);imageTable.push(v)}return {felixImage:imageIds.get(v)}}if(Array.isArray(v))return v.map(encode);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]));return v};const packed=encode(snapshot);packed.felix=4;packed.imageTable=imageTable;return JSON.stringify(packed);
+  }
+  function showBackupDownload(name,blob){
+   openM('<h2>バックアップをダウンロード</h2><p>下のリンクからファイルを保存してね。</p><a id="backupDownload">ファイルをダウンロード</a><button id="closeBackupDownload" class="wide ghost" style="margin-top:12px">閉じる</button>');
+   const link=$('backupDownload'),url=URL.createObjectURL(blob);
+   $('closeBackupDownload').onclick=closeM;
+   link.href=url;link.download=name;
+   let clicked=false;
+   link.onclick=()=>{clicked=true;recordBackupExport()};
+   const observer=new MutationObserver(()=>{
+    if(link.isConnected)return;
+    observer.disconnect();
+    if(clicked)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);
+   });
+   observer.observe($('mbox'),{childList:true});
+  }
+  backupActions.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
+  async function writeFullBackup(entries){
+   if(!hasDatabase())throw Error('IndexedDB required');
+   await sharedWrite(entries);
+  }
+  async function restoreFull(x){
+   if(x.presets!==undefined&&(!Array.isArray(x.presets)||!x.presets.every(presetShape)||new Set(x.presets.map(p=>p.id)).size!==x.presets.length))return toast('デザインデータの形式が正しくありません');
+   if(x.projects!==undefined&&(!Array.isArray(x.projects)||!x.projects.every(projectShape)||new Set(x.projects.map(p=>p.id)).size!==x.projects.length))return toast('作品データの形式が正しくありません');
+   if(backupBusy)return;
+   const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+   const list=v=>Array.isArray(v);
+   if(!obj(x.studio)||!list(x.studio.items)||!list(x.studio.shipments)||!list(x.studio.templates)||!list(x.lens)||!list(x.gloss)||!list(x.pkgs)||!obj(x.fx)||!obj(x.photo)||!list(x.ptext)||!list(x.photos)||x.photos.length>12||!list(x.fonts)||x.lens.some(r=>!obj(r)||!r.shop||!r.name)||x.ptext.some(t=>!obj(t)||typeof t.id!=='string'||!Number.isFinite(t.x)||!Number.isFinite(t.y)||!Number.isFinite(t.s)||t.s<=0||(!t.stamp&&typeof t.text!=='string')||(t.stamp&&(!Array.isArray(t.stamp)||!stampSets[t.stamp[0]]?.[1]?.[t.stamp[1]]))))return toast('バックアップの形式が正しくありません');
+   if(!hasDatabase())return toast('完全復元には通常のSafariなどの保存領域が必要です');
+   const ok=await ask('完全バックアップを復元します。現在の購入記録・売上・写真編集などを置き換えます。必要なら先に現在のバックアップを保存してください。\n購入 '+x.lens.length+'件 / 荷物 '+x.pkgs.length+'件 / 編集写真 '+x.photos.length+'枚 / フォント '+x.fonts.length+'個\nAPIキーと配送サービス接続は変更しません。','復元する');if(!ok||backupBusy)return;
+   backupBusy=true;const photos=[],faces=[];
+   try{
+    const settings={...PD,...x.photo};if(!RATIOS.includes(settings.ratio)||![800,1200,1600,2000].includes(+settings.size))throw Error('settings');if(!Object.hasOwn(PhotoFrames.choices,settings.frame))settings.frame='none';
+    for(const p of x.photos){
+     if(!obj(p)||!/^data:image\/[a-z0-9.+-]+;base64,/i.test(p.url)||![p.x,p.y,p.z,p.rot].every(Number.isFinite)||p.z<=0)throw Error('photo');
+     const blob=d2b(p.url),url=URL.createObjectURL(blob),im=new Image();photos.push({url,im,z:p.z,x:p.x,y:p.y,rot:p.rot});im.src=url;await im.decode();
+    }
+    const seen=new Set();
+    for(const f of x.fonts){
+     if(!obj(f)||!/^FelixFont[a-f0-9]{32}$/i.test(f.key)||seen.has(f.key)||typeof f.name!=='string'||!/^data:application\/octet-stream;base64,/.test(f.data))throw Error('font');
+     seen.add(f.key);const bytes=await d2b(f.data).arrayBuffer(),face=new FontFace(f.key,bytes);await face.load();faces.push({key:f.key,name:f.name,bytes,face});
+    }
+    await applyFullBackup(x,settings,photos,faces);
+   }catch(e){for(const p of photos)if(!currentPhotos().includes(p))URL.revokeObjectURL(p.url);toast('復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
+  }
+  backupActions.bkCopy=async(_,btn)=>{
+   if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;
+   try{
+    // Start clipboard write in the tap event for Safari; use a manual copy fallback when unavailable.
+    const dataPromise=bkText();let copied=false;
+    if(typeof ClipboardItem==='function'&&navigator.clipboard?.write){
+     try{await navigator.clipboard.write([new ClipboardItem({'text/plain':dataPromise.then(data=>new Blob([data],{type:'text/plain'}))})]);copied=true;toast('コピーしました ♡')}catch{}
+    }
+    if(!copied)await copy(await dataPromise);
+   }catch{toast('バックアップを作成できませんでした。ファイル保存も試してね')}finally{backupBusy=false;if(btn)btn.disabled=false}
+  };
+  backupActions.rsPaste=async(_,btn)=>{
+   if(backupBusy)return;const field=$('rsText');if(!field?.value.trim())return toast('バックアップ内容を貼り付けてね');
+   if(btn)btn.disabled=true;
+   try{const data=JSON.parse(field.value);await restore(data)}catch{toast('バックアップ内容を読み込めません。コピーが途中で切れていないか確認してね')}finally{if(btn)btn.disabled=false}
+  };
+
+  function restore(x){if(x?.felix===4){try{if(!Array.isArray(x.imageTable)||!x.imageTable.every(v=>typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)))throw Error('images');const table=x.imageTable;const decode=v=>{if(Array.isArray(v))return v.map(decode);if(v&&typeof v==='object'){if(Object.keys(v).length===1&&Object.hasOwn(v,'felixImage')){if(!Number.isInteger(v.felixImage)||!table[v.felixImage])throw Error('image reference');return table[v.felixImage]}return Object.fromEntries(Object.entries(v).map(([k,y])=>[k,decode(y)]))}return v};const {imageTable,...body}=x;return restoreFull({...decode(body),felix:3})}catch{return toast('画像データが正しくありません')}}if(x?.felix===3)return restoreFull(x);return restoreLegacy(x)}
+
+  return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,
+    isBusy: () => backupBusy};
+}
