@@ -84,6 +84,8 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .sales-entry{margin-top:12px}
 .sales-month #month{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-left:0;margin-right:0;-webkit-appearance:none;appearance:none;text-align:center;padding:11px 8px}
 .sales-month #month::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:center}
+
+#stampGrid{touch-action:pan-y;overscroll-behavior-x:contain}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -2261,9 +2263,36 @@ function stampControls(){
  const el=$('stampTools');if(!el)return;const T=curTx();
  el.innerHTML=T?.stamp?`<div class="acts"><button data-act="stampScale" data-id="-1">縮小</button><button data-act="stampScale" data-id="1">拡大</button><button data-act="stampFlip">左右反転</button><button data-act="xDup">＋ 複製</button></div>`:''
 }
+function stampSwipeDirection(dx,dy){return Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.5?(dx<0?1:-1):0}
+function selectStampSeries(index){
+ if(index<0||index>=stampSeries.length||index===stampGroup)return false;
+ stampGroup=index;$('photoSettings').scrollTop=0;paintStampShelf();return true;
+}
+function bindStampSwipe(grid){
+ if(grid.dataset.swipeBound)return;grid.dataset.swipeBound='1';
+ let start=null,blockClickUntil=0;
+ grid.addEventListener('touchstart',e=>{blockClickUntil=0;start=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier,vertical:false}:null},{passive:true});
+ grid.addEventListener('touchmove',e=>{
+  if(!start||e.touches.length!==1){start=null;return}
+  const t=e.touches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+  if(t.identifier!==start.id){start=null;return}
+  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx))start.vertical=true;
+  if(!start.vertical&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5&&e.cancelable)e.preventDefault();
+ },{passive:false});
+ grid.addEventListener('touchend',e=>{
+  const origin=start;start=null;if(!origin||origin.vertical||e.touches.length)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===origin.id);if(!t)return;
+  const direction=stampSwipeDirection(t.clientX-origin.x,t.clientY-origin.y);if(!direction)return;
+  blockClickUntil=Date.now()+450;if(e.cancelable)e.preventDefault();
+  selectStampSeries(stampGroup+direction);
+ },{passive:false});
+ grid.addEventListener('touchcancel',()=>{start=null},{passive:true});
+ grid.addEventListener('click',e=>{if(Date.now()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+}
 async function paintStampShelf(){
  const strip=$('stampGroup'),grid=$('stampGrid');if(!grid)return;
- strip.onclick=e=>{const b=e.target.closest('button[data-series]');if(!b||+b.dataset.series===stampGroup)return;stampGroup=+b.dataset.series;$('photoSettings').scrollTop=0;paintStampShelf()};
+ bindStampSwipe(grid);
+ strip.onclick=e=>{const b=e.target.closest('button[data-series]');if(b)selectStampSeries(+b.dataset.series)};
  for(const b of strip.children)b.setAttribute('aria-pressed',String(+b.dataset.series===stampGroup));
  const selected=strip.children[stampGroup],bounds=strip.getBoundingClientRect(),item=selected.getBoundingClientRect();
  if(item.left<bounds.left)strip.scrollLeft+=item.left-bounds.left;else if(item.right>bounds.right)strip.scrollLeft+=item.right-bounds.right;
@@ -2272,7 +2301,7 @@ async function paintStampShelf(){
  let images;
  try{images=await Promise.all(groups.map(group=>atlasFor(group).ready))}
  catch{if(version===shelfVersion)grid.textContent='シリーズを読み込めませんでした';return}
- if(version!==shelfVersion)return;
+ if(version!==shelfVersion||!grid.isConnected)return;
  let number=0;
  groups.forEach((group,sheet)=>{
  const image=images[sheet];
@@ -2336,7 +2365,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796883392';
+const BUILD='1796883393';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
