@@ -101,6 +101,11 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 #photoDrawerToggle{flex:none;min-height:27px;padding:4px 12px;display:grid;place-items:center;background:var(--card);touch-action:none}
 #photoDrawerToggle::before{content:"";width:38px;height:5px;border-radius:8px;background:#b9959e}
 @media(prefers-reduced-motion:reduce){#photoDrawer{transition:none}}
+
+.photo-studio body{position:fixed;inset:0 0 auto}
+.photo-studio.text-keyboard body{height:var(--typing-height);top:var(--typing-top)}
+.photo-studio.text-keyboard #nav{display:none}
+.photo-studio.text-keyboard #photoDrawer{top:min(var(--sheet-top,0px),calc(100% - min(165px,48dvh)));transition:none}
 #photoSettings{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding:4px}
 #photoSettings .card{margin:0 0 6px}
 #photoSettings #stampGroup{position:sticky;top:-1px;z-index:1;background:var(--card)}
@@ -245,7 +250,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';cur=v;if(!ready)return;document.documentElement.classList.toggle('photo-studio',v==='photo');$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';cur=v;if(!ready)return;document.documentElement.classList.toggle('photo-studio',v==='photo');syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';$('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
 addEventListener('hashchange',async()=>{if(!ready)return;await importTrackingSnapshot();show(location.hash.slice(1)||'home');scrollTo(0,0)});
 document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap');if(nt){e.preventDefault();const el=$(nt.dataset.for);if(!el)return;const f=await formM('数値を入力',[{id:'v',label:`${el.min} 〜 ${el.max} の数字`,type:'number',value:el.value}]);if(!f||f.v===''||!Number.isFinite(+f.v))return;el.value=Math.max(+el.min,Math.min(+el.max,+f.v));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}const a=e.target.closest('[data-act]');if(a&&!a.disabled){ACT[a.dataset.act]?.(a.dataset.id,a,e);return}const z=e.target.closest('img.zoom');if(z)zOpen(z.src)});
 
@@ -1302,6 +1307,29 @@ function setDrawerExpanded(open){
  toggle.setAttribute('aria-expanded',String(open));
  toggle.setAttribute('aria-label',open?'設定欄を戻す':'設定欄を広げる');
 }
+// Safari can pan the visual viewport independently while the software keyboard animates.
+function syncTextViewport(){
+ const root=document.documentElement,v=window.visualViewport;
+ const typing=root.classList.contains('photo-studio')&&document.activeElement?.id==='xtext';
+ const keyboard=Boolean(typing&&v&&Math.abs(v.scale-1)<.05&&window.innerHeight-v.height>90);
+ root.classList.toggle('text-keyboard',keyboard);
+ if(keyboard){
+  root.style.setProperty('--typing-height',v.height+'px');
+  root.style.setProperty('--typing-top',v.offsetTop+'px');
+ }else{
+  root.style.removeProperty('--typing-height');
+  root.style.removeProperty('--typing-top');
+ }
+}
+window.visualViewport?.addEventListener('resize',syncTextViewport);
+window.visualViewport?.addEventListener('scroll',syncTextViewport);
+document.addEventListener('focusin',syncTextViewport);
+document.addEventListener('focusout',e=>{
+ if(e.target.id==='xtext')requestAnimationFrame(()=>{
+  syncTextViewport();
+  if(cur==='photo'&&document.activeElement?.id!=='xtext')window.scrollTo(0,0);
+ });
+});
 function bindPhotoDrawer(){
  const drawer=$('photoDrawer'),panel=$('photoSettings'),handle=$('photoDrawerToggle');
  const opened=()=>drawer.dataset.open==='true';
@@ -1589,7 +1617,7 @@ async function paintStampShelf(){
 }
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 ACT.stampScale=dir=>{const T=curTx();if(T?.stamp){T.s=Math.max(2,Math.min(60,T.s*(+dir>0?1.2:1/1.2)));draw();saveTX()}};
-function drawText(c,T,W,H,fixed){if(T.stamp)return renderStamp(c,T,W,H);const st=TS[T.st]||TS[0],size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=T.family&&personalFonts.has(T.family)?size+'px '+T.family:txFont(st,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
+function drawText(c,T,W,H,fixed){if(T.stamp)return renderStamp(c,T,W,H);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=T.family&&personalFonts.has(T.family)?size+'px '+T.family:txFont(st,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
 c.scale(fit,fit);
@@ -1603,7 +1631,7 @@ function hitTx(q,W,H){for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)con
 const curTx=()=>TX.find(t=>t.id===TSEL);
 function txPreviews(){const T=curTx(),box=$('xgrid');if(!T||!box)return;const sample=([...String(T.text||'Abc').split('\n')[0]].slice(0,6).join(''))||'Abc';box.querySelectorAll('canvas').forEach(cv=>{const i=+cv.dataset.i,c=cv.getContext('2d'),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);const t={family:T.family,text:sample,st:i,x:.5,y:.5,rot:0};let d=drawText(c,t,W,H,40);if(d.w>W*.92||d.h>H*.9){const k=Math.min(W*.92/d.w,H*.9/d.h);c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);drawText(c,t,W,H,40*k)}})}
 function paintTx(){const el=$('ptext');if(!el)return;const T=curTx();stampControls();if(!T||T.stamp){el.innerHTML=`<div class="row"><b style="flex:1">文字 ♡</b><button class="pri" style="flex:none" data-act="xAdd">＋ 文字を追加</button></div>${TX.length?`<small>写真の上の文字をタップすると、もう一度編集できます（${TX.length}個）</small>`:'<small>好きな言葉を、かわいいデザインで写真にのせられます</small>'}`;return}
-el.innerHTML=`<div class="row"><b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button></div><label for="xtext">テキスト</label><textarea id="xtext" style="min-height:64px">${esc(T.text)}</textarea><label>フォント<select id="userFace"><option value="">デザインの書体</option>${[...personalFonts].map(([key,name])=>`<option value="${key}" ${T.family===key?'selected':''}>${esc(name)}</option>`).join('')}</select></label><label class="pick">＋ フォントを読み込む<input hidden id="uploadFace" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>デザイン（${TS.length}種類）</label><div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px">${TS.map((s,i)=>`<button data-act="xSt" data-id="${i}" style="padding:0;min-height:0;border:2px solid ${i===T.st?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff" aria-label="${esc(s.n)}"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter">真ん中へ</button><button data-act="xDup">複製</button><button class="ghost" data-act="xDel">削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+el.innerHTML=`<div class="row"><b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button></div><label for="xtext">テキスト</label><textarea id="xtext" placeholder="文字を入力" style="min-height:64px">${esc(T.text)}</textarea><label>フォント<select id="userFace"><option value="">デザインの書体</option>${[...personalFonts].map(([key,name])=>`<option value="${key}" ${T.family===key?'selected':''}>${esc(name)}</option>`).join('')}</select></label><label class="pick">＋ フォントを読み込む<input hidden id="uploadFace" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>デザイン（${TS.length}種類）</label><div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px">${TS.map((s,i)=>`<button data-act="xSt" data-id="${i}" style="padding:0;min-height:0;border:2px solid ${i===T.st?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff" aria-label="${esc(s.n)}"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter">真ん中へ</button><button data-act="xDup">複製</button><button class="ghost" data-act="xDel">削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
 $('userFace').onchange=e=>{T.family=e.target.value;draw();txPreviews();saveTX()};
 $('uploadFace').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -1613,11 +1641,11 @@ $('uploadFace').onchange=async e=>{
 };
 $('xtext').oninput=e=>{T.text=e.target.value;draw();saveTX();clearTimeout(paintTx.t);paintTx.t=setTimeout(txPreviews,250)};$('xs').oninput=e=>{T.s=+e.target.value;$('xsv').textContent=Math.round(T.s);draw();saveTX()};$('xr').oninput=e=>{let v=+e.target.value;if(Math.abs(v)<3)v=0;T.rot=v;e.target.value=v;$('xrv').textContent=T.rot+'°';draw();saveTX()};txPreviews()}
 const loadFonts=()=>{try{Promise.all(TS.map(s=>document.fonts.load(txFont(s,40),'Abcあ亜'))).then(()=>{draw();txPreviews()}).catch(()=>{})}catch(e){}};
-ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'かわいい♡',st:1,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
+ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:1,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
 ACT.xSt=i=>{const T=curTx();if(!T)return;T.st=+i;document.querySelectorAll('#xgrid button').forEach(b=>b.style.borderColor=b.dataset.id===i?'var(--berry)':'transparent');document.fonts?.load(txFont(TS[T.st],40),T.text).then(draw).catch(()=>{});draw();saveTX()};
 ACT.xDelNow=()=>{const T=curTx();if(!T)return;TX=TX.filter(t=>t!==T);TSEL=null;paintTx();draw();saveTX()};
 ACT.xMenu=()=>{if(curTx()?.stamp){ACT.stampFlip();return}goTab('tx');$('photoSettings').scrollTop=0};
-ACT.xDone=()=>{TSEL=null;paintTx();draw()};
+ACT.xDone=()=>{const t=curTx();if(t&&!t.stamp&&!t.text?.trim()){ACT.xDelNow();return}TSEL=null;paintTx();draw()};
 ACT.xDup=()=>{const T=curTx();if(!T)return;const n={...T,id:uid(),x:Math.min(.95,T.x+.05),y:Math.min(.95,T.y+.05)};delete n._b;TX.push(n);TSEL=n.id;paintTx();draw();saveTX()};
 ACT.xCenter=()=>{const T=curTx();if(!T)return;T.x=.5;T.y=.5;draw();saveTX()};
 ACT.xDel=async()=>{const T=curTx();if(!T)return;if(await ask('この文字を削除しますか？','削除する')){TX=TX.filter(t=>t!==T);TSEL=null;paintTx();draw();saveTX()}};
@@ -1633,7 +1661,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796867800';
+const BUILD='1796868000';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
