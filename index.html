@@ -184,9 +184,6 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 #textEffects .effect-slider output{background:#faf0f2;border-radius:8px;padding:2px;text-align:center;font-variant-numeric:tabular-nums;font-weight:800}
 #photoSettings #stampGroup{position:sticky;top:-1px;z-index:1;background:var(--card)}
 @media(max-width:620px) and (orientation:portrait){
- .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) #cv{max-height:clamp(100px,calc(100dvh - 480px),30dvh)}
- .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) .psticky{padding:8px}
- .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) #photoDrawerToggle{min-height:24px}
  #photoSettings [data-tab="stamps"]{padding:8px 10px}
  #stampTools .photo-layer-adjust{margin:4px 0}
  #photoSettings #stampGroup{margin-bottom:4px;padding-bottom:2px}
@@ -944,7 +941,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796936105';
+const BUILD='1796936106';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
