@@ -47,7 +47,7 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .domestic-route .stop[aria-current] i>*{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:23px;height:23px;object-fit:contain}
 .domestic-route .stop[aria-current] svg{fill:#fbd9c0;stroke:#845f54;stroke-width:1.7}
 
-.pkmini .packet-studio{display:block;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4;color:#805368;margin:2px 0}
+.pkmini .packet-studio{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.875rem;line-height:1.4;color:#805368;margin:2px 0}.packet-mini-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:6px;margin-top:5px}.packet-mini-price{font-size:.78rem;font-weight:600;color:#805368;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.4}.packet-mini-extra{display:block;font-size:.72rem}.box-gallery{margin-top:8px}.box-gallery .pgrid{margin-top:8px}
 .panda-delivery section.card.panda-tools{padding-bottom:10px}
 .panda-delivery .panda-tools .new-packet{display:block;width:65%;margin:10px auto 0;padding:7px 3px;min-height:40px;border-radius:999px;border:2px solid #fff9e9;box-shadow:0 0 0 1px #a6ac88,0 3px 0 #959b73;background:linear-gradient(155deg,#919c74,#707f58);color:#fffdf5;font-weight:700;font-size:clamp(13px,3.7vw,17px)}
 #mbox [hidden]{display:none!important}
@@ -979,7 +979,23 @@ function packetSummary(k){
     <strong class="packet-count">${k.id?'計'+count+'点':'実追跡'}</strong>
   </${tag}>`;
 }
-function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio">${esc(shops.join('・')||'スタジオ名未登録')}</span><small>中身 ${packetPieces(k)}点${sh?' · スクショ '+sh+'枚':''}${k.kg?' · '+esc(k.kg)+'kg':''}</small></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
+function packetPrice(k){
+ let cents=0,missing=0,known=0;
+ for(const item of k.items){
+  const product=packetProduct(k,item);
+  const raw=product?.price!=null&&String(product.price).trim()!==''?product.price:item.price;
+  const n=Number(raw);
+  if(raw==null||String(raw).trim()===''||!Number.isFinite(n)||n<0){missing++;continue}
+  cents+=Math.round(n*100)*packetQuantity(k,item,product);known++;
+ }
+ return {cents,missing,known};
+}
+function packetPriceLabel(k){
+ const p=packetPrice(k);
+ if(!p.known)return '金額未登録';
+ return (p.cents/100).toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'+(p.missing?' + 未登録':'');
+}
+function pkMini(k){const {shops}=packetStudios(k);const id=esc(k.id),sh=(k.shots||[]).length;return `<div class="pkmini"><div class="row" style="align-items:center;gap:8px"><div style="flex:1;cursor:pointer;min-width:0" data-act="pkOpen" data-id="${id}"><small>パケットID</small><b style="display:block;overflow-wrap:anywhere">${esc(k.track||'番号なし')}</b><span class="packet-studio" title="${esc(shops.join('・')||'スタジオ名未登録')}">${esc(shops.join('・')||'スタジオ名未登録')}</span></div><button class="ghost" style="flex:none;min-height:34px;padding:4px 10px" data-act="pkOpen" data-id="${id}">見る ▶</button></div><div class="packet-mini-meta"><small>中身 ${packetPieces(k)}点</small><span class="packet-mini-price">${esc(packetPriceLabel(k))}</span></div>${sh||k.kg?`<small class="packet-mini-extra">${[sh?'スクショ '+sh+'枚':'',k.kg?esc(k.kg)+'kg':''].filter(Boolean).join(' · ')}</small>`:''}<div class="acts" style="margin-top:6px"><button data-act="pkMore" data-id="${id}">＋ 画像</button><button data-act="pkEdit" data-id="${id}">編集</button><button class="ghost" data-act="pkDel" data-id="${id}">削除</button></div></div>`}
 let openBoxNumber='';
 ACT.openBox=number=>{
   openBoxNumber=normT(number);
@@ -1106,7 +1122,7 @@ function boxOpeningSummary(intl){
   }
   return `<div class="opening-summary"><strong>開封済み ${received}点／${expected}点</strong><span class="${pending?'has-hold':''}">保留 ${pending}点</span></div>`;
 }
-function grpCard(intl,ks,stage){const pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div>${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<div class="pgrid">${ks.map(packetGallery).join('')||'<p class="mute">まだ中身がありません</p>'}</div><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
+function grpCard(intl,ks,stage){const pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div>${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
 function packetCloudStage(k){
   if(k.intl)return deliveryStage(k);
   const arrived=/倉庫保管|倉庫到着|入庫済|已入[库庫]|已[签簽]收/;
@@ -1125,6 +1141,7 @@ function cloudPackets(){
   return packets;
 }
 function paintPk(){const stages=new Map(),packets=cloudPackets();
+const previous=$('plist');const expanded=new Set([...previous.querySelectorAll('.box-gallery[open]')].map(d=>d.dataset.galleryId));
 for(const k of packets){
   const intl=normT(k.intl||'');
   if(intl && stages.get(intl)!=='arrived')stages.set(intl,deliveryStage(k));
@@ -1140,7 +1157,13 @@ const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter|
   ['日本への発送待ち',none.filter(k=>!stage(k)||stage(k)==='warehouse')]
 ]){
   if(packets.length)h+=`<h2 class="sech">${heading} · ${packets.length}個</h2>`+packets.map(packetSummary).join('');
-}$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>')}
+}$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
+for(const d of $('plist').querySelectorAll('.box-gallery')){
+ const group=G.get(d.dataset.galleryId),grid=d.querySelector('.pgrid');
+ const sync=()=>{if(!d.open){grid.replaceChildren();return}if(!grid.hasChildNodes())grid.innerHTML=group?.ks.map(packetGallery).join('')||'<p class="mute">まだ中身がありません</p>'};
+ d.addEventListener('toggle',sync);if(expanded.has(d.dataset.galleryId)){d.open=true;sync()}
+}
+}
 AFTER.pkg=()=>{refreshTracking();attachPandaManifest();$('pq').oninput=e=>{PQ=e.target.value;paintPk()};$('zfile').onchange=async e=>{const fs=[...e.target.files].slice(0,10);e.target.value='';if(!fs.length)return;if(!AI)return toast('この画面では自動読み取りが使えません。番号で検索してね');ZM=[];let err0=null;for(let n=0;n<fs.length;n++){$('zout').innerHTML=`<p class="card mute">中台急便の画面を読み取り中… ${n+1} / ${fs.length} ♡</p>`;try{const pic=await readPic(fs[n]);const r=await AI(ZT_PROMPT,{images:[d2b(await shrink(pic))],modelTier:'default'});let a=jsonFrom(r.text);if(!Array.isArray(a))a=[a];for(const z of a){if(!z||!normT(z.track))continue;const o=ZM.find(x=>normT(x.track)===normT(z.track));if(o){for(const k of['intl','carrier','kg','goods'])if(!o[k]&&z[k])o[k]=z[k]}else ZM.push({track:String(z.track).trim(),intl:String(z.intl||'').trim(),carrier:String(z.carrier||'').trim(),kg:String(z.kg||'').trim(),goods:String(z.goods||'')})}}catch(err){err0=err;if(err?.busy||err?.code==='rate_limited'||err?.code==='not_granted')break}}if(!ZM.length){$('zout').innerHTML=`<p class="card mute">${esc(err0?aiErr(err0):'荷物番号が見つかりませんでした')}</p>`;return}let up=0,lu=0;for(const z of ZM){const k=PK.find(p=>normT(p.track)===normT(z.track));if(!k)continue;let ch=false;if(z.intl&&k.intl!==z.intl){k.intl=z.intl;ch=true}if(z.carrier&&!k.carrier){k.carrier=z.carrier;ch=true}if(z.kg&&k.kg!==z.kg){k.kg=z.kg}if(ch)up++;if(z.intl)for(const r of L)if(normT(r.track)===normT(z.track)&&r.intl!==z.intl){r.intl=z.intl;lu++}z._new=ch}await savePK();if(lu)await saveL();paintPk();paintZ();toast(up?`${up}個の荷物に追跡番号を入れました ♡`:'照合しました ♡')};paintPk();if(ZM)paintZ()};
 function paintZ(){if(!$('zout'))return;$('zout').innerHTML=`<section class="card" style="background:#eef6ea"><div class="row"><h2 style="flex:1;margin:0">中台急便の照合結果</h2><button class="ghost" style="flex:none;min-height:36px" data-act="zClear">閉じる</button></div><small>${ZM.length}個の荷物を読み取りました</small></section>`+ZM.map(z=>{const k=PK.find(p=>normT(p.track)===normT(z.track));return k?pkCard({...k,items:boxItems(k),kg:z.kg||k.kg},`<span class="tag st-1">${z._new?'追跡番号を追加しました ♡':'登録済み ♡'}</span>`):`<article class="card"><small>パケットID</small><h3 style="overflow-wrap:anywhere">${esc(z.track)}</h3>${z.intl?`<small>追跡番号 <b>${esc(z.intl)}</b></small><br>`:''}<small>${esc(z.kg?z.kg+'kg':'')} ${esc(z.goods||'')}</small><p class="mute">まだFelixに登録されていません。「画像から翻訳・登録」でこのパケットIDを入れて商品を登録してね。</p><button class="ghost" data-act="cpText" data-id="${esc(z.track)}">番号をコピー</button></article>`}).join('')}
 ACT.zMatch=()=>{if(!AI)return toast('自動照合はClaudeのリンクで開いた時だけ使えます。番号で検索してね');$('zfile').click()};
@@ -2517,7 +2540,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893880';
+const BUILD='1796893881';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
