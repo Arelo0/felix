@@ -110,6 +110,30 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 </style><style id="felix-study-css">
 .fs-settings-page main{padding-bottom:var(--fs-nav-height,calc(60px + env(safe-area-inset-bottom)))}.fs-settings-page{overscroll-behavior-y:none}.fs-settings-page #topbar h1{display:none}.fs-settings-page #topbar{display:flex}.fs-study{--fs-paper:#fff8ec;--fs-line:#dbb99e;color:#764b3d;background:linear-gradient(120deg,#fbece6,#f8e3df);margin:0 auto;max-width:540px}.fs-hero,.fs-footer{display:block;width:100%;height:auto}.fs-stack{padding:12px 0 0}.fs-details{margin:0 0 12px}.fs-details>summary,.fs-status{position:relative;background:var(--fs-paper);border:1px solid var(--fs-line);border-radius:15px;box-shadow:0 3px 5px #a75e4a15}.fs-details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:126px;padding:14px 14px 14px 10px;isolation:isolate}.fs-details>summary::-webkit-details-marker{display:none}.fs-details>summary:before{content:"";position:absolute;inset:5px;border:1px solid #ead1b5;border-radius:11px;pointer-events:none;z-index:-1}.fs-details>summary:after{content:"❧";position:absolute;top:7px;right:12px;color:#d1a183;font-size:17px}.fs-art{width:32%;max-width:134px;aspect-ratio:1.12;object-fit:contain;flex-shrink:0;height:auto}.fs-names{flex:1;min-width:0;overflow-wrap:anywhere;padding:3px 0}.fs-en{font-family:Georgia,serif;font-style:italic;font-size:clamp(19px,5.3vw,27px);color:#8f5643;line-height:1.15}.fs-jp{font-size:12px;margin:6px 0;color:#795647;line-height:1.5}.fs-sub{font-size:10px;color:#a27c69;line-height:1.6}.fs-chevron{font-size:20px;color:#b18268;margin-right:3px}.fs-details[open] .fs-chevron{transform:rotate(180deg)}.fs-study .fs-panel{margin:7px 5px 0;padding:16px 13px;background:var(--fs-paper);border:1px solid var(--fs-line);border-radius:12px;box-shadow:0 2px 5px #98614a0b;min-width:0}.fs-study .fs-panel input:not([type=checkbox]):not([type=file]),.fs-study .fs-panel select,.fs-study .fs-panel textarea{max-width:100%;min-width:0;background:#fffdf9;color:#67483b;border-color:#dec5b5;font-size:16px}.fs-study .fs-panel .pri{background:#bd8177;color:white;border-color:#bd8177}.fs-study .fs-panel .g2{grid-template-columns:repeat(2,minmax(0,1fr))}.fs-study .fs-panel button{white-space:normal;min-height:44px}.fs-import{border-top:1px solid #ead1b5;padding-top:15px;margin-top:18px}.fs-status{padding:10px;margin-bottom:12px}.fs-status-head{display:flex;align-items:center;gap:10px;padding:4px 4px 7px}.fs-status-body{border-top:1px solid #ead1b5;padding:9px 7px 2px;font-size:12px}.fs-hero,.fs-footer{width:100vw;max-width:none;margin-inline-start:calc(50% - 50vw)}.fs-footer{margin-top:10px}.fs-details summary:focus-visible{outline:2px solid #b98170;outline-offset:3px}@media(max-width:350px){.fs-details>summary{gap:7px;padding:12px 9px;min-height:116px}.fs-art{width:28%}.fs-en{font-size:18px}.fs-panel{margin-inline:2px;padding:12px 9px}}
 
+
+.fs-study{--fs-line:#e4cbbc;--fs-paper:#fff9f1}
+.fs-stack{padding-top:10px}
+.fs-details{margin-bottom:8px}
+.fs-details>summary,.fs-status{border-radius:11px;box-shadow:none}
+.fs-details>summary{min-height:94px;padding:9px 13px;gap:12px}
+.fs-details>summary::before,.fs-details>summary::after{content:none}
+.fs-art{width:29%;max-width:106px;aspect-ratio:1.45}
+.fs-en{font-size:clamp(18px,5vw,24px)}
+.fs-jp{margin:3px 0}
+.fs-sub{color:#896655}
+.fs-chevron{font-size:17px;color:#925f52}
+.fs-study .fs-panel{margin:3px 0 0;padding:10px 12px 12px;border-radius:9px;box-shadow:none}
+.fs-study .fs-panel .fxp{padding:9px 10px;margin:0 0 7px;border-radius:7px;background:#f5eae0}
+.fs-study .fs-panel label{margin:7px 0 3px;font-size:13px;line-height:1.4}
+.fs-study .fs-panel .g2{gap:0 10px}
+.fs-study .fs-panel input:not([type=checkbox]):not([type=file]),.fs-study .fs-panel select,.fs-study .fs-panel textarea{padding:7px 10px;border-radius:7px;border-color:#dfc7b9}
+.fs-study .fs-panel input:not([type=checkbox]):not([type=file]),.fs-study .fs-panel select{min-height:44px}
+.fs-study .fs-panel :is(button,.pick){border-radius:8px;padding-block:7px;font-size:14px}
+.fs-study .fs-panel :is(input,select,textarea,button):focus-visible{outline:2px solid #a36e60;outline-offset:2px}
+.fs-status{padding:8px 10px;margin-bottom:8px}
+.fs-status-head{padding:0 2px 5px}
+.fs-status-body{padding:6px 3px 1px}
+.fs-status-body p{margin:2px 0 4px}
 </style>
 </head><body>
 <main>
@@ -945,7 +969,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796945094';
+const BUILD='1796945281';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
