@@ -1286,25 +1286,54 @@ const ell=(c,x,y,a,b,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,0,0,
 function kitty(c,x,y,w,h){c.save();c.translate(x+w/2,y+h/2);const s=Math.min(w,h)*.0035;c.scale(s,s);const k=P.catc;ell(c,0,32,22,24,k);c.fillStyle=k;c.beginPath();c.moveTo(-32,-4);c.lineTo(-34,-44);c.lineTo(-9,-25);c.lineTo(9,-25);c.lineTo(34,-44);c.lineTo(32,-4);c.fill();ell(c,0,-4,36,29,k);ell(c,-13,-7,3,4,'#79534f');ell(c,13,-7,3,4,'#79534f');ell(c,-24,5,6,3,'#e9a5aa');ell(c,24,5,6,3,'#e9a5aa');c.strokeStyle='#79534f';c.lineWidth=2;c.beginPath();c.moveTo(-5,5);c.quadraticCurveTo(0,11,5,5);c.stroke();c.restore()}
 function numMark(c,i,x,y,w,h){const fs=Math.round(Math.min(w,h)*P.nsize/100),t=String((+P.start||0)+i),font=`900 ${fs}px "Zen Maru Gothic","Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif`;c.save();c.font=font;c.lineJoin='round';c.lineCap='round';if(P.nstyle==='circle'){const tw=c.measureText(t).width,r=Math.max(fs*.72,tw/2+fs*.32),cx=x+fs*.25+r,cy=y+fs*.25+r;ell(c,cx,cy,r,r,P.ncol);c.strokeStyle='#fff';c.lineWidth=fs*.08;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke();c.fillStyle=P.ncol.toLowerCase()==='#ffffff'?'#6b4743':'#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,cx,cy+fs*.04)}else{const cute=P.nstyle==='cute',tx=x+fs*.28,ty=y+fs*.2;c.textBaseline='top';c.strokeStyle=cute?P.ncol:'#fff';c.lineWidth=fs*(cute?.24:.13);c.strokeText(t,tx,ty);if(cute){c.strokeStyle='#fff';c.lineWidth=fs*.13;c.strokeText(t,tx,ty)}c.fillStyle=cute?P.ncol:'#59463d';c.fillText(t,tx,ty)}c.restore()}
 const frameSource=document.createElement('canvas');
+const frameThumbSource=document.createElement('canvas');
+function drawFrameNumbers(c,id,W,H){
+ c.save();
+ const p=PhotoFrames.pose(id,W,H);
+ c.transform(p.a,p.b,p.c,p.d,p.e,p.f);
+ hit.forEach(([x,y,w,h],i)=>{if(PH[i]&&P.nums)numMark(c,i,x,y,w,h)});
+ c.restore();
+}
+function drawFrameText(c,W,H,updateBounds){
+ for(const T of TX){const b=drawText(c,T,W,H);if(updateBounds)T._b=b}
+}
+function drawFrameLogo(c,W,H){
+ const lg=String(P.logo||'').trim();if(!lg)return;
+ c.save();c.font=`700 ${Math.round(W*.028)}px "Zen Maru Gothic",sans-serif`;
+ c.textAlign='right';c.textBaseline='bottom';c.strokeStyle='#fff';
+ c.lineWidth=W*.006;c.lineJoin='round';
+ c.strokeText(lg,W-W*.02,H-W*.02);c.fillStyle='#79534f';
+ c.fillText(lg,W-W*.02,H-W*.02);c.restore();
+}
 function compositeFrame(cv){
  const preview=PT==='frames'&&!EXP;
  if(P.frame==='none'&&!preview)return;
- if(frameSource.width!==cv.width)frameSource.width=cv.width;
- if(frameSource.height!==cv.height)frameSource.height=cv.height;
- frameSource.getContext('2d').drawImage(cv,0,0);
- if(preview){
-  for(const btn of document.querySelectorAll('#photoFrames button')){
-   const tile=btn.querySelector('canvas'),scale=Math.min(360,Math.max(180,Math.ceil(btn.clientHeight*(window.devicePixelRatio||1))))/Math.max(cv.width,cv.height);
-   tile.width=Math.max(1,Math.round(cv.width*scale));tile.height=Math.max(1,Math.round(cv.height*scale));
-   PhotoFrames.render(tile.getContext('2d'),frameSource,btn.dataset.id);
-   btn.setAttribute('aria-pressed',String(btn.dataset.id===P.frame));
-  }
- }
+ const W=cv.width,H=cv.height;
+ if(frameSource.width!==W)frameSource.width=W;
+ if(frameSource.height!==H)frameSource.height=H;
+ const source=frameSource.getContext('2d');source.clearRect(0,0,W,H);source.drawImage(cv,0,0);
  if(P.frame!=='none')PhotoFrames.render(cv.getContext('2d'),frameSource,P.frame);
+ if(!preview)return;
+ const buttons=[...document.querySelectorAll('#photoFrames button')];
+ if(!buttons.length)return;
+ const longest=Math.min(360,Math.max(180,Math.ceil(Math.max(...buttons.map(b=>b.clientHeight))*(window.devicePixelRatio||1))));
+ const s=longest/Math.max(W,H),tw=Math.max(1,Math.round(W*s)),th=Math.max(1,Math.round(H*s));
+ if(frameThumbSource.width!==tw)frameThumbSource.width=tw;
+ if(frameThumbSource.height!==th)frameThumbSource.height=th;
+ const small=frameThumbSource.getContext('2d');small.clearRect(0,0,tw,th);small.drawImage(frameSource,0,0,tw,th);
+ for(const btn of buttons){
+  const tile=btn.querySelector('canvas'),id=btn.dataset.id;
+  if(tile.width!==tw)tile.width=tw;if(tile.height!==th)tile.height=th;
+  const c=tile.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,tw,th);
+  PhotoFrames.render(c,frameThumbSource,id);
+  c.save();c.scale(tw/W,th/H);
+  drawFrameNumbers(c,id,W,H);drawFrameText(c,W,H,false);drawFrameLogo(c,W,H);
+  c.restore();btn.setAttribute('aria-pressed',String(id===P.frame));
+ }
 }
 PhotoFrames.plume.addEventListener('load',()=>{if(cur==='photo')draw()});
 ACT.photoFrame=id=>{if(!Object.hasOwn(PhotoFrames.choices,id))return;P.frame=id;draw();savePT()};
-function draw(){const cv=$('cv');if(!cv)return;fixTpl();const c=cv.getContext('2d'),[a,b]=P.ratio.split(':').map(Number),W=+P.size,H=Math.round(W*b/a),m=Math.min(W,H),g=P.gap*m/100,o=P.outer*m/100;cv.width=W;cv.height=H;c.fillStyle=P.bg;c.fillRect(0,0,W,H);hit=rects(P.tpl,W,H,o,g);let cat=false;hit.forEach(([x,y,w,h],i)=>{const p=PH[i];c.save();rr(c,x,y,w,h,Math.min(w,h)*P.round/100);c.clip();if(p){const im=p.im,rot=(p.rot||0)%360,sw=rot%180?im.naturalHeight:im.naturalWidth,sh=rot%180?im.naturalWidth:im.naturalHeight;let k=P.fit==='cover'?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh);k*=p.z;if(P.fit==='contain'){c.fillStyle='#fff';c.fillRect(x,y,w,h)}c.translate(x+w/2+p.x*w/100,y+h/2+p.y*h/100);c.rotate(rot*Math.PI/180);const dw=im.naturalWidth*k,dh=im.naturalHeight*k;c.drawImage(adjSrc(p),-dw/2,-dh/2,dw,dh)}else{}c.restore()});compositeFrame(cv);c.save();c.setTransform(PhotoFrames.pose(P.frame,W,H));hit.forEach(([x,y,w,h],i)=>{const p=PH[i];if(p&&P.nums)numMark(c,i,x,y,w,h);if(i===SEL&&p&&!EXP){c.save();c.strokeStyle='#e0567f';c.lineWidth=Math.max(5,W*.007);c.setLineDash([W*.018,W*.012]);rr(c,x+c.lineWidth/2,y+c.lineWidth/2,w-c.lineWidth,h-c.lineWidth,Math.min(w,h)*P.round/100);c.stroke();c.restore()}});c.restore();for(const T of TX)T._b=drawText(c,T,W,H);if(GUIDE.on&&!EXP){const ln=(a,b,d,e)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()};c.save();c.lineWidth=Math.max(2,W*.0025);c.strokeStyle='#ffffffb0';c.setLineDash([W*.012,W*.009]);for(const f of[1/3,2/3]){ln(f*W,0,f*W,H);ln(0,f*H,W,f*H)}c.setLineDash([]);c.lineWidth=Math.max(3,W*.004);c.strokeStyle='#ff4f8b';if(GUIDE.x)ln(W/2,0,W/2,H);if(GUIDE.y)ln(0,H/2,W,H/2);const T=curTx(),lab=[];if(GUIDE.x||GUIDE.y)lab.push(GUIDE.x&&GUIDE.y?'ど真ん中 ✓':GUIDE.x?'左右の中央 ✓':'上下の中央 ✓');if(GUIDE.lvl&&T){c.strokeStyle='#18b89a';ln(0,T.y*H,W,T.y*H);lab.push('まっすぐ ✓')}if(lab.length){const fs=W*.032,t=lab.join('  ');c.font=`900 ${fs}px "Zen Maru Gothic",sans-serif`;const tw=c.measureText(t).width;c.fillStyle='#ff4f8bE6';rr(c,W/2-tw/2-fs*.7,fs*.6,tw+fs*1.4,fs*1.7,fs*.85);c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,W/2,fs*1.45)}c.restore()}setTimeout(posHandles,0);const lg=String(P.logo||'').trim();if(lg){c.font=`700 ${Math.round(W*.028)}px "Zen Maru Gothic",sans-serif`;c.textAlign='right';c.textBaseline='bottom';c.strokeStyle='#fff';c.lineWidth=W*.006;c.lineJoin='round';c.strokeText(lg,W-W*.02,H-W*.02);c.fillStyle='#79534f';c.fillText(lg,W-W*.02,H-W*.02);c.textAlign='left'}const over=PH.length>hit.length;$('pstat').textContent=over?`写真${PH.length}枚に対して枠が${hit.length}個です。枠の数を増やしてね`:`${W} × ${H} px · 写真 ${PH.length}/${hit.length}枠`;$('pSave').disabled=!PH.length}
+function draw(){const cv=$('cv');if(!cv)return;fixTpl();const c=cv.getContext('2d'),[a,b]=P.ratio.split(':').map(Number),W=+P.size,H=Math.round(W*b/a),m=Math.min(W,H),g=P.gap*m/100,o=P.outer*m/100;cv.width=W;cv.height=H;c.fillStyle=P.bg;c.fillRect(0,0,W,H);hit=rects(P.tpl,W,H,o,g);let cat=false;hit.forEach(([x,y,w,h],i)=>{const p=PH[i];c.save();rr(c,x,y,w,h,Math.min(w,h)*P.round/100);c.clip();if(p){const im=p.im,rot=(p.rot||0)%360,sw=rot%180?im.naturalHeight:im.naturalWidth,sh=rot%180?im.naturalWidth:im.naturalHeight;let k=P.fit==='cover'?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh);k*=p.z;if(P.fit==='contain'){c.fillStyle='#fff';c.fillRect(x,y,w,h)}c.translate(x+w/2+p.x*w/100,y+h/2+p.y*h/100);c.rotate(rot*Math.PI/180);const dw=im.naturalWidth*k,dh=im.naturalHeight*k;c.drawImage(adjSrc(p),-dw/2,-dh/2,dw,dh)}else{}c.restore()});compositeFrame(cv);drawFrameNumbers(c,P.frame,W,H);c.save();c.setTransform(PhotoFrames.pose(P.frame,W,H));hit.forEach(([x,y,w,h],i)=>{const p=PH[i];if(i===SEL&&p&&!EXP){c.save();c.strokeStyle='#e0567f';c.lineWidth=Math.max(5,W*.007);c.setLineDash([W*.018,W*.012]);rr(c,x+c.lineWidth/2,y+c.lineWidth/2,w-c.lineWidth,h-c.lineWidth,Math.min(w,h)*P.round/100);c.stroke();c.restore()}});c.restore();drawFrameText(c,W,H,true);if(GUIDE.on&&!EXP){const ln=(a,b,d,e)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()};c.save();c.lineWidth=Math.max(2,W*.0025);c.strokeStyle='#ffffffb0';c.setLineDash([W*.012,W*.009]);for(const f of[1/3,2/3]){ln(f*W,0,f*W,H);ln(0,f*H,W,f*H)}c.setLineDash([]);c.lineWidth=Math.max(3,W*.004);c.strokeStyle='#ff4f8b';if(GUIDE.x)ln(W/2,0,W/2,H);if(GUIDE.y)ln(0,H/2,W,H/2);const T=curTx(),lab=[];if(GUIDE.x||GUIDE.y)lab.push(GUIDE.x&&GUIDE.y?'ど真ん中 ✓':GUIDE.x?'左右の中央 ✓':'上下の中央 ✓');if(GUIDE.lvl&&T){c.strokeStyle='#18b89a';ln(0,T.y*H,W,T.y*H);lab.push('まっすぐ ✓')}if(lab.length){const fs=W*.032,t=lab.join('  ');c.font=`900 ${fs}px "Zen Maru Gothic",sans-serif`;const tw=c.measureText(t).width;c.fillStyle='#ff4f8bE6';rr(c,W/2-tw/2-fs*.7,fs*.6,tw+fs*1.4,fs*1.7,fs*.85);c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,W/2,fs*1.45)}c.restore()}setTimeout(posHandles,0);drawFrameLogo(c,W,H);const over=PH.length>hit.length;$('pstat').textContent=over?`写真${PH.length}枚に対して枠が${hit.length}個です。枠の数を増やしてね`:`${W} × ${H} px · 写真 ${PH.length}/${hit.length}枠`;$('pSave').disabled=!PH.length}
 const tplSvg=t=>{const[a,b]=P.ratio.split(':').map(Number),W=60,H=Math.round(60*b/a),r=rects(t,W,H,3,3),n=cells();return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="#f6eef0"/>${r.map(([x,y,w,h],i)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${i<n?'#e5c6cf':'#f6eef0'}" ${i<n?'':'stroke="#e5c6cf" stroke-dasharray="2 2"'}/>`).join('')}</svg>`};
 const rng=(k,l,min,max,st,u='%')=>`<label class="rv" for="p_${k}">${l}<span id="pv_${k}" data-for="p_${k}" class="numtap">${P[k]}${u}</span></label><input type="range" id="p_${k}" data-p="${k}" data-u="${u}" min="${min}" max="${max}" step="${st}" value="${P[k]}">`;
 const swatch=(k,list)=>`<div class="sw">${list.map(cl=>`<button data-act="pSw" data-id="${k}|${cl}" class="${P[k].toLowerCase()===cl?'on':''}" style="background:${cl}" aria-label="${cl}"></button>`).join('')}<input type="color" data-p="${k}" value="${P[k]}" aria-label="色を選ぶ"></div>`;
