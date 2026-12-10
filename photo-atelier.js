@@ -646,6 +646,7 @@ function photoHandlePosition(x,y,bounds,radius){
 }
 function posHandles(){
  const th=$('th'),cv=$('cv'),T=curTx();if(!th||!cv)return;
+ syncStampSliders(T);
  if(!T||!T._b||EXP){th.hidden=true;return}th.hidden=false;
  const menu=th.querySelector('[data-h=tl]');menu.textContent=T.stamp?'⇋':'•••';menu.setAttribute('aria-label',T.stamp?'左右反転':'編集');
  const wrap=$('cvw'),card=wrap.closest('.psticky'),cr=cv.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),pr=card.getBoundingClientRect(),view=$('view').getBoundingClientRect();
@@ -843,9 +844,34 @@ function renderStamp(c,T,W,H,clean=false){
  if(!clean&&!EXP&&T.id===TSEL){c.strokeStyle='#cc7793';c.lineWidth=W*.003;c.setLineDash([W*.009,W*.006]);c.strokeRect(-w/2,-h/2,w,h)}
  c.restore();return {w,h}
 }
+function syncStampSliders(stamp){
+ if(!stamp?.stamp)return;
+ const size=$('stampSize'),angle=$('stampAngle');
+ if(!size||!angle)return;
+ const rotation=((stamp.rot||0)%360+360)%360;
+ size.value=stamp.s;
+ angle.value=rotation>180||stamp.rot===-180?rotation-360:rotation;
+ size.nextElementSibling.value=Math.round(stamp.s)+'%';
+ angle.nextElementSibling.value=angle.value+'°';
+}
 function stampControls(){
- const el=$('stampTools');if(!el)return;const T=curTx();
- el.innerHTML=T?.stamp?`<div class="acts"><button data-act="stampScale" data-id="-1">縮小</button><button data-act="stampScale" data-id="1">拡大</button><button data-act="stampFlip">左右反転</button><button data-act="xDup">＋ 複製</button></div>`:''
+ const el=$('stampTools');if(!el)return;
+ const stamp=curTx();
+ el.innerHTML=stamp?.stamp?`<div class="stamp-adjust">
+  <div><label for="stampSize">大きさ</label><input type="range" id="stampSize" min="2" max="${STAMP_SCALE_MAX}" step="1"><output for="stampSize"></output></div>
+  <div><label for="stampAngle">傾き</label><input type="range" id="stampAngle" min="-180" max="180" step="1"><output for="stampAngle"></output></div>
+ </div><div class="acts"><button data-act="stampScale" data-id="-1">縮小</button><button data-act="stampScale" data-id="1">拡大</button><button data-act="stampFlip">左右反転</button><button data-act="xDup">＋ 複製</button></div>`:'';
+ if(!stamp?.stamp)return;
+ syncStampSliders(stamp);
+ for(const [id,key] of [['stampSize','s'],['stampAngle','rot']]){
+  const input=$(id);
+  input.oninput=()=>{
+   stamp[key]=input.valueAsNumber;
+   syncStampSliders(stamp);
+   queuePhotoDraw();saveTX();recordPhotoEdit(input);
+  };
+  input.onchange=()=>{photoHistory.group=null};
+ }
 }
 function stampSwipeDirection(dx,dy){return Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.5?(dx<0?1:-1):0}
 function selectStampSeries(index){

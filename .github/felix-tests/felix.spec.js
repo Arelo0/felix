@@ -164,6 +164,31 @@ async function preparePhotoExport(page, count) {
   await page.locator('#p_fmt').selectOption('image/png');
 }
 
+test('stamp sliders follow the selection and apply size and angle changes', async ({ page }) => {
+  await preparePhotoExport(page, 1);
+  await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
+  const size = page.locator('#stampSize');
+  const angle = page.locator('#stampAngle');
+  await expect(size).toBeHidden();
+  await page.locator('#stampGroup').getByRole('button', { name: '絵文字', exact: true }).click();
+  await page.getByRole('button', { name: '絵文字 1', exact: true }).click();
+  await expect(size).toHaveValue('23');
+  await expect(angle).toHaveValue('0');
+  await size.fill('42');
+  await angle.fill('-30');
+  await expect(page.locator('output[for="stampSize"]')).toHaveText('42%');
+  await expect(page.locator('output[for="stampAngle"]')).toHaveText('-30°');
+
+  const canvas = page.locator('#cv');
+  await canvas.click({ position: { x: 10, y: 10 } });
+  await expect(size).toBeHidden();
+  await canvas.click();
+  await expect(size).toHaveValue('42');
+  await expect(angle).toHaveValue('-30');
+  await page.locator('#stampTools').getByRole('button', { name: '拡大', exact: true }).click();
+  await expect(page.locator('output[for="stampSize"]')).toHaveText('50%');
+});
+
 test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {
   await preparePhotoExport(page, 1);
   const plain = await exportPhoto(page);
