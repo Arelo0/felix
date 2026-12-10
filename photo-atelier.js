@@ -420,6 +420,7 @@ function setDrawerExpanded(open,visibleHeight=0){
  drawer.style.setProperty('--sheet-top',Math.min(0,sheetTop-slot.top)+'px');
  drawer.style.setProperty('--sheet-left',Math.min(0,(previewTools?photo.right-photo.width*.1:view.left+(slot.left-view.left)*.25)-slot.left)+'px');
  drawer.dataset.open=String(open);
+ drawer.dataset.autoStamp=String(open&&visibleHeight>0);
  toggle.setAttribute('aria-expanded',String(open));
  toggle.setAttribute('aria-label',open?'設定欄を戻す':'設定欄を広げる');
 }
@@ -474,7 +475,11 @@ function bindPhotoDrawer(){
   }
  },{passive:false});
 }
-addEventListener('resize',()=>{if($('photoDrawer')?.dataset.open==='true')setDrawerExpanded(true)});
+addEventListener('resize',()=>{
+ const drawer=$('photoDrawer');
+ if(drawer?.dataset.autoStamp==='true')revealStampControls();
+ else if(drawer?.dataset.open==='true')setDrawerExpanded(true);
+});
 let PT='ph';ACT.pTab=t=>{setDrawerExpanded(false);PT=t;$('photoSettings').scrollTop=0;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));if(t==='erase'&&PH.length===1)ACT.erasePhoto(0);if(t==='frames')draw();if(t==='stamps')paintStampShelf();if(t==='adj')paintLookShelf();if(t==='tx')paintTx();posHandles();trimStampAtlases()};
 const goTab=t=>{if(PT!==t)ACT.pTab(t)};
 ACT.erasePhoto=i=>{
@@ -883,7 +888,10 @@ function stampControls(){
   <div><label for="stampSize">大きさ</label><input type="range" id="stampSize" min="2" max="${STAMP_SCALE_MAX}" step="1"><output for="stampSize"></output></div>
   <div><label for="stampAngle">傾き</label><input type="range" id="stampAngle" min="-180" max="180" step="1"><output for="stampAngle"></output></div>
  </div>`:'';
- if(!stamp?.stamp)return;
+ if(!stamp?.stamp){
+  if($('photoDrawer')?.dataset.autoStamp==='true')setDrawerExpanded(false);
+  return;
+ }
  syncStampSliders(stamp);
  for(const [id,key] of [['stampSize','s'],['stampAngle','rot']]){
   const input=$(id);
@@ -903,6 +911,8 @@ function revealStampControls(){
  const top=section.getBoundingClientRect().top;
  const bottom=tools.getBoundingClientRect().bottom;
  panel.scrollTop+=top-panel.getBoundingClientRect().top;
+ const drawer=$('photoDrawer');
+ if(drawer.dataset.open==='true'&&drawer.dataset.autoStamp!=='true')return;
  const needed=Math.ceil(bottom-top)+$('photoDrawerToggle').offsetHeight+4;
  setDrawerExpanded(needed>$('drawerSlot').clientHeight,needed);
 }
