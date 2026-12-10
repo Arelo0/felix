@@ -95,7 +95,8 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 .panda-delivery .panda-cloud img.panda-stacked-outline{filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455);-webkit-filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455)}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"><style>
 .panda-delivery .panda-manifest-card #pandaBox{margin:0 0 8px;padding:0;border:0;background:transparent;box-shadow:none}.panda-delivery .panda-manifest-card #pandaBox summary{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;box-sizing:border-box;padding:10px 28px;background:#e0e8d3;border-radius:12px;color:#566348;font-size:14px;font-weight:700;list-style:none;text-align:center}.panda-manifest-card #pandaBox summary::-webkit-details-marker{display:none}.manifest-import-icon{display:inline-flex;flex:none}.manifest-chevron{position:absolute;right:13px;width:7px;height:7px;border-right:2px solid #788962;border-bottom:2px solid #788962;transform:rotate(45deg);margin-top:-4px}.panda-manifest-card #pandaBox details[open]>summary .manifest-chevron{transform:rotate(225deg);margin-top:4px}.panda-delivery .panda-manifest-card #pandaBox details[open]>summary{margin-bottom:10px}.panda-delivery .panda-manifest-card .manifest-scan{min-height:44px;background:#f3d4df;color:#956879;font-size:14px;border:0}
-/* Keep cloud artwork behind its contents so the curved top cannot clip icons. */
+.panda-script-title{font-family:"Dancing Script",cursive!important;font-weight:700!important;font-size:clamp(25px,7.4vw,37px)!important;line-height:1.18!important;letter-spacing:0!important;color:#906c54!important;white-space:nowrap;min-width:0}
+ /* Keep cloud artwork behind its contents so the curved top cannot clip icons. */
 .panda-delivery .panda-clouds{gap:clamp(3px,1.1vw,9px)}
 .panda-delivery .panda-cloud{position:relative;isolation:isolate;min-height:100px;padding:17px 1px 7px;background:transparent;mask:none;-webkit-mask:none;box-shadow:none}
 .panda-delivery .panda-cloud::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#fffcf2,#fbf4e4);mask:url("panda/cloud-card.svg") center / 100% 100% no-repeat;-webkit-mask:url("panda/cloud-card.svg") center / 100% 100% no-repeat}
@@ -438,7 +439,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';cur=v;if(!ready)return;document.documentElement.classList.toggle('photo-studio',v==='photo');syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';const banner=Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')releasePhotoRenderCaches();document.documentElement.classList.toggle('photo-studio',v==='photo');syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';const banner=Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.toggle('panda-script-title',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
 addEventListener('hashchange',async()=>{if(!ready)return;await importTrackingSnapshot();show(location.hash.slice(1)||'home');scrollTo(0,0)});
 document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap');if(nt){e.preventDefault();const el=$(nt.dataset.for);if(!el)return;const f=await formM('数値を入力',[{id:'v',label:`${el.min} 〜 ${el.max} の数字`,type:'number',value:el.value}]);if(!f||f.v===''||!Number.isFinite(+f.v))return;el.value=Math.max(+el.min,Math.min(+el.max,+f.v));el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}const a=e.target.closest('[data-act]');if(a&&!a.disabled){ACT[a.dataset.act]?.(a.dataset.id,a,e);return}const z=e.target.closest('img.zoom');if(z)zOpen(lazyNodes.get(z)?.token||z.getAttribute('src')||z.src)});
 
@@ -1858,7 +1859,7 @@ function releaseUnusedPhotoURLs(){
   for(const photo of state?.photos||[])keep.add(photo.url);
  }
  for(const url of photoHistory.images.keys())if(!keep.has(url)){
-  URL.revokeObjectURL(url);photoHistory.images.delete(url);
+  const im=photoHistory.images.get(url);if(im)photoPreviewCache.delete(im);URL.revokeObjectURL(url);photoHistory.images.delete(url);
  }
 }
 function resetPhotoHistory(previous){
@@ -1914,7 +1915,7 @@ function paintLookShelf(){
  }
 }
 ACT.photoLook=id=>{P.look=Number(id);paintLookShelf();draw();savePT()};
-const photoPreviewCache=new WeakMap();
+let photoPreviewCache=new WeakMap();
 function previewPhotoSource(im,cap){
  const k=Math.min(1,cap/Math.max(im.naturalWidth,im.naturalHeight));
  if(k>=1)return im;
@@ -1952,6 +1953,12 @@ const galleryKeys=new WeakMap();
 function photoImageId(im){if(!photoImageIds.has(im))photoImageIds.set(im,++nextPhotoImageId);return photoImageIds.get(im)}
 function photoBackgroundKey(W,H){
  return JSON.stringify([W,H,EXP,P.tpl,P.cells,P.gap,P.outer,P.round,P.fit,P.bg,...ADJ.map(k=>P[k]),P.look,P.mix,PH.map(p=>[photoImageId(p.im),p.x,p.y,p.z,p.rot])]);
+}
+function releasePhotoRenderCaches(){
+ if(pendingPhotoDraw){cancelAnimationFrame(pendingPhotoDraw);pendingPhotoDraw=0}
+ for(const p of PH){if(p.ac){p.ac.width=1;p.ac.height=1}delete p.ac;delete p.ak;delete p.acap}
+ photoPreviewCache=new WeakMap();for(const canvas of [frameSource,frameThumbSource,framedPhotoCache]){canvas.width=1;canvas.height=1}
+ photoBaseKey='';photoFrameKey='';adjLut=null;releaseUnusedPhotoURLs();if(!atlasBatch&&!EXP)for(const [g,a] of atlases)if(a.loaded)atlases.delete(g);
 }
 function photoAssetsChanged(){photoAssetVersion++;if(cur==='photo')draw()}
 let pendingPhotoDraw=0;
@@ -2490,7 +2497,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893890';
+const BUILD='1796893891';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
