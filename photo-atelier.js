@@ -475,7 +475,7 @@ function bindPhotoDrawer(){
  },{passive:false});
 }
 addEventListener('resize',()=>{if($('photoDrawer')?.dataset.open==='true')setDrawerExpanded(true)});
-let PT='ph';ACT.pTab=t=>{setDrawerExpanded(false);PT=t;$('photoSettings').scrollTop=0;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));if(t==='erase'&&PH.length===1)ACT.erasePhoto(0);if(t==='frames')draw();if(t==='stamps')paintStampShelf();if(t==='adj')paintLookShelf();if(t==='tx')paintTx();trimStampAtlases()};
+let PT='ph';ACT.pTab=t=>{setDrawerExpanded(false);PT=t;$('photoSettings').scrollTop=0;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));if(t==='erase'&&PH.length===1)ACT.erasePhoto(0);if(t==='frames')draw();if(t==='stamps')paintStampShelf();if(t==='adj')paintLookShelf();if(t==='tx')paintTx();posHandles();trimStampAtlases()};
 const goTab=t=>{if(PT!==t)ACT.pTab(t)};
 ACT.erasePhoto=i=>{
  const photo=PH[i];if(!photo)return;

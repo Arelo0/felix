@@ -184,9 +184,9 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 #textEffects .effect-slider output{background:#faf0f2;border-radius:8px;padding:2px;text-align:center;font-variant-numeric:tabular-nums;font-weight:800}
 #photoSettings #stampGroup{position:sticky;top:-1px;z-index:1;background:var(--card)}
 @media(max-width:620px) and (orientation:portrait){
- .photo-studio #cv{max-height:clamp(100px,calc(100dvh - 480px),30dvh)}
- .photo-studio .psticky{padding:8px}
- #photoDrawerToggle{min-height:24px}
+ .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) #cv{max-height:clamp(100px,calc(100dvh - 480px),30dvh)}
+ .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) .psticky{padding:8px}
+ .photo-studio:has(#photoSettings [data-tab="stamps"]:not([hidden]) #stampSize) #photoDrawerToggle{min-height:24px}
  #photoSettings [data-tab="stamps"]{padding:8px 10px}
  #stampTools .photo-layer-adjust{margin:4px 0}
  #photoSettings #stampGroup{margin-bottom:4px;padding-bottom:2px}
@@ -249,7 +249,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1796928991"></script>
 <script src="calculations.js?v=1796928990"></script>
 <script src="panda-express.js?v=1796929583"></script>
-<script src="photo-atelier.js?v=1796936104"></script>
+<script src="photo-atelier.js?v=1796936105"></script>
 <script>
 {
 /* ---------- helpers ---------- */

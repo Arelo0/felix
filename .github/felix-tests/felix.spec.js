@@ -200,11 +200,15 @@ test('stamp sliders follow the selection and apply size and angle changes', asyn
 test('stamp controls fit a short phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 650 });
   await openFelix(page, 'photo');
+  const canvas = page.locator('#cv');
+  await expect(canvas).toHaveCSS('max-height', '260px');
   await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
   await page.locator('#stampGrid button').first().click();
   const panel = page.locator('#photoSettings');
   await panel.evaluate(el => { el.scrollTop = 0 });
   await expect(page.locator('#stampAngle')).toBeInViewport({ ratio: 1 });
+  await page.locator('.ptabs [data-id=ph]').click();
+  await expect(canvas).toHaveCSS('max-height', '260px');
 });
 
 test('clear canvas blanks the current work in one tap and can be undone', async ({ page }) => {
