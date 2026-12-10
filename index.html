@@ -277,7 +277,22 @@ function card(p){const th=p.photo||p.source,id=esc(p.id);return `<article class=
 const byId=id=>L.find(p=>p.id===id);
 ACT.cpName=id=>copy(byId(id).name);
 ACT.cpMemo=id=>{const p=byId(id);copy([p.jp,p.texture&&('素材：'+p.texture),p.textureJP,p.memo].filter(Boolean).join('\n'))};
-ACT.lDel=async id=>{if(await ask('この商品を削除しますか？','削除する')){L=L.filter(p=>p.id!==id);await saveL();paintCards()}};
+function removeMissingPurchaseLinks(packages,records){
+ const ids=new Set(records.map(r=>String(r.id)));
+ return packages.map(k=>({...k,items:k.items.filter(it=>!it.lensId||ids.has(String(it.lensId)))}));
+}
+async function storePurchaseDeletion(records,packages){
+ const entries=[['lens',records],['pkgs',packages]];
+ if(idb)return writeFullBackup(entries);
+ const previous=entries.map(([k])=>localStorage.getItem('felix:'+k));let written=0;
+ try{for(const [k,v] of entries){localStorage.setItem('felix:'+k,JSON.stringify(v));written++}}
+ catch(e){while(written){const i=--written,key='felix:'+entries[i][0];if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i])}throw e}
+}
+ACT.lDel=async id=>{
+ if(!await ask('この商品を購入記録と紐づく荷物・箱分けから削除しますか？（販売履歴は残ります）','削除する'))return;
+ const next=L.filter(p=>String(p.id)!==String(id)),packages=removeMissingPurchaseLinks(PK,next);
+ try{await storePurchaseDeletion(next,packages);L=next;PK=packages;paintCards()}catch{toast('削除を保存できませんでした')}
+};
 let PRE=null;ACT.toCalc=id=>{const p=byId(id);PRE={shipment:purchaseShipment(p)?.id,name:p.jp||p.name,cost:+p.price||0,photo:p.photo||''};go('calc')};
 
 V.studios=()=>{const names=[...new Set(L.map(p=>p.shop))].sort();return `<section class="card">${names.map(n=>{const g=L.filter(p=>p.shop===n),th=g.find(p=>p.photo)?.photo;return `<div class="item" data-act="toShop" data-id="${esc(n)}" style="cursor:pointer">${th?`<img src="${th}" alt="">`:`<div class="thumb" style="width:72px;height:72px">${ic('store')}</div>`}<div><h3>${esc(n)} ♡</h3><small>${g.length}件 · 最終 ${esc(g.map(p=>p.date).filter(Boolean).sort().pop()||'日付なし')}</small></div></div>`}).join('')||'<p class="empty">まだ登録がありません。画像から翻訳・登録を始めよう ♡</p>'}</section>`};
@@ -704,7 +719,7 @@ function boxItems(packet){
   const track=normT(packet.track);
   const records=track?L.filter(r=>normT(r.track)===track):[];
   return packet.items.filter(item=>{
-    if(item.lensId)return !excludedFromBox(byId(item.lensId));
+    if(item.lensId){const record=byId(item.lensId);return !!record&&!excludedFromBox(record)}
     const matches=records.filter(r=>pkSame(item,r));
     return !matches.length||!matches.every(excludedFromBox);
   });
@@ -1779,14 +1794,14 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.onlostpointercapture=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796868002';
+const BUILD='1796868003';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
 function love(){openM(`<div class="lovebox">${[8,22,38,55,70,86].map((x,i)=>`<span class="fh" style="left:${x}%;animation-delay:${i*.5}s">♥</span>`).join('')}<svg class="lh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg><p>いつも君のそばにいるよ、<br>愛しい人。</p><p class="sig">永遠に<br>L♥A</p><button class="pri wide" id="lovex">♡</button></div>`);$('lovex').onclick=closeM}
 $('love').onclick=love;
 /* ---------- start ---------- */
-(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})};if(!Object.hasOwn(PhotoFrames.choices,P.frame))P.frame='none'}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}const storedTracking=await get(trackingStore);if(storedTracking?.token&&Array.isArray(storedTracking.parcels))tracking=storedTracking;await importTrackingSnapshot();ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
+(async()=>{idb=await openDB();try{S=fixS(await get('studio')||JSON.parse(localStorage.getItem('felixStudioV1')||'null'))}catch(e){S=fixS(null)}try{const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){L=[]}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}try{P={...PD,...(await get('photo')||{})};if(!Object.hasOwn(PhotoFrames.choices,P.frame))P.frame='none'}catch(e){}try{const t=await get('ptext');TX=Array.isArray(t)?t:[]}catch(e){}try{navigator.storage?.persist?.()}catch(e){}try{if(!localStorage.getItem('felixShopFix1')){let c=0;const bad=x=>!x||/不明/.test(x);for(const r of L)if(bad(r.shop)&&r.track){const o=L.find(q=>q!==r&&normT(q.track)===normT(r.track)&&!bad(q.shop));if(o){r.shop=o.shop;c++}}if(c)await saveL();localStorage.setItem('felixShopFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixStFix1')){let c=0;for(const r of L)if(r.state==='返金済み'&&!/退款成功|已退款|退款完成|退款中|退款关闭|已退/.test(String(r.original||'')+String(r.memo||'')+String(r.name||''))){r.state='購入済み';c++}if(c)await saveL();localStorage.setItem('felixStFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixImgFix1')){let c=0;for(const r of L){if(!r.photo||!normT(r.track))continue;for(const k of PK){if(normT(k.track)!==normT(r.track))continue;for(const it of k.items)if(pkSame(it,r)&&it.img!==r.photo){it.img=r.photo;it.lensId=r.id;c++}}}if(c)await savePK();localStorage.setItem('felixImgFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix2')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix2','1');localStorage.setItem('felixPkFix1','1')}}catch(e){}try{if(!localStorage.getItem('felixPkFix1')){const n=linkToPk(L.filter(r=>r.track));if(n)await savePK();localStorage.setItem('felixPkFix1','1')}}catch(e){}try{const cleaned=removeMissingPurchaseLinks(PK,L);if(cleaned.some((k,i)=>k.items.length!==PK[i].items.length)){await storePurchaseDeletion(L,cleaned);PK=cleaned}}catch(e){}const storedTracking=await get(trackingStore);if(storedTracking?.token&&Array.isArray(storedTracking.parcels))tracking=storedTracking;await importTrackingSnapshot();ready=true;show(location.hash.slice(1)||'home');try{if(!(await get('loveSeen'))){love();put('loveSeen',true).catch(()=>{})}}catch(e){}})();
 }
 </script>
 </body></html>
