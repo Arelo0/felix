@@ -222,3 +222,40 @@ test('Photo Atelier numbers have matching top and left insets in every collage t
     expect(Math.abs(top - left)).toBeLessThanOrEqual(3);
   }
 });
+
+test('Photo Atelier renders Japanese IME text in the preview and downloaded image', async ({ page }) => {
+  await preparePhotoExport(page, 1);
+  const plain = await exportPhoto(page);
+  await page.locator('[data-act="pTab"][data-id="tx"]').click();
+  expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
+    .toEqual([0, 2, 6, 8, 9, 10, 11, 12, 16, 17, 18, 19, 24, 28, 30, 31, 32, 33, 38]);
+
+  const text = page.locator('#xtext');
+  const canvas = page.locator('#cv');
+  const before = await canvas.evaluate(el => el.toDataURL());
+  await text.focus();
+  await text.evaluate(el => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    el.value = 'もちもち';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  });
+  expect(await canvas.evaluate(el => el.toDataURL())).not.toBe(before);
+  expect(await text.evaluate(el => el === document.activeElement)).toBe(true);
+
+  await text.evaluate(el => {
+    el.value = '餅餅捏捏';
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: el.value }));
+  });
+  await expect(text).toHaveValue('餅餅捏捏');
+  const exported = await exportPhoto(page);
+  for (const [left, right] of [[207, 303], [303, 399], [399, 495], [495, 591]]) {
+    let pinkPixels = 0;
+    for (let y = 345; y < 455; y++) {
+      for (let x = left; x < right; x++) {
+        const i = (y * exported.width + x) * 4;
+        if (exported.data[i] > plain.data[i] + 80 && exported.data[i + 1] < 190) pinkPixels++;
+      }
+    }
+    expect(pinkPixels).toBeGreaterThan(120);
+  }
+});

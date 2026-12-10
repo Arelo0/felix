@@ -572,7 +572,7 @@ ACT.sReset=()=>{const p=PH[SEL];if(!p)return;Object.assign(p,{z:1,x:0,y:0,rot:0}
 ACT.sNone=()=>{SEL=null;paintSel();draw()};
 AFTER.photo=()=>{
  bindPhotoDrawer();
- if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(e.type==='input')recordPhotoEdit(t);else{recordPhotoEdit(t);photoHistory.group=null}if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};sec.addEventListener('input',e=>{if(e.target.matches('#szr,#xs,#xr,#xtext'))recordPhotoEdit(e.target)});
+ if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(e.type==='input')recordPhotoEdit(t);else{recordPhotoEdit(t);photoHistory.group=null}if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};sec.addEventListener('input',e=>{if(e.target.matches('#szr,#xs,#xr'))recordPhotoEdit(e.target)});
  sec.addEventListener('change',e=>{if(e.target.id==='userFace')recordPhotoEdit();if(photoHistory.group===e.target)photoHistory.group=null});
  sec.addEventListener('focusout',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
  bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
@@ -595,7 +595,9 @@ ACT.pRatio=r=>{P.ratio=r;document.querySelectorAll('#pratio .chip').forEach(b=>b
 ACT.pTpl=t=>{P.tpl=t;paintTpl();draw();savePT()};
 ACT.pSw=s=>{const[k,v]=s.split('|');P[k]=v;show('photo');savePT()};
 ACT.pReset=async()=>{const session=photoHistory.session;if(await ask('デザインを初期設定に戻しますか？','戻す')&&session===photoHistory.session){P={...PD};adjLut=null;savePT();show('photo');recordPhotoEdit()}};
-ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加してね');if(P.frame==='feather'){try{await PhotoFrames.plume.decode()}catch{return toast('羽根を読み込めませんでした。もう一度試してね')}}try{await Promise.all(TX.filter(t=>t.stamp).map(t=>atlasFor(t.stamp[0]).ready))}catch{return toast('スタンプを読み込めませんでした。再度保存してください')}let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
+ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加してね');if(P.frame==='feather'){try{await PhotoFrames.plume.decode()}catch{return toast('羽根を読み込めませんでした。もう一度試してね')}}try{await Promise.all(TX.filter(t=>t.stamp).map(t=>atlasFor(t.stamp[0]).ready))}catch{return toast('スタンプを読み込めませんでした。再度保存してください')}
+ await Promise.allSettled(TX.filter(t=>!t.stamp&&t.text?.trim()).map(t=>document.fonts.load(stickerFont(t,40),t.text)));
+ let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
 /* ---------- text stickers ---------- */
 const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"'};
 const TS=[
@@ -657,6 +659,9 @@ function posHandles(){
 function hitTxAll(q,W,H){const out=[];for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)out.push(T)}return out}
 const saveTX=()=>{clearTimeout(saveTX.t);saveTX.t=setTimeout(()=>put('ptext',TX.map(({_b,...t})=>t)).catch(()=>{}),400)};
 TS.push({n:'いちごハート',jelly:true,f:'maru',w:900,fill:'#fff',bg:{t:'chars',s:'heart',c:'#ef86a9',colors:['#f6a3be','#ec82a5','#f899b8','#de7198']}});
+// Keep the original indices for text in saved projects and backups.
+const retiredTextStyles=new Set([1,3,4,5,7,13,14,15,20,21,22,23,25,26,27,29,34,35,36,37]);
+const selectableTextStyles=TS.map((_,i)=>i).filter(i=>!retiredTextStyles.has(i));
 const personalFonts=new Map();
 let fontStartup;
 function restoreFonts(){
@@ -664,10 +669,20 @@ function restoreFonts(){
   for(const row of await get('studioFontList')||[]){
    try{const face=new FontFace(row.key,await get('studioFont:'+row.key));await face.load();document.fonts.add(face);personalFonts.set(row.key,row.name)}catch{}
   }
-  if(appState.page==='photo'){paintTx();draw()}
+  if(appState.page==='photo'){
+   const select=$('userFace');
+   const value=select?.value;
+   select?.replaceChildren(new Option('デザインの書体',''),...[...personalFonts].map(([key,name])=>new Option(name,key)));
+   if(select)select.value=value||textPanelTarget().family||'';
+   photoAssetsChanged();txPreviews()
+  }
  })()
 }
-const txFont=(st,size)=>`${st.i?'italic ':''}${st.w||700} ${size}px ${FONTS[st.f]},"Zen Maru Gothic",sans-serif`;
+const textFontFallback='"Hiragino Sans","PingFang TC",sans-serif';
+const txFont=(st,size)=>`${st.i?'italic ':''}${st.w||700} ${size}px ${FONTS[st.f]},"Zen Maru Gothic",${textFontFallback}`;
+const stickerFont=(T,size)=>T.family&&personalFonts.has(T.family)
+ ? `${size}px ${T.family},${textFontFallback}`
+ : txFont(TS[T.st]||TS[0],size);
 function heartPath(c,x,y,r){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x-r*1.6,y-r*.1,x-r*.75,y-r*1.25,x,y-r*.45);c.bezierCurveTo(x+r*.75,y-r*1.25,x+r*1.6,y-r*.1,x,y+r*.9);c.closePath()}
 function star(c,x,y,r,col){c.save();c.fillStyle=col;c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr2=i%2?r*.28:r;c.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2)}c.closePath();c.fill();c.restore()}
 function drawBg(c,b,bw,bh,size,tw){const x=-bw/2,y=-bh/2;c.save();c.fillStyle=b.c;if(b.t==='pill'){rr(c,x,y,bw,bh,bh/2);c.fill()}else if(b.t==='box'){rr(c,x,y,bw,bh,size*.12);c.fill();c.strokeStyle=b.b;c.lineWidth=size*.07;c.stroke()}else if(b.t==='tape'){c.rotate(-.03);c.beginPath();const z=size*.12;c.moveTo(x,y);c.lineTo(x+bw,y);for(let k=0;k<=6;k++)c.lineTo(x+bw+(k%2?z:0),y+bh*k/6);c.lineTo(x,y+bh);for(let k=6;k>=0;k--)c.lineTo(x-(k%2?z:0),y+bh*k/6);c.fill()}else if(b.t==='paper'){c.shadowColor='#0003';c.shadowOffsetY=size*.06;c.shadowBlur=size*.15;c.beginPath();const n=14,j=k=>((k*37)%7)/7*size*.12;for(let k=0;k<=n;k++)c.lineTo(x+bw*k/n,y-j(k));for(let k=0;k<=4;k++)c.lineTo(x+bw+j(k+3),y+bh*k/4);for(let k=n;k>=0;k--)c.lineTo(x+bw*k/n,y+bh+j(k+5));for(let k=4;k>=0;k--)c.lineTo(x-j(k+1),y+bh*k/4);c.fill()}else if(b.t==='band'){c.transform(1,0,-.15,1,0,0);c.fillRect(-tw/2-size*.25,size*.02,tw+size*.5,size*.5)}else if(b.t==='cloud'){const rx=bw/2,ry=bh/2;for(let k=0;k<10;k++){const a=k/10*Math.PI*2;c.beginPath();c.ellipse(Math.cos(a)*rx*.82,Math.sin(a)*ry*.75,ry*.62,ry*.62,0,0,Math.PI*2);c.fill()}c.beginPath();c.ellipse(0,0,rx*.9,ry*.85,0,0,Math.PI*2);c.fill()}else if(b.t==='blob'){c.beginPath();for(let k=0;k<=24;k++){const a=k/24*Math.PI*2,w=1+.06*Math.sin(a*5);c.lineTo(Math.cos(a)*bw*.56*w,Math.sin(a)*bh*.62*w)}c.fill()}else if(b.t==='bubble'){rr(c,x,y,bw,bh,size*.45);c.fill();c.beginPath();c.moveTo(x+bw*.25,y+bh-1);c.lineTo(x+bw*.18,y+bh+size*.45);c.lineTo(x+bw*.4,y+bh-1);c.fill();c.strokeStyle=b.b;c.lineWidth=size*.08;rr(c,x,y,bw,bh,size*.45);c.stroke()}else if(b.t==='banner'){const n=size*.45;c.beginPath();c.moveTo(x-n,y);c.lineTo(x+bw+n,y);c.lineTo(x+bw+n*.4,y+bh/2);c.lineTo(x+bw+n,y+bh);c.lineTo(x-n,y+bh);c.lineTo(x-n*.4,y+bh/2);c.closePath();c.fill()}c.restore()}
@@ -788,7 +803,7 @@ async function paintStampShelf(){
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 const STAMP_SCALE_MAX=100;
 ACT.stampScale=dir=>{const T=curTx();if(T?.stamp){T.s=Math.max(2,Math.min(STAMP_SCALE_MAX,T.s*(+dir>0?1.2:1/1.2)));draw();saveTX()}};
-function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=T.family&&personalFonts.has(T.family)?size+'px '+T.family:txFont(st,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
+function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
 c.scale(fit,fit);
@@ -801,10 +816,10 @@ if(!clean&&!fixed&&!EXP&&T.id===TSEL){c.save();c.strokeStyle='#e0567f';c.lineWid
 function hitTx(q,W,H){for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)return T}return null}
 const curTx=()=>TX.find(t=>t.id===TSEL);
 function txPreviews(){const T=textPanelTarget(),box=$('xgrid');if(!T||!box)return;const sample=([...String(T.text||'Abc').split('\n')[0]].slice(0,6).join(''))||'Abc';box.querySelectorAll('canvas').forEach(cv=>{const i=+cv.dataset.i,c=cv.getContext('2d'),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);const t={family:T.family,text:sample,st:i,x:.5,y:.5,rot:0};let d=drawText(c,t,W,H,40);if(d.w>W*.92||d.h>H*.9){const k=Math.min(W*.92/d.w,H*.9/d.h);c.clearRect(0,0,W,H);c.fillStyle='#eadfe2';c.fillRect(0,0,W,H);drawText(c,t,W,H,40*k)}})}
-let textDraft={text:'',st:1,x:.5,y:.5,s:12,rot:0,family:''};
+let textDraft={text:'',st:0,x:.5,y:.5,s:12,rot:0,family:''};
 function textPanelTarget(){const t=curTx();return t&&!t.stamp?t:textDraft}
-function paintTx(){const el=$('ptext');if(!el)return;const selected=curTx(),T=textPanelTarget(),draft=T===textDraft;stampControls();
-el.innerHTML=`${draft?'':'<div class="row"><b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button></div>'}<label for="xtext">テキスト</label><textarea id="xtext" placeholder="文字を入力" style="min-height:64px">${esc(T.text)}</textarea><label>フォント<select id="userFace"><option value="">デザインの書体</option>${[...personalFonts].map(([key,name])=>`<option value="${key}" ${T.family===key?'selected':''}>${esc(name)}</option>`).join('')}</select></label><label class="pick">＋ フォントを読み込む<input hidden id="uploadFace" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>デザイン（${TS.length}種類）</label><div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px">${TS.map((s,i)=>`<button data-act="xSt" data-id="${i}" style="padding:0;min-height:0;border:2px solid ${i===T.st?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff" aria-label="${esc(s.n)}"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+function paintTx(){const el=$('ptext');if(!el)return;const T=textPanelTarget(),draft=T===textDraft;stampControls();
+el.innerHTML=`${draft?'':'<div class="row"><b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button></div>'}<label for="xtext">テキスト</label><textarea id="xtext" placeholder="文字を入力" style="min-height:64px">${esc(T.text)}</textarea><label>フォント<select id="userFace"><option value="">デザインの書体</option>${[...personalFonts].map(([key,name])=>`<option value="${key}" ${T.family===key?'selected':''}>${esc(name)}</option>`).join('')}</select></label><label class="pick">＋ フォントを読み込む<input hidden id="uploadFace" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>デザイン（${selectableTextStyles.length}種類）</label><div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px">${selectableTextStyles.map(i=>`<button data-act="xSt" data-id="${i}" style="padding:0;min-height:0;border:2px solid ${i===T.st?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff" aria-label="${esc(TS[i].n)}"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
 $('userFace').onchange=e=>{const target=textPanelTarget();target.family=e.target.value;draw();txPreviews();if(target!==textDraft)saveTX()};
 $('uploadFace').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -813,26 +828,28 @@ $('uploadFace').onchange=async e=>{
  document.fonts.add(face);if(TX.includes(T)){T.family=key;saveTX();paintTx();recordPhotoEdit()}else if(draft&&textPanelTarget()===textDraft){textDraft.family=key;paintTx()}photoAssetsChanged()}catch{toast('フォントを読み込み・保存できませんでした')}
 };
 const input=$('xtext');
-const editText=e=>{
- if(e.isComposing)return;
+const editText=()=>{
  let target=textPanelTarget();const value=input.value;
  if(target===textDraft){
   if(!value.trim()){target.text=value;return}
   if(!photoHistory.current)photoHistory.current=capturePhotoEdit();
-  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:target.st,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
+  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:retiredTextStyles.has(target.st)?0:target.st,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
   // Do not replace the textarea while typing; keep keyboard and IME focus.
   const actions=el.querySelectorAll('[data-act="xCenter"],[data-act="xDup"],[data-act="xDel"]');actions.forEach(b=>b.disabled=false);
   if(!el.querySelector('[data-act="xDone"]')){const row=document.createElement('div');row.className='row';row.innerHTML='<b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button>';el.prepend(row)}
-  paintSel();recordPhotoEdit(input);
- }else target.text=value;
- draw();saveTX();clearTimeout(paintTx.t);paintTx.t=setTimeout(txPreviews,250);
+  paintSel();
+ }else{
+  if(target.text===value)return;
+  target.text=value;
+ }
+ recordPhotoEdit(input);draw();saveTX();clearTimeout(paintTx.t);paintTx.t=setTimeout(txPreviews,250);
 };
-input.oninput=editText;input.oncompositionend=editText;
+input.oninput=editText;input.oncompositionend=editText;input.onchange=editText;
 $('xs').oninput=e=>{const target=textPanelTarget();target.s=+e.target.value;$('xsv').textContent=Math.round(target.s);draw();if(target!==textDraft)saveTX()};
 $('xr').oninput=e=>{const target=textPanelTarget();let v=+e.target.value;if(Math.abs(v)<3)v=0;target.rot=v;e.target.value=v;$('xrv').textContent=target.rot+'°';draw();if(target!==textDraft)saveTX()};
 txPreviews()}
-const loadFonts=()=>{try{Promise.all(TS.map(s=>document.fonts.load(txFont(s,40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
-ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:1,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
+const loadFonts=()=>{try{Promise.allSettled(selectableTextStyles.map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
+ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:0,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
 ACT.xSt=i=>{const T=textPanelTarget();if(!T)return;T.st=+i;document.querySelectorAll('#xgrid button').forEach(b=>b.style.borderColor=b.dataset.id===i?'var(--berry)':'transparent');document.fonts?.load(txFont(TS[T.st],40),T.text||'Abc').then(draw).catch(()=>{});draw();if(T!==textDraft)saveTX()};
 ACT.xDelNow=()=>{const T=curTx();if(!T)return;TX=TX.filter(t=>t!==T);TSEL=null;paintTx();draw();saveTX()};
 ACT.xMenu=()=>{if(curTx()?.stamp){ACT.stampFlip();return}goTab('tx');$('photoSettings').scrollTop=0};
