@@ -1,7 +1,8 @@
 // Each frame draws in output pixels; the same renderer also paints its gallery tile.
 const PhotoFrames = (() => {
   const choices = {none:'なし', film:'黒フィルム', inset:'ぼかし背景', glow:'ピンクの光',
-    instant:'クリップ付きポラロイド', video:'レトロビデオ', scrap:'スクラップブック', chalk:'白チョーク'};
+    instant:'クリップ付きポラロイド', video:'レトロビデオ', scrap:'スクラップブック', chalk:'白チョーク',
+    love:'ピンクハート', vintage:'ヴィンテージプリント', moment:'The Moment.', feather:'白い羽根', journal:'Squishy Jornal'};
   const blur = document.createElement('canvas');
   const grain = document.createElement('canvas');
   grain.width = grain.height = 96;
@@ -15,7 +16,7 @@ const PhotoFrames = (() => {
   gc.putImageData(noise,0,0);
 
   function pose(id,w,h) {
-    const options = {chalk:[.5,.5,.79,.065],film:[.5,.5,.79,0], inset:[.5,.5,.82,0],
+    const options = {love:[.5,.51,.78,0],vintage:[.5,.5,.78,-.024],moment:[.5,.425,.66,0],chalk:[.5,.5,.79,.065],film:[.5,.5,.79,0], inset:[.5,.5,.82,0],
       instant:[.5,.46,.76,-.052], scrap:[.37,.51,.57,-.067]};
     const [x,y,k,a]=options[id]||[.5,.5,1,0];
     return new DOMMatrix().translate(x*w,y*h).rotate(a*180/Math.PI).scale(k).translate(-w/2,-h/2);
@@ -84,10 +85,89 @@ const PhotoFrames = (() => {
     c.beginPath();c.moveTo(-.008,-.007);c.lineTo(-.008,-.003);c.moveTo(.007,-.007);c.lineTo(.007,-.003);c.moveTo(-.011,.002);c.quadraticCurveTo(0,.014,.011,.001);c.stroke();c.restore();
     c.restore();
   }
+  function mountedPrint(c,src,id,w,h,m) {
+    c.save();c.setTransform(pose(id,w,h));
+    const rim=m*.026;
+    c.shadowColor='#57494248';c.shadowBlur=m*.016;c.shadowOffsetY=m*.008;
+    c.fillStyle='#fcfaf5';c.fillRect(-rim,-rim,w+2*rim,h+2*rim);
+    c.shadowColor='transparent';c.drawImage(src,0,0,w,h);c.restore();
+  }
+  function lovePrint(c,src,w,h,m){
+    paper(c,0,0,w,h,'#fffcfa');mountedPrint(c,src,'love',w,h,m);
+    c.save();c.scale(w,h);c.beginPath();c.moveTo(.36,.86);
+    c.bezierCurveTo(.23,.65,-.13,.36,.10,.19);c.bezierCurveTo(.24,.085,.44,.19,.51,.32);
+    c.bezierCurveTo(.64,.16,.92,.14,.986,.28);c.bezierCurveTo(1.13,.49,.67,.71,.32,.87);
+    c.lineCap='round';c.lineWidth=.02;c.strokeStyle='#efa2cbcb';c.stroke();
+    c.translate(.76,.83);c.rotate(-.09);c.fillStyle='#f6ece7dd';c.fillRect(-.148,-.052,.296,.103);
+    c.scale(1,w/h);c.fillStyle='#725e65';c.textAlign='center';c.font='italic .065px Georgia,serif';c.fillText('Love.',0,.018);c.restore();
+  }
+  let distressedEdge;
+  function vintagePrint(c,src,w,h,m){
+    paper(c,0,0,w,h,'#f6f2ed');
+    if(!distressedEdge){
+      distressedEdge=document.createElement('canvas');distressedEdge.width=distressedEdge.height=512;
+      const ctx=distressedEdge.getContext('2d'),pixels=ctx.createImageData(512,512);let seed=7653;
+      for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+        const distance=Math.min(x,y,511-x,511-y);if(distance>19)continue;
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const i=4*(y*512+x);pixels.data.set([251,248,238,Math.round(235*Math.exp(-distance/4.8)*(seed/4294967296))],i);
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    for(const [dy,tilt,offset] of [[-.84,.03,.045],[.84,.035,-.04],[0,0,0]]){
+      c.save();c.translate(w*offset,h*dy);c.translate(w/2,h/2);c.rotate(tilt-.024);c.scale(.78,.78);c.translate(-w/2,-h/2);
+      c.shadowColor='#5a504844';c.shadowBlur=m*.012;c.shadowOffsetY=m*.007;
+      c.fillStyle='#fffdf9';c.fillRect(-m*.027,-m*.027,w+m*.054,h+m*.054);c.shadowColor='transparent';
+      c.drawImage(src,0,0,w,h);c.drawImage(distressedEdge,0,0,w,h);c.restore();
+    }
+  }
+  function momentPrint(c,src,w,h,m){
+    const tint=c.createLinearGradient(0,0,w*.35,h);tint.addColorStop(0,'#f6f2e9');tint.addColorStop(.33,'#e6e0d6');tint.addColorStop(.51,'#f9f5ee');tint.addColorStop(.82,'#ece6dc');tint.addColorStop(1,'#f6f3ed');
+    paper(c,0,0,w,h,tint);mountedPrint(c,src,'moment',w,h,m);
+    c.save();c.translate(w*.50,h*.08);c.rotate(.025);c.globalAlpha=.83;paper(c,-w*.122,-m*.024,w*.244,m*.057,'#e5dfd3');c.restore();
+    c.textAlign='center';c.fillStyle='#665d55';c.font='italic bold '+m*.045+'px Georgia,serif';
+    c.fillText('The Moment.',w*.5,h*.884);c.font=m*.016+'px Georgia,serif';c.fillText('A little memory, kept on paper.',w*.5,h*.923);
+  }
+  function feather(c,x,y,length,angle){
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(length,length);
+    c.beginPath();c.moveTo(0,0);c.bezierCurveTo(.22,-.13,.7,-.12,1,-.24);c.bezierCurveTo(.83,.01,.42,.18,0,0);
+    c.fillStyle='#fffdf430';c.fill();c.strokeStyle='#fffdf4bf';c.lineWidth=.006;c.stroke();
+    for(let i=1;i<46;i++){
+      const t=i/47,mid=-.24*t*t,amp=Math.sin(t*Math.PI)*(.10+.02*Math.sin(i*2.3));
+      c.beginPath();c.moveTo(t,mid);c.quadraticCurveTo(t+.024,mid-amp*.7,t+.07*(1-t),mid-amp);c.moveTo(t,mid);
+      c.quadraticCurveTo(t+.044,mid+amp*.5,t+.10*(1-t),mid+amp*1.12);c.lineWidth=.0035;c.stroke();
+    }
+    c.beginPath();c.moveTo(-.09,.006);c.quadraticCurveTo(.48,.015,1,-.24);c.lineWidth=.008;c.stroke();c.restore();
+  }
+  function featherFrame(c,src,w,h,m){
+    c.drawImage(src,0,0,w,h);c.strokeStyle='#fffdf2';c.lineWidth=m*.003;
+    for(const a of [-.017,.011]){
+      c.save();c.translate(w*.5,h*.5);c.rotate(a);c.strokeRect(-w*.444,-h*.445,w*.888,h*.89);c.restore();
+    }
+    feather(c,-.025*w,.20*h,.22*m,-.32);feather(c,.98*w,.29*h,.24*m,-2.23);
+    feather(c,.15*w,.965*h,.31*m,-.37);
+    for(const [x,y,r] of [[.08,.057,.019],[.93,.064,.024],[.05,.93,.021],[.94,.70,.014]])spark(c,w*x,h*y,m*r);
+  }
+  function journalFrame(c,src,w,h,m){
+    c.drawImage(src,0,0,w,h);c.save();c.strokeStyle=c.fillStyle='#fffdf5';c.lineCap='round';c.lineJoin='round';c.shadowColor='#34313980';c.shadowBlur=m*.005;
+    c.translate(w*.053,h*.09);c.rotate(-.13);c.scale(m,m);c.lineWidth=.003;
+    for(const delta of [0,.012]){
+      c.beginPath();c.moveTo(-.015,.23+delta);c.quadraticCurveTo(.035,.193+delta,.047,.161+delta);
+      c.bezierCurveTo(.014,.022+delta,.096,-.053+delta,.18,-.04+delta);
+      c.moveTo(.327,.03+delta);c.bezierCurveTo(.38,.053+delta,.405,.025+delta,.443,.044+delta);c.stroke();
+    }
+    for(let i=0;i<7;i++){const a=-1.9+i*.24;c.beginPath();c.moveTo(.202+.08*Math.cos(a),.025+.073*Math.sin(a));c.lineTo(.202+.103*Math.cos(a),.025+.098*Math.sin(a));c.stroke()}
+    c.font='bold .049px "Trebuchet MS",sans-serif';c.fillText('Squishy',.077,.075);c.fillText('Jornal',.105,.132);c.restore();
+    c.save();c.translate(w*.72,h*.91);c.rotate(-.13);c.strokeStyle='#fffdf3';c.lineWidth=m*.0027;
+    for(const offset of [0,.014*m]){c.beginPath();c.moveTo(-.20*w,-.017*m+offset);c.lineTo(-.197*w,offset);c.lineTo(.194*w,offset);c.lineTo(.196*w,-.025*m+offset);c.stroke()}c.restore();
+  }
   function render(c,src,id) {
     const w=c.canvas.width,h=c.canvas.height,m=Math.min(w,h);
     c.save();
-    if(id==='chalk'){
+    const prints={love:lovePrint,vintage:vintagePrint,moment:momentPrint,feather:featherFrame,journal:journalFrame};
+    if(Object.hasOwn(prints,id)){
+      prints[id](c,src,w,h,m);
+    }else if(id==='chalk'){
       chalkFrame(c,src,w,h);
     }else if(id==='film'){
       c.fillStyle='#1c1918';c.fillRect(0,0,w,h);
