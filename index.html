@@ -93,7 +93,14 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px;object-fit:contain}
 .panda-delivery .panda-cloud img.panda-stacked-outline{filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455);-webkit-filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455)}
-</style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
+</style><link rel="stylesheet" href="panda/delivery.css?v=inline1"><style>
+/* Keep cloud artwork behind its contents so the curved top cannot clip icons. */
+.panda-delivery .panda-clouds{gap:clamp(3px,1.1vw,9px)}
+.panda-delivery .panda-cloud{position:relative;isolation:isolate;min-height:100px;padding:17px 1px 7px;background:transparent;mask:none;-webkit-mask:none;box-shadow:none}
+.panda-delivery .panda-cloud::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#fffcf2,#fbf4e4);mask:url("panda/cloud-card.svg") center / 100% 100% no-repeat;-webkit-mask:url("panda/cloud-card.svg") center / 100% 100% no-repeat}
+.panda-delivery .panda-cloud[aria-pressed=true],.panda-delivery .panda-cloud:focus-visible{background:transparent}
+.panda-delivery .panda-cloud[aria-pressed=true]::before,.panda-delivery .panda-cloud:focus-visible::before{background:#dce7bd}
+</style></head><body>
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
@@ -2483,7 +2490,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893887';
+const BUILD='1796893888';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
