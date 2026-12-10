@@ -1,7 +1,7 @@
 // Each frame draws in output pixels; the same renderer also paints its gallery tile.
 const PhotoFrames = (() => {
   const choices = {none:'なし', film:'黒フィルム', inset:'ぼかし背景', glow:'ピンクの光',
-    instant:'クリップ付きポラロイド', video:'レトロビデオ', scrap:'スクラップブック'};
+    instant:'クリップ付きポラロイド', video:'レトロビデオ', scrap:'スクラップブック', chalk:'白チョーク'};
   const blur = document.createElement('canvas');
   const grain = document.createElement('canvas');
   grain.width = grain.height = 96;
@@ -15,7 +15,7 @@ const PhotoFrames = (() => {
   gc.putImageData(noise,0,0);
 
   function pose(id,w,h) {
-    const options = {film:[.5,.5,.79,0], inset:[.5,.5,.82,0],
+    const options = {chalk:[.5,.5,.79,.065],film:[.5,.5,.79,0], inset:[.5,.5,.82,0],
       instant:[.5,.46,.76,-.052], scrap:[.37,.51,.57,-.067]};
     const [x,y,k,a]=options[id]||[.5,.5,1,0];
     return new DOMMatrix().translate(x*w,y*h).rotate(a*180/Math.PI).scale(k).translate(-w/2,-h/2);
@@ -44,10 +44,52 @@ const PhotoFrames = (() => {
     c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r*.75,y);
     c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r*.75,y);c.quadraticCurveTo(x,y,x,y-r);c.fill();
   }
+  function chalkFrame(c,src,w,h) {
+    const m=Math.min(w,h);
+    blurred(c,src,w,h);
+    c.save();c.setTransform(pose('chalk',w,h));c.drawImage(src,0,0,w,h);
+    c.lineJoin='round';c.lineCap='round';
+    let state=347;
+    const jitter=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296};
+    function pencil(points,width=.0024){
+      for(let pass=0;pass<3;pass++){
+        c.beginPath();c.moveTo(...points[0]);
+        for(let i=1;i<points.length;i++){
+          const [x,y]=points[i-1],[ex,ey]=points[i];
+          const steps=Math.max(1,Math.ceil(Math.hypot(ex-x,ey-y)/(m*.008)));
+          for(let j=1;j<=steps;j++)c.lineTo(x+(ex-x)*j/steps+(jitter()-.5)*m*.0028,y+(ey-y)*j/steps+(jitter()-.5)*m*.0028);
+        }
+        c.lineWidth=width*m*(pass===0?.75:.48);c.strokeStyle=pass===0?'#fff9eede':'#fffdf4a8';c.stroke();
+      }
+    }
+    function star(x,y,r){
+      const points=Array.from({length:6},(_,i)=>[x+Math.sin(i*4*Math.PI/5)*r,y-Math.cos(i*4*Math.PI/5)*r]);
+      pencil(points,.002);
+    }
+    pencil([[0,0],[w,0],[w,h],[0,h],[0,-.007*m]]);
+    c.save();c.translate(w/2,h/2);c.rotate(-.049);c.translate(-w/2,-h/2);
+    pencil([[-.002*w,.004*h],[.995*w,.002*h],[1.001*w,1.005*h],[.002*w,.998*h],[-.002*w,.004*h]]);c.restore();
+    const x=.83*w,y=-.032*m;
+    pencil([[x+.135*m,y-.083*m],[x,y],[x+.009*m,y-.019*m],[x+.021*m,y-.002*m],[x,y]]);
+    for(const [sx,sy,r] of [[.92,-.034,.015],[.79,-.094,.009],[.97,-.072,.008],[-.025,.79,.015],[.24,1.037,.008]])
+      star(sx*w,sy*h,r*m);
+    c.save();c.translate(.073*w,.997*h);c.rotate(.48);
+    for(let k=0;k<2;k++){
+      const pts=Array.from({length:55},(_,i)=>{const a=i*Math.PI*2/54;return [(.012*Math.cos(a)+.008*k)*m,.085*Math.sin(a)*m]});
+      pencil(pts,.002);
+    }
+    c.restore();c.fillStyle='#fffaf0';c.font='italic '+m*.033+'px cursive';c.textAlign='right';c.fillText('nice day',.906*w,h+.046*m);
+    c.save();c.translate(.95*w,h+.036*m);c.scale(m,m);c.strokeStyle='#fffaf0';c.lineWidth=.002;
+    c.beginPath();c.ellipse(0,0,.022,.017,-.1,0,2*Math.PI);c.stroke();
+    c.beginPath();c.moveTo(-.008,-.007);c.lineTo(-.008,-.003);c.moveTo(.007,-.007);c.lineTo(.007,-.003);c.moveTo(-.011,.002);c.quadraticCurveTo(0,.014,.011,.001);c.stroke();c.restore();
+    c.restore();
+  }
   function render(c,src,id) {
     const w=c.canvas.width,h=c.canvas.height,m=Math.min(w,h);
     c.save();
-    if(id==='film'){
+    if(id==='chalk'){
+      chalkFrame(c,src,w,h);
+    }else if(id==='film'){
       c.fillStyle='#1c1918';c.fillRect(0,0,w,h);
       for(const shift of [-.82,0,.82])c.drawImage(src,.105*w,(.105+shift)*h,.79*w,.79*h);
       for(const side of [.036,.932])for(let j=0;j<12;j++){
