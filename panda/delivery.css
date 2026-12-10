@@ -39,11 +39,27 @@
     75% {transform:translate(0,-1px) rotate(.7deg)}
   }
 }
-.panda-clouds {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(3px,1.5vw,12px);filter:drop-shadow(0 2px 2px #76654230)}
-.panda-delivery .panda-cloud {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:86px;padding:8px 1px 4px;font:inherit;font-weight:700;font-size:clamp(12px,3.25vw,16px);color:#594932;background:linear-gradient(#fffcf2,#fbf4e4);border:0;mask:url(cloud-card.svg) center / 100% 100% no-repeat;-webkit-mask:url(cloud-card.svg) center / 100% 100% no-repeat}
-.panda-cloud img {width:32px;height:26px;object-fit:contain}
+.panda-clouds {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(3px,1.1vw,9px);
+  filter:drop-shadow(0 3px 3px #a0786129);
+}
+.panda-delivery .panda-cloud {
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;min-height:clamp(106px,27vw,126px);
+  padding:18px clamp(4px,1.1vw,8px) 11px;
+  font:inherit;font-weight:700;font-size:clamp(11px,3.25vw,16px);line-height:1.28;
+  color:#594932;background:transparent;border:0;box-shadow:none;
+}
+/* Mask the artwork independently so the rounded outline never clips the contents. */
+.panda-delivery .panda-cloud::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(165deg,#fffdf5 20%,#fcf5e8 72%,#f5e4d9);
+  -webkit-mask:url(cloud-card.svg?v=e) center / 100% 100% no-repeat;
+  mask:url(cloud-card.svg?v=e) center / 100% 100% no-repeat;
+}
+.panda-cloud img {width:clamp(30px,8.2vw,38px);height:clamp(26px,7vw,32px);object-fit:contain}
 .panda-cloud strong {font-size:1.25em}
-.panda-delivery .panda-cloud[aria-pressed=true],.panda-delivery .panda-cloud:focus-visible {background:#dce7bd}
+.panda-delivery .panda-cloud[aria-pressed=true]::before {background:linear-gradient(#f3f5e6,#dce7bd)}
 .panda-delivery .packet-summary {
   display:grid;grid-template-columns:56px minmax(0,1fr) 4.25em;align-items:center;
   justify-content:stretch;justify-items:stretch;gap:10px;width:100%;box-sizing:border-box;

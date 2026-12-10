@@ -93,15 +93,9 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px;object-fit:contain}
 .panda-delivery .panda-cloud img.panda-stacked-outline{filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455);-webkit-filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455)}
-</style><link rel="stylesheet" href="panda/delivery.css?v=inline1"><style>
+</style><link rel="stylesheet" href="panda/delivery.css?v=cloud-e"><style>
 .panda-delivery .panda-manifest-card #pandaBox{margin:0 0 8px;padding:0;border:0;background:transparent;box-shadow:none}.panda-delivery .panda-manifest-card #pandaBox summary{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;box-sizing:border-box;padding:10px 28px;background:#e0e8d3;border-radius:12px;color:#566348;font-size:14px;font-weight:700;list-style:none;text-align:center}.panda-manifest-card #pandaBox summary::-webkit-details-marker{display:none}.manifest-import-icon{display:inline-flex;flex:none}.manifest-chevron{position:absolute;right:13px;width:7px;height:7px;border-right:2px solid #788962;border-bottom:2px solid #788962;transform:rotate(45deg);margin-top:-4px}.panda-manifest-card #pandaBox details[open]>summary .manifest-chevron{transform:rotate(225deg);margin-top:4px}.panda-delivery .panda-manifest-card #pandaBox details[open]>summary{margin-bottom:10px}.panda-delivery .panda-manifest-card .manifest-scan{min-height:44px;background:#f3d4df;color:#956879;font-size:14px;border:0}
 .panda-script-title{font-family:"Dancing Script",cursive!important;font-weight:700!important;font-size:clamp(25px,7.4vw,37px)!important;line-height:1.18!important;letter-spacing:0!important;color:#906c54!important;white-space:nowrap;min-width:0}
- /* Keep cloud artwork behind its contents so the curved top cannot clip icons. */
-.panda-delivery .panda-clouds{gap:clamp(3px,1.1vw,9px)}
-.panda-delivery .panda-cloud{position:relative;isolation:isolate;min-height:100px;padding:17px 1px 7px;background:transparent;mask:none;-webkit-mask:none;box-shadow:none}
-.panda-delivery .panda-cloud::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#fffcf2,#fbf4e4);mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20110%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M24%2037%20C22%2024%2035%2017%2049%2019%20C54%207%2068%204%2081%2012%20C89%201%20107%203%20117%2015%20C132%2010%20145%2019%20148%2032%20C164%2030%20175%2041%20173%2056%20C182%2065%20179%2079%20171%2085%20C177%2096%20163%20107%20148%20106%20C137%20110%20123%20109%20111%20108%20L63%20108%20C50%20109%2038%20109%2029%20106%20C10%20107%200%2094%207%2083%20C-1%2073%201%2061%209%2054%20C7%2044%2014%2038%2024%2037%20Z%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20110%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M24%2037%20C22%2024%2035%2017%2049%2019%20C54%207%2068%204%2081%2012%20C89%201%20107%203%20117%2015%20C132%2010%20145%2019%20148%2032%20C164%2030%20175%2041%20173%2056%20C182%2065%20179%2079%20171%2085%20C177%2096%20163%20107%20148%20106%20C137%20110%20123%20109%20111%20108%20L63%20108%20C50%20109%2038%20109%2029%20106%20C10%20107%200%2094%207%2083%20C-1%2073%201%2061%209%2054%20C7%2044%2014%2038%2024%2037%20Z%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat}
-.panda-delivery .panda-cloud[aria-pressed=true],.panda-delivery .panda-cloud:focus-visible{background:transparent}
-.panda-delivery .panda-cloud[aria-pressed=true]::before,.panda-delivery .panda-cloud:focus-visible::before{background:#dce7bd}
 </style></head><body>
 <main>
 <style>
@@ -2629,7 +2623,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796893901';
+const BUILD='1796924890';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
