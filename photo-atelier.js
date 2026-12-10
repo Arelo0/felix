@@ -589,7 +589,33 @@ AFTER.photo=()=>{
  if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(e.type==='input')recordPhotoEdit(t);else{recordPhotoEdit(t);photoHistory.group=null}if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};sec.addEventListener('input',e=>{if(e.target.matches('#szr,#xs,#xr'))recordPhotoEdit(e.target)});
  sec.addEventListener('change',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
  sec.addEventListener('focusout',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
- bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
+ bindPhotoDrop();bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
+function bindPhotoDrop(){
+ const preview=$('cv').closest('.psticky');
+ preview.ondragover=e=>{
+  const transfer=e.dataTransfer;
+  if(!transfer?.types.includes('Files')&&!Array.from(transfer?.items||[]).some(item=>item.kind==='file'))return;
+  e.preventDefault();
+  transfer.dropEffect='copy';
+ };
+ preview.ondrop=e=>{
+  const transfer=e.dataTransfer;
+  if(!transfer)return;
+  const dropped=Array.from(transfer.files);
+  if(!dropped.length){
+   for(const item of Array.from(transfer.items||[])){
+    const file=item.kind==='file'?item.getAsFile():null;
+    if(file)dropped.push(file);
+   }
+  }
+  if(!dropped.length&&!transfer.types.includes('Files'))return;
+  e.preventDefault();
+  const files=dropped.filter(file=>!file.type||file.type.startsWith('image/'));
+  if(!files.length)return toast('画像ファイルをドロップしてね');
+  if(PH.length>=12)return toast('最大12枚までです');
+  void addPhotos(files);
+ };
+}
 async function addPhotos(files){
  const session=photoHistory.session,added=[];
  for(const file of [...files].slice(0,12-PH.length)){

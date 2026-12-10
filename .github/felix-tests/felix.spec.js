@@ -169,6 +169,25 @@ async function preparePhotoExport(page, count) {
   await page.locator('#p_fmt').selectOption('image/png');
 }
 
+test('dropping an image on the preview adds it to Photo Atelier', async ({ page }) => {
+  await openFelix(page, 'photo');
+  const sample = new PNG({ width: 8, height: 8 });
+  sample.data.fill(255);
+  const buffer = [...PNG.sync.write(sample)];
+  const canvas = page.locator('#cv');
+  const accepted = await canvas.evaluate((el, bytes) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([new Uint8Array(bytes)], 'photo.png', { type: 'image/png' }));
+    const dragover = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true });
+    el.dispatchEvent(dragover);
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    return dragover.defaultPrevented;
+  }, buffer);
+  expect(accepted).toBe(true);
+  await expect(page.locator('#pstat')).toContainText('写真 1/1枠');
+  await expect(page.locator('#pSave')).toBeEnabled();
+});
+
 test('stamp sliders follow the selection and apply size and angle changes', async ({ page }) => {
   await preparePhotoExport(page, 1);
   await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
