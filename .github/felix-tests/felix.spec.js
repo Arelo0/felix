@@ -87,6 +87,7 @@ test('Panda links the packet and its purchase to the same international box', as
     shots: [],
   };
   await openFelix(page, 'setup');
+  await page.locator('.fs-details summary').filter({hasText: 'Backup Journal'}).click();
   const backup = JSON.stringify({
     felix: 2,
     lens: [purchase],
@@ -459,4 +460,41 @@ test('Photo Atelier exports independent outline, shadow and glow settings', asyn
     await toggle.uncheck();
     expect(countColor(await exportPhoto(page), matches), name).toBe(0);
   }
+});
+
+test('My Settings keeps its frames and storage status visible across open and closed panels', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFelix(page, 'setup');
+  const panels = page.locator('.fs-details');
+  await expect(panels).toHaveCount(4);
+  await expect(page.locator('#stInfo')).toContainText('資料館');
+  const initial = panels.nth(0);
+  const frame = initial.locator('summary');
+  const bounds = await frame.boundingBox();
+  await frame.click();
+  await expect(initial.locator('#sk')).toBeVisible();
+  expect(await frame.boundingBox()).toEqual(bounds);
+  await initial.locator('#sk').fill('512');
+  await initial.locator('[data-act=saveSet]').click();
+  const ai = panels.nth(1);
+  await ai.locator('summary').click();
+  await ai.locator('#akp').selectOption('custom');
+  await expect(ai.locator('#akb')).toBeVisible();
+  const backup = panels.nth(2);
+  await backup.locator('summary').click();
+  await expect(backup.locator('[data-act=bkSave]')).toBeVisible();
+  await expect(backup.locator('#rsText')).toBeVisible();
+  await backup.locator('#rsText').fill('draft');
+  await backup.locator('summary').click();
+  await expect(backup.locator('#rsText')).toBeHidden();
+  await backup.locator('summary').click();
+  await expect(backup.locator('#rsText')).toHaveValue('draft');
+  await expect(page.locator('#stInfo')).toBeVisible();
+  expect(await page.locator('.fs-footer').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(390);
+  await page.reload();
+  await page.locator('.fs-details summary').first().click();
+  await expect(page.locator('#sk')).toHaveValue('512');
+  await openFelix(page, 'pkg');
+  await expect(page.locator('html')).not.toHaveClass(/fs-settings-page/);
+  await expect(page.locator('.fs-study')).toHaveCount(0);
 });
