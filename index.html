@@ -94,14 +94,13 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 .photo-studio nav{position:relative}
 .photo-studio #view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:clip}
 .photo-studio .psticky{position:relative;flex:none;margin:0;z-index:1}
-#photoDrawer{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--card)}
-#photoDrawerToggle{flex:none;min-height:30px;padding:3px 12px;gap:8px;background:var(--card);color:var(--ink);font-size:13px}
-#photoDrawerToggle::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(2px) rotate(-45deg)}
-#photoDrawerToggle[aria-expanded=true]::before{transform:translateY(-2px) rotate(135deg)}
-.photo-studio #view:has(#photoDrawerToggle[aria-expanded=true]) #cv{max-height:20dvh}
-@media(max-height:580px) and (orientation:landscape){
- .photo-studio #view:has(#photoDrawerToggle[aria-expanded=true]){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
-}
+#drawerSlot{flex:1;min-height:0;position:relative;z-index:9}
+.photo-studio #view{position:relative;isolation:isolate}
+#photoDrawer{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--card);transition:top .2s ease-out,left .2s ease-out}
+#photoDrawer[data-open=true]{top:var(--sheet-top,0px);left:var(--sheet-left,0px);box-shadow:0 -5px 22px #73504c30}
+#photoDrawerToggle{flex:none;min-height:27px;padding:4px 12px;display:grid;place-items:center;background:var(--card);touch-action:none}
+#photoDrawerToggle::before{content:"";width:38px;height:5px;border-radius:8px;background:#b9959e}
+@media(prefers-reduced-motion:reduce){#photoDrawer{transition:none}}
 #photoSettings{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding:4px}
 #photoSettings .card{margin:0 0 6px}
 #photoSettings #stampGroup{position:sticky;top:-1px;z-index:1;background:var(--card)}
@@ -1282,22 +1281,54 @@ const tplSvg=t=>{const[a,b]=P.ratio.split(':').map(Number),W=60,H=Math.round(60*
 const rng=(k,l,min,max,st,u='%')=>`<label class="rv" for="p_${k}">${l}<span id="pv_${k}" data-for="p_${k}" class="numtap">${P[k]}${u}</span></label><input type="range" id="p_${k}" data-p="${k}" data-u="${u}" min="${min}" max="${max}" step="${st}" value="${P[k]}">`;
 const swatch=(k,list)=>`<div class="sw">${list.map(cl=>`<button data-act="pSw" data-id="${k}|${cl}" class="${P[k].toLowerCase()===cl?'on':''}" style="background:${cl}" aria-label="${cl}"></button>`).join('')}<input type="color" data-p="${k}" value="${P[k]}" aria-label="色を選ぶ"></div>`;
 V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1"></small><button class="pri" id="pSave" data-act="pSave" style="flex:none;min-height:40px">保存 ♡</button></div><div class="ptabs"><button data-act="pTab" data-id="ph" class="${PT==='ph'?'on':''}">写真</button><button data-act="pTab" data-id="lay" class="${PT==='lay'?'on':''}">レイアウト</button><button data-act="pTab" data-id="adj" class="${PT==='adj'?'on':''}">フィルター</button><button data-act="pTab" data-id="erase" class="${PT==='erase'?'on':''}">消しゴム</button><button data-act="pTab" data-id="tx" class="${PT==='tx'?'on':''}">文字</button><button data-act="pTab" data-id="stamps" class="${PT==='stamps'?'on':''}">スタンプ</button><button data-act="pTab" data-id="num" class="${PT==='num'?'on':''}">番号</button><button data-act="pTab" data-id="des" class="${PT==='des'?'on':''}">デザイン</button></div></section>
-<div id="photoDrawer"><button type="button" id="photoDrawerToggle" aria-expanded="false" aria-controls="photoSettings">設定を広げる</button><div id="photoSettings" role="region" aria-label="写真の編集設定"><div id="pout" class="card" hidden><p class="mute">うまく保存できない時は、下の画像を長押し →「"写真"に保存」</p><img id="poutimg" alt="完成したコラージュ"></div>
+<div id="drawerSlot"><div id="photoDrawer"><button type="button" id="photoDrawerToggle" aria-expanded="false" aria-controls="photoSettings" aria-label="設定欄を広げる"></button><div id="photoSettings" role="region" aria-label="写真の編集設定"><div id="pout" class="card" hidden><p class="mute">うまく保存できない時は、下の画像を長押し →「"写真"に保存」</p><img id="poutimg" alt="完成したコラージュ"></div>
 <section class="card" data-tab="ph" ${PT==='ph'?'':'hidden'}><div class="row"><label class="pick" style="margin:0">＋ 写真を追加<input type="file" id="pfiles" accept="image/*" multiple hidden></label>${PH.length?`<button class="ghost" style="flex:0 0 auto" data-act="pClear">全部外す</button>`:''}</div><div class="pthumbs" id="pthumbs"></div><small>最大12枚。← で順番を入れ替え、× で外します。</small><div id="psel" class="fxp"></div><small>タップ：写真を選ぶ（回転・サイズ・入れ替え）／ ドラッグ：位置調整 ／ 長押し→ドラッグ：入れ替え ／ 2本指：拡大縮小 ／ 空き枠タップ：写真を追加</small></section>
 <section class="card" data-tab="lay" ${PT==='lay'?'':'hidden'}><h2>比率</h2><div class="chips" id="pratio">${RATIOS.map(r=>{const[a,b]=r.split(':').map(Number),k=22/Math.max(a,b);return `<button class="chip ${P.ratio===r?'on':''}" data-act="pRatio" data-id="${r}"><i style="width:${Math.round(a*k)}px;height:${Math.round(b*k)}px"></i>${r}</button>`}).join('')}</div><div class="row"><h2 style="margin:10px 0 0">レイアウト</h2><select id="p_cells" data-p="cells" style="flex:0 0 auto;width:auto" aria-label="枠の数"><option value="auto">枠：写真の枚数</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${String(P.cells)===String(i+1)?'selected':''}>枠：${i+1}</option>`).join('')}</select></div><div class="tg" id="ptg"></div></section>
 <section class="card" data-tab="adj" ${PT==='adj'?'':'hidden'}><h2>フィルター</h2><div id="lookShelf" style="display:flex;overflow-x:auto;gap:6px">${photoLooks.map(([name],i)=>`<button class="chip" data-act="photoLook" data-id="${i}" style="display:grid;flex:none;justify-items:center"><canvas width="80" height="52" style="width:66px;border-radius:7px"></canvas>${name}</button>`).join('')}</div>${rng('mix','フィルターの強さ',0,100,1)}<h2>写真の調整</h2><small>iPhoneの写真編集のように、全部の写真にまとめて反映されます</small>${rng('exp','露出',-100,100,1,'')}${rng('bri','明るさ',-100,100,1,'')}${rng('con','コントラスト',-100,100,1,'')}${rng('hil','ハイライト',-100,100,1,'')}${rng('sha','シャドウ',-100,100,1,'')}${rng('sat','彩度',-100,100,1,'')}${rng('warm','暖かみ',-100,100,1,'')}<button class="ghost wide" data-act="adjReset" style="margin-top:12px">調整をリセット</button></section>
 <section class="card" data-tab="erase" ${PT==='erase'?'':'hidden'}><h2>消しゴム</h2><small>上の写真をタップすると補修画面が開きます。そこで消したい部分をなぞって「適用」を押してください。</small><div id="eraseList" class="pthumbs"></div></section>
 <section class="card" data-tab="tx" ${PT==='tx'?'':'hidden'}><div id="ptext"></div></section>
 <section class="card" data-tab="stamps" ${PT==='stamps'?'':'hidden'}><div id="stampGroup" role="group" aria-label="スタンプのシリーズ">${stampSeries.map(([name],i)=>`<button type="button" data-series="${i}" aria-pressed="${i===stampGroup}">${esc(name)}</button>`).join('')}</div><div id="stampTools"></div><div id="stampGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;"></div></section><section class="card" data-tab="num" ${PT==='num'?'':'hidden'}><h2>番号</h2><label class="inl"><input type="checkbox" data-p="nums" ${P.nums?'checked':''}> 左上に番号をつける</label><div class="g2"><div><label for="p_start">開始番号</label><input type="number" id="p_start" data-p="start" min="0" max="999" value="${P.start}" inputmode="numeric"></div><div><label for="p_nstyle">スタイル</label><select id="p_nstyle" data-p="nstyle"><option value="cute" ${P.nstyle==='cute'?'selected':''}>手書き風・二重縁</option><option value="circle" ${P.nstyle==='circle'?'selected':''}>まる</option><option value="plain" ${P.nstyle==='plain'?'selected':''}>シンプル</option></select></div></div><label>番号の色</label>${swatch('ncol',NCOLS)}${rng('nsize','番号の大きさ',8,34,1)}</section>
-<section class="card" data-tab="des" ${PT==='des'?'':'hidden'}><h2>間隔・デザイン</h2>${rng('gap','写真同士の間隔',0,6,.5)}${rng('outer','外側の余白',0,8,.5)}${rng('round','写真の角丸',0,50,1)}<label>背景色</label>${swatch('bg',BGS)}<div class="g2"><div><label for="p_fit">写真の収め方</label><select id="p_fit" data-p="fit"><option value="cover" ${P.fit==='cover'?'selected':''}>枠いっぱい</option><option value="contain" ${P.fit==='contain'?'selected':''}>全体を残す</option></select></div><div><label for="p_size">出力サイズ</label><select id="p_size" data-p="size">${[1200,1600,2000,800].map(s=>`<option ${+P.size===s?'selected':''}>${s}</option>`).join('')}</select></div></div><label for="p_logo">ショップ名・ロゴ（任意）</label><input id="p_logo" data-p="logo" maxlength="40" value="${esc(P.logo)}" placeholder="ショップ名"><label for="p_fmt">形式</label><select id="p_fmt" data-p="fmt"><option value="image/jpeg" ${P.fmt==='image/jpeg'?'selected':''}>JPEG</option><option value="image/png" ${P.fmt==='image/png'?'selected':''}>PNG</option></select><button class="ghost wide" data-act="pReset" style="margin-top:12px">デザインを初期設定に戻す</button></section></div></div>`;
-function setDrawerExpanded(expanded){
- const button=$('photoDrawerToggle');
- if(!button||button.getAttribute('aria-expanded')===String(expanded))return;
- button.setAttribute('aria-expanded',String(expanded));
- button.textContent=expanded?'写真を大きく表示':'設定を広げる';
- requestAnimationFrame(posHandles);
+<section class="card" data-tab="des" ${PT==='des'?'':'hidden'}><h2>間隔・デザイン</h2>${rng('gap','写真同士の間隔',0,6,.5)}${rng('outer','外側の余白',0,8,.5)}${rng('round','写真の角丸',0,50,1)}<label>背景色</label>${swatch('bg',BGS)}<div class="g2"><div><label for="p_fit">写真の収め方</label><select id="p_fit" data-p="fit"><option value="cover" ${P.fit==='cover'?'selected':''}>枠いっぱい</option><option value="contain" ${P.fit==='contain'?'selected':''}>全体を残す</option></select></div><div><label for="p_size">出力サイズ</label><select id="p_size" data-p="size">${[1200,1600,2000,800].map(s=>`<option ${+P.size===s?'selected':''}>${s}</option>`).join('')}</select></div></div><label for="p_logo">ショップ名・ロゴ（任意）</label><input id="p_logo" data-p="logo" maxlength="40" value="${esc(P.logo)}" placeholder="ショップ名"><label for="p_fmt">形式</label><select id="p_fmt" data-p="fmt"><option value="image/jpeg" ${P.fmt==='image/jpeg'?'selected':''}>JPEG</option><option value="image/png" ${P.fmt==='image/png'?'selected':''}>PNG</option></select><button class="ghost wide" data-act="pReset" style="margin-top:12px">デザインを初期設定に戻す</button></section></div></div></div>`;
+function setDrawerExpanded(open){
+ const drawer=$('photoDrawer'),toggle=$('photoDrawerToggle');
+ if(!drawer)return;
+ const view=$('view').getBoundingClientRect(),slot=$('drawerSlot').getBoundingClientRect();
+ drawer.style.setProperty('--sheet-top',Math.min(0,view.top+view.height*.12-slot.top)+'px');
+ drawer.style.setProperty('--sheet-left',Math.min(0,view.left+(slot.left-view.left)*.25-slot.left)+'px');
+ drawer.dataset.open=String(open);
+ toggle.setAttribute('aria-expanded',String(open));
+ toggle.setAttribute('aria-label',open?'設定欄を戻す':'設定欄を広げる');
 }
-let PT='ph';ACT.pTab=(t,button)=>{if(button)setDrawerExpanded(true);PT=t;$('photoSettings').scrollTop=0;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));if(t==='erase'&&PH.length===1)ACT.erasePhoto(0);if(t==='stamps')paintStampShelf();if(t==='adj')paintLookShelf();if(t==='tx')paintTx()};
+function bindPhotoDrawer(){
+ const drawer=$('photoDrawer'),panel=$('photoSettings'),handle=$('photoDrawerToggle');
+ const opened=()=>drawer.dataset.open==='true';
+ handle.onclick=()=>setDrawerExpanded(!opened());
+ let start=null,consumed=false;
+ drawer.addEventListener('touchstart',e=>{
+  start=null;consumed=false;
+  if(e.touches.length!==1||e.target.closest('input,textarea,select'))return;
+  const finger=e.touches[0];
+  start={x:finger.clientX,y:finger.clientY,atTop:panel.scrollTop<=1,handle:handle.contains(e.target)};
+ },{passive:true});
+ drawer.addEventListener('touchmove',e=>{
+  if(!start||e.touches.length!==1)return;
+  if(consumed){if(e.cancelable)e.preventDefault();return}
+  const dx=e.touches[0].clientX-start.x,dy=e.touches[0].clientY-start.y;
+  if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){start=null;return}
+  if(Math.abs(dy)<12)return;
+  if((!opened()&&dy<0)||(opened()&&dy>0&&(start.handle||start.atTop))){
+   if(e.cancelable)e.preventDefault();
+   consumed=true;setDrawerExpanded(dy<0);
+  }
+ },{passive:false});
+ drawer.addEventListener('wheel',e=>{
+  if(!opened()&&e.deltaY>3&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.ctrlKey){
+   e.preventDefault();setDrawerExpanded(true);
+  }
+ },{passive:false});
+}
+addEventListener('resize',()=>{if($('photoDrawer')?.dataset.open==='true')setDrawerExpanded(true)});
+let PT='ph';ACT.pTab=t=>{setDrawerExpanded(false);PT=t;$('photoSettings').scrollTop=0;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));if(t==='erase'&&PH.length===1)ACT.erasePhoto(0);if(t==='stamps')paintStampShelf();if(t==='adj')paintLookShelf();if(t==='tx')paintTx()};
 const goTab=t=>{if(PT!==t)ACT.pTab(t)};
 ACT.erasePhoto=i=>{
  const photo=PH[i];if(!photo)return;
@@ -1407,8 +1438,7 @@ ACT.sMove=d=>{const j=SEL+(+d);if(!PH[SEL]||!PH[j])return;[PH[SEL],PH[j]]=[PH[j]
 ACT.sReset=()=>{const p=PH[SEL];if(!p)return;Object.assign(p,{z:1,x:0,y:0,rot:0});paintSel();draw()};
 ACT.sNone=()=>{SEL=null;paintSel();draw()};
 AFTER.photo=()=>{
- $('photoDrawerToggle').onclick=e=>setDrawerExpanded(e.currentTarget.getAttribute('aria-expanded')!=='true');
- $('photoSettings').addEventListener('click',()=>setDrawerExpanded(true));
+ bindPhotoDrawer();
  if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};bindCanvas();paintPhoto()};
 async function addPhotos(files){for(const f of [...files].slice(0,12-PH.length)){const url=URL.createObjectURL(f),im=new Image();try{await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=url});PH.push({url,im,z:1,x:0,y:0,rot:0})}catch(e){URL.revokeObjectURL(url);toast('読み込めない写真がありました')}}if(files.length>12)toast('最大12枚までです');paintPhoto()}
 ACT.pDel=i=>{SEL=null;const[p]=PH.splice(+i,1);URL.revokeObjectURL(p.url);paintPhoto()};
@@ -1550,7 +1580,7 @@ async function paintStampShelf(){
  stampSets[group][1].forEach(([sx,sy,w,h],i)=>{
   const b=document.createElement('button'),cv=document.createElement('canvas');b.type='button';b.style.cssText='padding:4px;background:'+(group===9||group===10?'#8c8890':'#fff9f5');b.setAttribute('aria-label',name+' '+(++number));
   cv.width=cv.height=144;cv.style.cssText='display:block;width:100%;height:auto';let k=136/Math.max(w,h);cv.getContext('2d').drawImage(image,sx,sy,w,h,(144-w*k)/2,(144-h*k)/2,w*k,h*k);
-  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:23,rot:0};TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX()};b.append(cv);grid.append(b)
+  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:23,rot:0};setDrawerExpanded(false);TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX()};b.append(cv);grid.append(b)
  })
  })
 }
@@ -1600,7 +1630,7 @@ const fin=(e,cancel)=>{if(!pp.has(e.pointerId))return;pp.delete(e.pointerId);if(
 cv.onpointerup=e=>fin(e,false);cv.onpointercancel=e=>fin(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796867100';
+const BUILD='1796867200';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
