@@ -149,21 +149,23 @@ async function exportPhoto(page) {
   return PNG.sync.read(await readFile(await download.path()));
 }
 
-test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {
-  // A flat generated photo makes the stamp detectable without a brittle screenshot comparison.
+async function preparePhotoExport(page, count) {
+  // A flat photo lets the test measure just the changes introduced by the decoration.
   const sample = new PNG({ width: 64, height: 64 });
   for (let pixel = 0; pixel < sample.data.length; pixel += 4) {
     sample.data.set([92, 138, 180, 255], pixel);
   }
+  const file = { name: 'test-photo.png', mimeType: 'image/png', buffer: PNG.sync.write(sample) };
   await openFelix(page, 'photo');
-  await page.locator('#pfiles').setInputFiles({
-    name: 'test-photo.png', mimeType: 'image/png', buffer: PNG.sync.write(sample),
-  });
-  await expect(page.getByText(/写真 1\/1枠/)).toBeVisible();
+  await page.locator('#pfiles').setInputFiles(Array(count).fill(file));
+  await expect(page.locator('#pstat')).toContainText(`写真 ${count}/${count}枠`);
   await page.getByRole('button', { name: 'デザイン', exact: true }).click();
   await page.locator('#p_size').selectOption('800');
   await page.locator('#p_fmt').selectOption('image/png');
+}
 
+test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {
+  await preparePhotoExport(page, 1);
   const plain = await exportPhoto(page);
   await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
   await page.locator('#stampGroup').getByRole('button', { name: '絵文字', exact: true }).click();
@@ -187,4 +189,36 @@ test('a placed emoji appears in the downloaded Photo Atelier image', async ({ pa
   }
   expect(centerChanges).toBeGreaterThan(1_000);
   expect(outsideChanges).toBe(0);
+});
+
+test('Photo Atelier numbers have matching top and left insets in every collage tile', async ({ page }) => {
+  await preparePhotoExport(page, 4);
+  await page.getByRole('button', { name: 'レイアウト', exact: true }).click();
+  await page.getByRole('button', { name: 'レイアウト r:2,2', exact: true }).click();
+  await page.getByRole('button', { name: '番号', exact: true }).click();
+  const numbers = page.getByLabel('左上に番号をつける');
+  await numbers.uncheck();
+  const plain = await exportPhoto(page);
+  await numbers.check();
+  const numbered = await exportPhoto(page);
+
+  // At 800 px, the default 2% outer margin and 1.5% gap place the tile origins at 16 and 406.
+  for (const [x, y] of [[16, 16], [406, 16], [16, 406], [406, 406]]) {
+    let top = Infinity;
+    let left = Infinity;
+    for (let dy = 0; dy < 90; dy++) {
+      for (let dx = 0; dx < 90; dx++) {
+        const i = ((y + dy) * numbered.width + x + dx) * 4;
+        const difference = Math.abs(plain.data[i] - numbered.data[i])
+          + Math.abs(plain.data[i + 1] - numbered.data[i + 1])
+          + Math.abs(plain.data[i + 2] - numbered.data[i + 2]);
+        if (difference <= 40) continue;
+        top = Math.min(top, dy);
+        left = Math.min(left, dx);
+      }
+    }
+    expect(top).toBeGreaterThanOrEqual(14);
+    expect(top).toBeLessThanOrEqual(22);
+    expect(Math.abs(top - left)).toBeLessThanOrEqual(3);
+  }
 });

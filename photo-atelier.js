@@ -266,7 +266,47 @@ function fixTpl(){const l=tpls(cells());if(!l.includes(P.tpl))P.tpl=l[0];return 
 const rr=(c,x,y,w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
 const ell=(c,x,y,a,b,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()};
 function kitty(c,x,y,w,h){c.save();c.translate(x+w/2,y+h/2);const s=Math.min(w,h)*.0035;c.scale(s,s);const k=P.catc;ell(c,0,32,22,24,k);c.fillStyle=k;c.beginPath();c.moveTo(-32,-4);c.lineTo(-34,-44);c.lineTo(-9,-25);c.lineTo(9,-25);c.lineTo(34,-44);c.lineTo(32,-4);c.fill();ell(c,0,-4,36,29,k);ell(c,-13,-7,3,4,'#79534f');ell(c,13,-7,3,4,'#79534f');ell(c,-24,5,6,3,'#e9a5aa');ell(c,24,5,6,3,'#e9a5aa');c.strokeStyle='#79534f';c.lineWidth=2;c.beginPath();c.moveTo(-5,5);c.quadraticCurveTo(0,11,5,5);c.stroke();c.restore()}
-function numMark(c,i,x,y,w,h){const fs=Math.round(Math.min(w,h)*P.nsize/100),t=String((+P.start||0)+i),font=`900 ${fs}px "Zen Maru Gothic","Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif`;c.save();c.font=font;c.lineJoin='round';c.lineCap='round';if(P.nstyle==='circle'){const tw=c.measureText(t).width,r=Math.max(fs*.72,tw/2+fs*.32),cx=x+fs*.25+r,cy=y+fs*.25+r;ell(c,cx,cy,r,r,P.ncol);c.strokeStyle='#fff';c.lineWidth=fs*.08;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke();c.fillStyle=P.ncol.toLowerCase()==='#ffffff'?'#6b4743':'#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,cx,cy+fs*.04)}else{const cute=P.nstyle==='cute',tx=x+fs*.28,ty=y+fs*.2;c.textBaseline='top';c.strokeStyle=cute?P.ncol:'#fff';c.lineWidth=fs*(cute?.24:.13);c.strokeText(t,tx,ty);if(cute){c.strokeStyle='#fff';c.lineWidth=fs*.13;c.strokeText(t,tx,ty)}c.fillStyle=cute?P.ncol:'#59463d';c.fillText(t,tx,ty)}c.restore()}
+function numMark(c,i,x,y,w,h){
+ const cellSize=Math.min(w,h),fs=Math.round(cellSize*P.nsize/100),t=String((+P.start||0)+i);
+ // Keep the visible outline clear of the rounded corner, even with larger corner radii.
+ const cornerInset=cellSize*P.round/100*(1-Math.SQRT1_2);
+ c.save();
+ c.font=`900 ${fs}px "Zen Maru Gothic","Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif`;
+ c.lineJoin='round';
+ c.lineCap='round';
+ if(P.nstyle==='circle'){
+  const r=Math.max(fs*.72,c.measureText(t).width/2+fs*.32),stroke=fs*.08;
+  const inset=Math.max(fs*.18,cornerInset)+stroke/2;
+  const cx=x+inset+r,cy=y+inset+r;
+  ell(c,cx,cy,r,r,P.ncol);
+  c.strokeStyle='#fff';
+  c.lineWidth=stroke;
+  c.beginPath();
+  c.arc(cx,cy,r,0,Math.PI*2);
+  c.stroke();
+  c.fillStyle=P.ncol.toLowerCase()==='#ffffff'?'#6b4743':'#fff';
+  c.textAlign='center';
+  c.textBaseline='middle';
+  c.fillText(t,cx,cy+fs*.04);
+ }else{
+  const cute=P.nstyle==='cute',stroke=fs*(cute?.24:.13);
+  const inset=Math.max(fs*.26,cornerInset)+stroke/2;
+  c.textBaseline='top';
+  const {actualBoundingBoxLeft,actualBoundingBoxAscent}=c.measureText(t);
+  const tx=x+inset+actualBoundingBoxLeft,ty=y+inset+actualBoundingBoxAscent;
+  c.strokeStyle=cute?P.ncol:'#fff';
+  c.lineWidth=stroke;
+  c.strokeText(t,tx,ty);
+  if(cute){
+   c.strokeStyle='#fff';
+   c.lineWidth=fs*.13;
+   c.strokeText(t,tx,ty);
+  }
+  c.fillStyle=cute?P.ncol:'#59463d';
+  c.fillText(t,tx,ty);
+ }
+ c.restore();
+}
 const frameSource=document.createElement('canvas');
 const frameThumbSource=document.createElement('canvas');
 const framedPhotoCache=document.createElement('canvas');
