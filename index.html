@@ -1612,7 +1612,7 @@ async function paintStampShelf(){
  stampSets[group][1].forEach(([sx,sy,w,h],i)=>{
   const b=document.createElement('button'),cv=document.createElement('canvas');b.type='button';b.style.cssText='padding:4px;background:'+(group===9||group===10?'#8c8890':'#fff9f5');b.setAttribute('aria-label',name+' '+(++number));
   cv.width=cv.height=144;cv.style.cssText='display:block;width:100%;height:auto';let k=136/Math.max(w,h);cv.getContext('2d').drawImage(image,sx,sy,w,h,(144-w*k)/2,(144-h*k)/2,w*k,h*k);
-  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:name==='ワンポイント'?13:23,rot:0};setDrawerExpanded(false);TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX()};b.append(cv);grid.append(b)
+  b.onclick=()=>{const obj={id:uid(),stamp:[group,i],x:.5,y:.5,s:23,rot:0};setDrawerExpanded(false);TX.push(obj);TSEL=obj.id;SEL=null;paintTx();draw();saveTX()};b.append(cv);grid.append(b)
  })
  })
 }
