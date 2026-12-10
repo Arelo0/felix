@@ -647,6 +647,8 @@ function photoHandlePosition(x,y,bounds,radius){
 function posHandles(){
  const th=$('th'),cv=$('cv'),T=curTx();if(!th||!cv)return;
  syncStampSliders(T);
+ syncLayerSliderProgress($('xs'));
+ syncLayerSliderProgress($('xr'));
  if(!T||!T._b||EXP){th.hidden=true;return}th.hidden=false;
  const menu=th.querySelector('[data-h=tl]');menu.textContent=T.stamp?'⇋':'•••';menu.setAttribute('aria-label',T.stamp?'左右反転':'編集');
  const wrap=$('cvw'),card=wrap.closest('.psticky'),cr=cv.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),pr=card.getBoundingClientRect(),view=$('view').getBoundingClientRect();
@@ -853,15 +855,18 @@ function syncStampSliders(stamp){
  angle.value=rotation>180||stamp.rot===-180?rotation-360:rotation;
  size.nextElementSibling.value=Math.round(stamp.s)+'%';
  angle.nextElementSibling.value=angle.value+'°';
- for(const input of [size,angle]){
-  const progress=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
-  input.style.setProperty('--stamp-progress',100*progress+'%');
- }
+ syncLayerSliderProgress(size);
+ syncLayerSliderProgress(angle);
+}
+function syncLayerSliderProgress(input){
+ if(!input)return;
+ const progress=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
+ input.style.setProperty('--layer-progress',100*progress+'%');
 }
 function stampControls(){
  const el=$('stampTools');if(!el)return;
  const stamp=curTx();
- el.innerHTML=stamp?.stamp?`<div class="stamp-adjust">
+ el.innerHTML=stamp?.stamp?`<div class="photo-layer-adjust">
   <div><label for="stampSize">大きさ</label><input type="range" id="stampSize" min="2" max="${STAMP_SCALE_MAX}" step="1"><output for="stampSize"></output></div>
   <div><label for="stampAngle">傾き</label><input type="range" id="stampAngle" min="-180" max="180" step="1"><output for="stampAngle"></output></div>
  </div>`:'';
@@ -1049,7 +1054,12 @@ el.innerHTML=`${draft?'':'<div class="row"><b style="flex:1">文字を編集</b>
  <button type="button" id="xcolorReset" class="ghost" ${stickerTextColor(T)?'':'disabled'}>元の色に戻す</button>
  </div>${textEffectsPanel(T)}
  <label>デザイン（${selectableTextStyles.length}種類）</label>
- <div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${selectableTextStyles.map(i=>textStyleButton(i,T.st)).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+ <div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${selectableTextStyles.map(i=>textStyleButton(i,T.st)).join('')}</div><div class="photo-layer-adjust">
+  <div><label for="xs">文字の大きさ</label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></div>
+  <div><label for="xr">傾き</label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></div>
+ </div><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+syncLayerSliderProgress($('xs'));
+syncLayerSliderProgress($('xr'));
 bindTextEffects();
 const picker=$('xcolor'),reset=$('xcolorReset');
 picker.oninput=picker.onchange=()=>{

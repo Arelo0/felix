@@ -85,15 +85,16 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .sales-month #month{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-left:0;margin-right:0;-webkit-appearance:none;appearance:none;text-align:center;padding:11px 8px}
 .sales-month #month::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:center}
 
-.stamp-adjust{margin:8px 0;color:var(--ink);font-size:12px}
-.stamp-adjust>div{display:grid;grid-template-columns:1fr auto;align-items:center}
-.stamp-adjust label{margin:0;font-size:inherit}
-.stamp-adjust output{grid-area:1/2;color:var(--mute);font-variant-numeric:tabular-nums}
-.stamp-adjust input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;min-height:36px;margin:0;touch-action:pan-y;--stamp-track:linear-gradient(to right,#b58996 var(--stamp-progress),#e9e1e1 var(--stamp-progress))}
-.stamp-adjust input::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--stamp-track)}
-.stamp-adjust input::-moz-range-track{height:4px;border-radius:4px;background:var(--stamp-track)}
-.stamp-adjust input::-webkit-slider-thumb{-webkit-appearance:none;width:19px;height:19px;margin-top:-7.5px;border:1px solid var(--line);border-radius:50%;background:white}
-.stamp-adjust input::-moz-range-thumb{width:17px;height:17px;border:1px solid var(--line);border-radius:50%;background:white}
+.photo-layer-adjust{margin:8px 0;color:var(--ink);font-size:12px}
+.photo-layer-adjust>div{display:grid;grid-template-columns:1fr auto;align-items:center}
+.photo-layer-adjust label{margin:0;font-size:inherit}
+.photo-layer-adjust output{grid-area:1/2;color:var(--mute);font-variant-numeric:tabular-nums}
+.photo-layer-adjust .numtap{grid-area:1/2;min-width:36px;padding:0 6px;font-variant-numeric:tabular-nums}
+.photo-layer-adjust input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;min-height:36px;margin:0;touch-action:pan-y;--layer-track:linear-gradient(to right,#b58996 var(--layer-progress),#e9e1e1 var(--layer-progress))}
+.photo-layer-adjust input::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--layer-track)}
+.photo-layer-adjust input::-moz-range-track{height:4px;border-radius:4px;background:var(--layer-track)}
+.photo-layer-adjust input::-webkit-slider-thumb{-webkit-appearance:none;width:19px;height:19px;margin-top:-7.5px;border:1px solid var(--line);border-radius:50%;background:white}
+.photo-layer-adjust input::-moz-range-thumb{width:17px;height:17px;border:1px solid var(--line);border-radius:50%;background:white}
 
 #stampGrid{touch-action:pan-y;overscroll-behavior-x:contain}
 
@@ -240,7 +241,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1796928990"></script>
 <script src="calculations.js?v=1796928990"></script>
 <script src="panda-express.js?v=1796929583"></script>
-<script src="photo-atelier.js?v=1796936102"></script>
+<script src="photo-atelier.js?v=1796936103"></script>
 <script>
 {
 /* ---------- helpers ---------- */
