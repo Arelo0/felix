@@ -668,10 +668,9 @@ TS.push(
  {n:'Yusei Magic',f:'hand',w:400,fill:'#513830'},
  {n:'Kiwi Maru',f:'kiwi',w:500,fill:'#513830',web:true},
 );
-const plainTextStyles=TS.slice(firstPlainTextStyle).map((_,i)=>firstPlainTextStyle+i);
 // Keep the original indices for text in saved projects and backups.
-const retiredTextStyles=new Set([1,3,4,5,7,13,14,15,20,21,22,23,25,26,27,29,34,35,36,37]);
-const selectableTextStyles=TS.map((_,i)=>i).filter(i=>i<firstPlainTextStyle&&!retiredTextStyles.has(i));
+const retiredTextStyles=new Set([1,3,4,5,7,8,11,12,13,14,15,16,19,20,21,22,23,25,26,27,29,31,32,34,35,36,37]);
+const selectableTextStyles=TS.map((_,i)=>i).filter(i=>!retiredTextStyles.has(i));
 const personalFonts=new Map();
 let fontStartup;
 function restoreFonts(){
@@ -705,11 +704,51 @@ function loadStickerFonts(rows){
  }));
 }
 const stickerTextColor=T=>typeof T.color==='string'&&/^#[0-9a-f]{6}$/i.test(T.color)?T.color:null;
+const textEffectControls={
+ outline:{label:'縁取り',color:'#ffffff',ranges:[['opacity','濃さ',0,100,100],['width','太さ',1,35,12]]},
+ shadow:{label:'影',color:'#37232a',ranges:[['opacity','濃さ',0,100,60],['blur','ぼかし',0,70,18],['angle','角度',-180,180,45],['distance','距離',0,65,14]]},
+ glow:{label:'外側の光',color:'#ff7aad',ranges:[['opacity','濃さ',0,100,85],['width','広がり',0,35,10],['blur','ぼかし',0,80,30]]},
+};
+function textEffect(T,key){
+ const spec=textEffectControls[key],saved=T.effects?.[key];
+ const color=stickerTextColor(saved||{})||spec.color;
+ const ranges=spec.ranges.map(([name,,min,max,fallback])=>[
+  name,Number.isFinite(saved?.[name])?Math.max(min,Math.min(max,saved[name])):fallback,
+ ]);
+ return {enabled:saved?.enabled===true,color,...Object.fromEntries(ranges)};
+}
+function drawGlyphEffects(c,effects,text,x,y,size,maxWidth){
+ if(!effects)return;
+ const {outline,shadow,glow}=effects;
+ const transform=c.getTransform(),scale=Math.hypot(transform.a,transform.b);
+ const ink=effect=>effect.color+Math.round(effect.opacity*2.55).toString(16).padStart(2,'0');
+ // Move the source glyph off the image, then bring only its shadow back.
+ const shade=(effect,dx,dy,spread)=>{
+  if(!effect.enabled||!effect.opacity)return;
+  const shift=c.canvas.width+Math.abs(transform.e)+scale*(Math.abs(x)+Math.abs(y)+(maxWidth||c.measureText(text).width)+size);
+  c.save();
+  c.setTransform(transform.a,transform.b,transform.c,transform.d,transform.e-shift,transform.f);
+  c.shadowColor=ink(effect);
+  c.shadowOffsetX=shift+dx*size*scale;c.shadowOffsetY=dy*size*scale;
+  c.shadowBlur=effect.blur*size*scale/100;
+  c.fillStyle=c.strokeStyle='#fff';
+  if(spread){c.lineWidth=spread*size/100;c.strokeText(text,x,y,maxWidth)}
+  else c.fillText(text,x,y,maxWidth);
+  c.restore();
+ };
+ const angle=shadow.angle*Math.PI/180;
+ shade(shadow,Math.cos(angle)*shadow.distance/100,Math.sin(angle)*shadow.distance/100,0);
+ shade(glow,0,0,glow.width);
+ if(outline.enabled&&outline.opacity){
+  c.save();c.strokeStyle=ink(outline);c.lineWidth=outline.width*size/100;
+  c.strokeText(text,x,y,maxWidth);c.restore()
+ }
+}
 function heartPath(c,x,y,r){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x-r*1.6,y-r*.1,x-r*.75,y-r*1.25,x,y-r*.45);c.bezierCurveTo(x+r*.75,y-r*1.25,x+r*1.6,y-r*.1,x,y+r*.9);c.closePath()}
 function star(c,x,y,r,col){c.save();c.fillStyle=col;c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr2=i%2?r*.28:r;c.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2)}c.closePath();c.fill();c.restore()}
 function drawBg(c,b,bw,bh,size,tw){const x=-bw/2,y=-bh/2;c.save();c.fillStyle=b.c;if(b.t==='pill'){rr(c,x,y,bw,bh,bh/2);c.fill()}else if(b.t==='box'){rr(c,x,y,bw,bh,size*.12);c.fill();c.strokeStyle=b.b;c.lineWidth=size*.07;c.stroke()}else if(b.t==='tape'){c.rotate(-.03);c.beginPath();const z=size*.12;c.moveTo(x,y);c.lineTo(x+bw,y);for(let k=0;k<=6;k++)c.lineTo(x+bw+(k%2?z:0),y+bh*k/6);c.lineTo(x,y+bh);for(let k=6;k>=0;k--)c.lineTo(x-(k%2?z:0),y+bh*k/6);c.fill()}else if(b.t==='paper'){c.shadowColor='#0003';c.shadowOffsetY=size*.06;c.shadowBlur=size*.15;c.beginPath();const n=14,j=k=>((k*37)%7)/7*size*.12;for(let k=0;k<=n;k++)c.lineTo(x+bw*k/n,y-j(k));for(let k=0;k<=4;k++)c.lineTo(x+bw+j(k+3),y+bh*k/4);for(let k=n;k>=0;k--)c.lineTo(x+bw*k/n,y+bh+j(k+5));for(let k=4;k>=0;k--)c.lineTo(x-j(k+1),y+bh*k/4);c.fill()}else if(b.t==='band'){c.transform(1,0,-.15,1,0,0);c.fillRect(-tw/2-size*.25,size*.02,tw+size*.5,size*.5)}else if(b.t==='cloud'){const rx=bw/2,ry=bh/2;for(let k=0;k<10;k++){const a=k/10*Math.PI*2;c.beginPath();c.ellipse(Math.cos(a)*rx*.82,Math.sin(a)*ry*.75,ry*.62,ry*.62,0,0,Math.PI*2);c.fill()}c.beginPath();c.ellipse(0,0,rx*.9,ry*.85,0,0,Math.PI*2);c.fill()}else if(b.t==='blob'){c.beginPath();for(let k=0;k<=24;k++){const a=k/24*Math.PI*2,w=1+.06*Math.sin(a*5);c.lineTo(Math.cos(a)*bw*.56*w,Math.sin(a)*bh*.62*w)}c.fill()}else if(b.t==='bubble'){rr(c,x,y,bw,bh,size*.45);c.fill();c.beginPath();c.moveTo(x+bw*.25,y+bh-1);c.lineTo(x+bw*.18,y+bh+size*.45);c.lineTo(x+bw*.4,y+bh-1);c.fill();c.strokeStyle=b.b;c.lineWidth=size*.08;rr(c,x,y,bw,bh,size*.45);c.stroke()}else if(b.t==='banner'){const n=size*.45;c.beginPath();c.moveTo(x-n,y);c.lineTo(x+bw+n,y);c.lineTo(x+bw+n*.4,y+bh/2);c.lineTo(x+bw+n,y+bh);c.lineTo(x-n,y+bh);c.lineTo(x-n*.4,y+bh/2);c.closePath();c.fill()}c.restore()}
 const heartUnits=line=>line.match(/[0-9]+|[^0-9]/gu)||[];
-function jellyRow(c,line,y,size,fill){
+function jellyRow(c,line,y,size,fill,effects){
  const chars=heartUnits(line),step=1.28,offset=(chars.length-1)*step/2;
  c.save();c.translate(0,y);c.scale(size,size);
  function shape(){
@@ -731,7 +770,7 @@ function jellyRow(c,line,y,size,fill){
    c.beginPath();c.moveTo(-.55,-.42);c.quadraticCurveTo(-.50,-.51,-.40,-.54);c.lineCap='round';c.lineWidth=.075;c.strokeStyle='#fff9';c.stroke();
    c.beginPath();c.arc(-.3,-.56,.03,0,Math.PI*2);c.fillStyle='#fffd';c.fill()
   }
-  if(pass==='letter'){c.scale(1/size,1/size);c.lineJoin='round';c.strokeStyle=c.fillStyle=fill;c.lineWidth=size*.045;c.strokeText(ch,0,size*.06,size*.96);c.fillText(ch,0,size*.06,size*.96)}
+  if(pass==='letter'){c.scale(1/size,1/size);c.lineJoin='round';c.strokeStyle=c.fillStyle=fill;c.lineWidth=size*.045;drawGlyphEffects(c,effects,ch,0,size*.06,size,size*.96);if(!effects?.outline.enabled)c.strokeText(ch,0,size*.06,size*.96);c.fillText(ch,0,size*.06,size*.96)}
   c.restore()
  });c.restore();return Math.max(0,(chars.length-1)*step+1.78)*size
 }
@@ -825,15 +864,15 @@ async function paintStampShelf(){
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 const STAMP_SCALE_MAX=100;
 ACT.stampScale=dir=>{const T=curTx();if(T?.stamp){T.s=Math.max(2,Math.min(STAMP_SCALE_MAX,T.s*(+dir>0?1.2:1/1.2)));draw();saveTX()}};
-function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadPlainFontSheet();c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
+function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadPlainFontSheet();c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
 c.scale(fit,fit);
-if(st.jelly){bw=0;bh=lines.length*size*1.68;lines.forEach((line,i)=>{bw=Math.max(bw,jellyRow(c,line,(i-(lines.length-1)/2)*size*1.68,size,fill))})}
-else if(st.bg?.t==='chars'){const cs=size*1.32,gap=size*.12;let mw=0;lines.forEach((l,i)=>{const ch=st.bg.s==='heart'?heartUnits(l):[...l],w=ch.length*cs+(ch.length-1)*gap;mw=Math.max(mw,w);const yy=(i-(lines.length-1)/2)*(cs+gap);ch.forEach((t,k)=>{const xx=-w/2+cs/2+k*(cs+gap);c.save();c.fillStyle=st.bg.colors?.[k%st.bg.colors.length]||st.bg.c;c.shadowColor='#0002';c.shadowOffsetY=size*.04;c.shadowBlur=size*.08;if(st.bg.s==='heart')heartPath(c,xx,yy,cs*.55);else if(st.bg.s==='circle'){c.beginPath();c.arc(xx,yy,cs/2,0,Math.PI*2)}else rr(c,xx-cs/2,yy-cs/2,cs,cs,cs*.18);c.fill();c.restore();c.fillStyle=fill;c.fillText(t,xx,yy+size*.03,cs*.86)})});bw=mw;bh=lines.length*(cs+gap)}
+if(st.jelly){bw=0;bh=lines.length*size*1.68;lines.forEach((line,i)=>{bw=Math.max(bw,jellyRow(c,line,(i-(lines.length-1)/2)*size*1.68,size,fill,effects))})}
+else if(st.bg?.t==='chars'){const cs=size*1.32,gap=size*.12;let mw=0;lines.forEach((l,i)=>{const ch=st.bg.s==='heart'?heartUnits(l):[...l],w=ch.length*cs+(ch.length-1)*gap;mw=Math.max(mw,w);const yy=(i-(lines.length-1)/2)*(cs+gap);ch.forEach((t,k)=>{const xx=-w/2+cs/2+k*(cs+gap);c.save();c.fillStyle=st.bg.colors?.[k%st.bg.colors.length]||st.bg.c;c.shadowColor='#0002';c.shadowOffsetY=size*.04;c.shadowBlur=size*.08;if(st.bg.s==='heart')heartPath(c,xx,yy,cs*.55);else if(st.bg.s==='circle'){c.beginPath();c.arc(xx,yy,cs/2,0,Math.PI*2)}else rr(c,xx-cs/2,yy-cs/2,cs,cs,cs*.18);c.fill();c.restore();drawGlyphEffects(c,effects,t,xx,yy+size*.03,size,cs*.86);c.fillStyle=fill;c.fillText(t,xx,yy+size*.03,cs*.86)})});bw=mw;bh=lines.length*(cs+gap)}
 else{const pad=st.bg?size*.42:size*.15;bw=tw+pad*2;bh=th+(st.bg?size*.45:size*.2);if(st.bg)drawBg(c,st.bg,bw,bh,size,tw);
 if(st.deco==='spark'){star(c,-bw/2-size*.05,-bh/2+size*.1,size*.32,'#ffd84d');star(c,bw/2+size*.08,bh/2-size*.15,size*.22,'#ffd84d')}if(st.deco==='heart'||st.deco==='sakura'){c.save();c.font=`${size*.75}px sans-serif`;c.fillStyle=st.fill;const s=st.deco==='heart'?'♥':'❀';c.fillText(s,-bw/2-size*.25,0);c.fillText(s,bw/2+size*.25,0);c.restore()}
-lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*lh;const strokes=[...(st.st||[])].sort((a,b)=>b[1]-a[1]);let first=true;const shadow=()=>{if(st.sh&&first){c.shadowColor=st.sh[0];c.shadowOffsetX=st.sh[1]*size;c.shadowOffsetY=st.sh[2]*size;c.shadowBlur=st.sh[3]*size}};for(const[col,w]of strokes){c.save();shadow();first=false;c.strokeStyle=col;c.lineWidth=w*size;c.strokeText(l,0,y);c.restore()}c.save();shadow();if(st.g&&!color){const gr=c.createLinearGradient(0,y-size/2,0,y+size/2);gr.addColorStop(0,st.g[0]);gr.addColorStop(1,st.g[1]);c.fillStyle=gr}else c.fillStyle=fill;c.fillText(l,0,y);c.restore()})}
+lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*lh;drawGlyphEffects(c,effects,l,0,y,size);const strokes=effects?.outline.enabled?[]:[...(st.st||[])].sort((a,b)=>b[1]-a[1]);let first=true;const shadow=()=>{if(st.sh&&first&&!effects?.shadow.enabled){c.shadowColor=st.sh[0];c.shadowOffsetX=st.sh[1]*size;c.shadowOffsetY=st.sh[2]*size;c.shadowBlur=st.sh[3]*size}};for(const[col,w]of strokes){c.save();shadow();first=false;c.strokeStyle=col;c.lineWidth=w*size;c.strokeText(l,0,y);c.restore()}c.save();shadow();if(st.g&&!color){const gr=c.createLinearGradient(0,y-size/2,0,y+size/2);gr.addColorStop(0,st.g[0]);gr.addColorStop(1,st.g[1]);c.fillStyle=gr}else c.fillStyle=fill;c.fillText(l,0,y);c.restore()})}
 if(!clean&&!fixed&&!EXP&&T.id===TSEL){c.save();c.strokeStyle='#e0567f';c.lineWidth=Math.max(3,W*.004);c.setLineDash([W*.012,W*.008]);c.strokeRect(-bw/2-size*.2,-bh/2-size*.2,bw+size*.4,bh+size*.4);c.restore()}c.restore();return{w:(bw+size*.4)*fit,h:(bh+size*.4)*fit}}
 function hitTx(q,W,H){for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)return T}return null}
 const curTx=()=>TX.find(t=>t.id===TSEL);
@@ -844,18 +883,52 @@ function textPickerColor(T){
  const st=TS[T.st]||TS[0];
  return stickerTextColor(T)||st.fill||st.g?.[0]||'#513830';
 }
-function textStyleButton(i,selected,showName=false){
+function textStyleButton(i,selected){
  const name=esc(TS[i].n);
- return `<button type="button" data-act="xSt" data-id="${i}" aria-label="${name}" aria-pressed="${i===selected}" style="padding:0;min-height:0;border:2px solid ${i===selected?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff"><canvas data-i="${i}" width="210" height="${showName?76:110}" style="width:100%;display:block"></canvas>${showName?`<small style="display:block;padding:4px 2px">${name}</small>`:''}</button>`;
+ return `<button type="button" data-act="xSt" data-id="${i}" aria-label="${name}" aria-pressed="${i===selected}" style="padding:0;min-height:0;border:2px solid ${i===selected?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`;
+}
+let textEffectsOpen=false;
+function textEffectsPanel(T){
+ const sections=Object.entries(textEffectControls).map(([key,spec])=>{
+  const effect=textEffect(T,key);
+  return `<div data-effect="${key}" style="padding:8px 0;border-top:1px solid var(--line)">
+   <label class="row" style="gap:8px;margin:0"><input type="checkbox" data-effect-value="enabled" ${effect.enabled?'checked':''}>${spec.label}</label>
+   <fieldset ${effect.enabled?'':'hidden disabled'} style="border:0;margin:0;padding:0;min-width:0">
+    <label class="row" for="xe-${key}-color" style="gap:8px">${spec.label}の色 <input type="color" id="xe-${key}-color" data-effect-value="color" value="${effect.color}"></label>
+    ${spec.ranges.map(([name,label,min,max])=>`<label class="rv" for="xe-${key}-${name}">${label}<output>${effect[name]}</output></label><input id="xe-${key}-${name}" aria-label="${spec.label}の${label}" type="range" data-effect-value="${name}" min="${min}" max="${max}" value="${effect[name]}">`).join('')}
+   </fieldset></div>`;
+ }).join('');
+ return `<details id="textEffects" ${textEffectsOpen?'open':''} style="margin:10px 0 14px;padding:10px;border:1px solid var(--line);border-radius:14px">
+  <summary style="cursor:pointer;font-weight:700">縁取り・影・外側の光</summary>${sections}</details>`;
+}
+function bindTextEffects(){
+ const panel=$('textEffects');
+ panel.ontoggle=()=>{textEffectsOpen=panel.open};
+ panel.oninput=e=>{
+  const input=e.target, key=input.closest('[data-effect]')?.dataset.effect, name=input.dataset.effectValue;
+  if(!key||!name)return;
+  const target=textPanelTarget(), previous=textEffect(target,key);
+  const value=input.type==='checkbox'?input.checked:input.type==='range'?input.valueAsNumber:input.value;
+  if(previous[name]===value)return;
+  // Replace nested settings so undo snapshots and duplicated layers retain their values.
+  target.effects={...target.effects,[key]:{...previous,[name]:value}};
+  if(name==='enabled'){
+   const fields=input.closest('[data-effect]').querySelector('fieldset');
+   fields.hidden=fields.disabled=!value;
+  }
+  if(input.type==='range')input.previousElementSibling.querySelector('output').value=String(value);
+  queuePhotoDraw();
+  if(target!==textDraft){saveTX();recordPhotoEdit(input.type==='checkbox'?null:input)}
+ };
 }
 function paintTx(){const el=$('ptext');if(!el)return;const T=textPanelTarget(),draft=T===textDraft;stampControls();
 el.innerHTML=`${draft?'':'<div class="row"><b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button></div>'}<label for="xtext">テキスト</label><textarea id="xtext" placeholder="文字を入力" style="min-height:64px">${esc(T.text)}</textarea><div class="row" style="gap:8px;margin:8px 0">
  <label for="xcolor" style="margin:0">文字色</label><input type="color" id="xcolor" value="${textPickerColor(T)}">
  <button type="button" id="xcolorReset" class="ghost" ${stickerTextColor(T)?'':'disabled'}>元の色に戻す</button>
- </div><div id="xgrid">
- <label>シンプルな書体</label><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${plainTextStyles.map(i=>textStyleButton(i,T.st,true)).join('')}</div>
- <label>デザイン（${selectableTextStyles.length}種類）</label><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${selectableTextStyles.map(i=>textStyleButton(i,T.st)).join('')}</div>
- </div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+ </div>${textEffectsPanel(T)}
+ <label>デザイン（${selectableTextStyles.length}種類）</label>
+ <div id="xgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${selectableTextStyles.map(i=>textStyleButton(i,T.st)).join('')}</div><label class="rv" for="xs">文字の大きさ<span id="xsv" data-for="xs" class="numtap">${Math.round(T.s)}</span></label><input type="range" id="xs" min="3" max="40" step=".5" value="${T.s}"><label class="rv" for="xr">傾き<span id="xrv" data-for="xr" class="numtap">${T.rot||0}°</span></label><input type="range" id="xr" min="-180" max="180" step="1" value="${T.rot||0}"><div class="acts" style="margin-top:10px"><button data-act="xCenter" ${draft?'disabled':''}>真ん中へ</button><button data-act="xDup" ${draft?'disabled':''}>複製</button><button class="ghost" data-act="xDel" ${draft?'disabled':''}>削除</button></div><small>ドラッグ：移動 ／ ⟳をドラッグ：回転・拡大 ／ ✕：削除 ／ +1：複製 ／ 重なった文字はもう一度タップすると下の文字を選べます</small>`;
+bindTextEffects();
 const picker=$('xcolor'),reset=$('xcolorReset');
 picker.oninput=picker.onchange=()=>{
  const target=textPanelTarget(), color=picker.value;
@@ -890,7 +963,7 @@ input.oninput=editText;input.oncompositionend=editText;input.onchange=editText;
 $('xs').oninput=e=>{const target=textPanelTarget();target.s=+e.target.value;$('xsv').textContent=Math.round(target.s);draw();if(target!==textDraft)saveTX()};
 $('xr').oninput=e=>{const target=textPanelTarget();let v=+e.target.value;if(Math.abs(v)<3)v=0;target.rot=v;e.target.value=v;$('xrv').textContent=target.rot+'°';draw();if(target!==textDraft)saveTX()};
 txPreviews()}
-const loadFonts=()=>{try{Promise.allSettled(selectableTextStyles.map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
+const loadFonts=()=>{try{Promise.allSettled(selectableTextStyles.filter(i=>!TS[i].web).map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
 ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:0,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
 ACT.xSt=i=>{
  const T=textPanelTarget();T.st=+i;

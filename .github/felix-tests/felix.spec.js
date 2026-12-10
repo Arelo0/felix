@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([39, 40, 41, 42, 0, 2, 6, 8, 9, 10, 11, 12, 16, 17, 18, 19, 24, 28, 30, 31, 32, 33, 38]);
+    .toEqual([0, 2, 6, 9, 10, 17, 18, 24, 28, 30, 33, 38, 39, 40, 41, 42]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -306,4 +306,33 @@ test('Photo Atelier offers four plain fonts and saves the chosen text color', as
   await page.getByRole('button', { name: '元の色に戻す' }).click();
   const reset = await exportPhoto(page);
   expect(greenPixels(reset)).toBe(0);
+});
+
+test('Photo Atelier exports independent outline, shadow and glow settings', async ({ page }) => {
+  await preparePhotoExport(page, 1);
+  await page.locator('[data-act="pTab"][data-id="tx"]').click();
+  await page.locator('#xtext').fill('Soft');
+  await page.getByRole('button', { name: 'Klee One', exact: true }).click();
+  await page.locator('#textEffects summary').click();
+
+  const countColor = (png, matches) => {
+    let count = 0;
+    for (let i = 0; i < png.data.length; i += 4) {
+      if (matches(png.data[i], png.data[i + 1], png.data[i + 2])) count++;
+    }
+    return count;
+  };
+  const effects = [
+    ['縁取り', '#ff2000', (r, g, b) => r > 190 && g < 100 && b < 70],
+    ['影', '#27ff32', (r, g, b) => r < 100 && g > 170 && b < 135],
+    ['外側の光', '#ff00e8', (r, g, b) => r > 145 && g < 110 && b > 160],
+  ];
+  for (const [name, color, matches] of effects) {
+    const toggle = page.getByRole('checkbox', { name, exact: true });
+    await toggle.check();
+    await page.getByLabel(name + 'の色', { exact: true }).fill(color);
+    expect(countColor(await exportPhoto(page), matches), name).toBeGreaterThan(25);
+    await toggle.uncheck();
+    expect(countColor(await exportPhoto(page), matches), name).toBe(0);
+  }
 });
