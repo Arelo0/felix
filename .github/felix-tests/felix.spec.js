@@ -467,6 +467,10 @@ test('My Settings keeps its frames and storage status visible across open and cl
   await openFelix(page, 'setup');
   const panels = page.locator('.fs-details');
   await expect(panels).toHaveCount(4);
+  const hero = await page.locator('.fs-hero').boundingBox();
+  expect(hero.x).toBe(0);
+  expect(hero.width).toBe(390);
+  expect(hero.height).toBeCloseTo(390 * 397 / 900, 1);
   await expect(page.locator('#stInfo')).toContainText('資料館');
   const initial = panels.nth(0);
   const frame = initial.locator('summary');
