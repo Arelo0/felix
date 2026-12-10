@@ -207,6 +207,21 @@ test('stamp controls fit a short phone viewport', async ({ page }) => {
   await expect(page.locator('#stampAngle')).toBeInViewport({ ratio: 1 });
 });
 
+test('clear canvas blanks the current work in one tap and can be undone', async ({ page }) => {
+  await preparePhotoExport(page, 1);
+  await page.getByRole('button', { name: '文字', exact: true }).click();
+  await page.locator('#xtext').fill('テスト');
+  const canvas = page.locator('#cv');
+  await page.getByRole('button', { name: 'キャンバスを全消去' }).click();
+  await expect(page.locator('#pstat')).toContainText('写真 0/1枠');
+  await expect(page.locator('#xtext')).toHaveValue('');
+  expect(await canvas.evaluate(el => el.getContext('2d').getImageData(0, 0, el.width, el.height).data.every(v => v === 255))).toBe(true);
+  await page.locator('#pUndo').click();
+  await expect(page.locator('#pstat')).toContainText('写真 1/1枠');
+  await canvas.click();
+  await expect(page.locator('#xtext')).toHaveValue('テスト');
+});
+
 test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {
   await preparePhotoExport(page, 1);
   const plain = await exportPhoto(page);

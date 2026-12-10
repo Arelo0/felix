@@ -218,6 +218,18 @@ function stepPhotoHistory(from,to){
 }
 ACT.pUndo=()=>stepPhotoHistory('past','future');
 ACT.pRedo=()=>stepPhotoHistory('future','past');
+ACT.pClearCanvas=()=>{
+ if(projectBusy)return;
+ recordPhotoEdit();
+ photoHistory.session++;
+ const {ratio,size,fmt}=P;
+ PH=[];TX=[];P={...PD,ratio,size,fmt};
+ SEL=null;TSEL=null;GUIDE={on:false,x:false,y:false,lvl:false};
+ clearTimeout(adjT);adjLut=null;
+ recordPhotoEdit();savePT();saveTX();
+ show('photo');
+ trimStampAtlases();
+};
 
 const RATIOS=['1:1','4:5','3:4','2:3','9:16','3:2','4:3'],NCOLS=['#ed8e9e','#b96e83','#f2a65a','#f4c84b','#7fb38a','#7aa6d6','#9b86c9','#6b4743','#ffffff'],BGS=['#ffffff','#fff3e6','#fbe1e9','#ece4f6','#e3eedc','#353535'];
 const savePT=()=>{clearTimeout(savePT.t);savePT.t=setTimeout(()=>put('photo',P).catch(()=>{}),400)};
@@ -386,6 +398,7 @@ const tplSvg=t=>{const[a,b]=P.ratio.split(':').map(Number),W=60,H=Math.round(60*
 const rng=(k,l,min,max,st,u='%')=>`<label class="rv" for="p_${k}">${l}<span id="pv_${k}" data-for="p_${k}" class="numtap">${P[k]}${u}</span></label><input type="range" id="p_${k}" data-p="${k}" data-u="${u}" min="${min}" max="${max}" step="${st}" value="${P[k]}">`;
 const swatch=(k,list)=>`<div class="sw">${list.map(cl=>`<button data-act="pSw" data-id="${k}|${cl}" class="${P[k].toLowerCase()===cl?'on':''}" style="background:${cl}" aria-label="${cl}"></button>`).join('')}<input type="color" data-p="${k}" value="${P[k]}" aria-label="色を選ぶ"></div>`;
 V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1;min-width:0"></small><div class="photo-history">
+ <button type="button" data-act="pClearCanvas" aria-label="キャンバスを全消去" title="キャンバスを全消去"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>
  <button type="button" id="pUndo" data-act="pUndo" aria-label="戻る" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h11a5 5 0 0 1 0 10h-3"/></svg></button>
  <button type="button" id="pRedo" data-act="pRedo" aria-label="やり直す" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></svg></button>
  </div><button class="pri" id="pSave" data-act="pSave" style="flex:none;min-height:40px">保存 ♡</button></div><div class="ptabs"><button data-act="pTab" data-id="ph" class="${PT==='ph'?'on':''}">写真</button><button data-act="pTab" data-id="lay" class="${PT==='lay'?'on':''}">レイアウト</button><button data-act="pTab" data-id="des" class="${PT==='des'?'on':''}">デザイン</button><button data-act="pTab" data-id="adj" class="${PT==='adj'?'on':''}">フィルター</button><button data-act="pTab" data-id="num" class="${PT==='num'?'on':''}">番号</button><button data-act="pTab" data-id="tx" class="${PT==='tx'?'on':''}">文字</button><button data-act="pTab" data-id="stamps" class="${PT==='stamps'?'on':''}">スタンプ</button><button data-act="pTab" data-id="frames" class="${PT==='frames'?'on':''}">フレーム</button><button data-act="pTab" data-id="erase" class="${PT==='erase'?'on':''}">消しゴム</button></div></section>
