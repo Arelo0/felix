@@ -154,6 +154,23 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 #photoSettings{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding:4px}
 #photoSettings .card{margin:0 0 6px}
 #photoSettings [data-tab="frames"]{padding:6px}#photoFrames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#photoFrames button{display:block;position:relative;min-width:0;padding:0;aspect-ratio:2/3;border:0;border-radius:8px;overflow:hidden;background:#f3eeed}#photoFrames button[aria-pressed=true]::after{content:"";position:absolute;inset:0;border:3px solid var(--berry);border-radius:inherit;pointer-events:none}#photoFrames canvas{display:block;width:100%;height:100%;object-fit:contain}
+#textEffects{margin:10px 0 14px;border:1px solid var(--line);border-radius:14px;background:#fffdfb}
+#textEffects summary{padding:10px 12px;min-height:44px;cursor:pointer;font-weight:800}
+#textEffects[open] summary{border-bottom:1px solid var(--line)}
+#textEffects .effect-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;margin:8px 8px 0;background:#faf0f2;border-radius:12px}
+#textEffects .effect-tabs button{position:relative;min-height:44px;padding:4px;background:transparent;font-size:14px;border-radius:9px}
+#textEffects .effect-tabs button[aria-pressed=true]{background:#fff;color:#89445b;box-shadow:0 1px 4px #6f304722}
+#textEffects .effect-tabs button[data-enabled=true]::after{content:"";width:5px;height:5px;background:#ae5571;border-radius:50%;flex:none}
+#textEffects [data-effect]{padding:0 10px 6px}
+#textEffects .effect-header{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#textEffects .effect-toggle,#textEffects .effect-color{display:flex;align-items:center;gap:6px;margin:0;min-height:44px;cursor:pointer}
+#textEffects .effect-toggle input{flex:none;margin:0}
+#textEffects .effect-color input{width:44px;height:44px}
+#textEffects fieldset{min-width:0;margin:0;padding:0;border:0;border-top:1px solid var(--line)}
+#textEffects .effect-slider{display:grid;grid-template-columns:3.5em minmax(0,1fr) 3.2em;align-items:center;gap:6px;font-size:13px}
+#textEffects .effect-slider label{margin:0;font-size:inherit}
+#textEffects .effect-slider input{margin:0}
+#textEffects .effect-slider output{background:#faf0f2;border-radius:8px;padding:2px;text-align:center;font-variant-numeric:tabular-nums;font-weight:800}
 #photoSettings #stampGroup{position:sticky;top:-1px;z-index:1;background:var(--card)}
 @media(max-height:580px) and (orientation:landscape){
  .photo-studio #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -213,7 +230,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1796928990"></script>
 <script src="calculations.js?v=1796928990"></script>
 <script src="panda-express.js?v=1796929583"></script>
-<script src="photo-atelier.js?v=1796933300"></script>
+<script src="photo-atelier.js?v=1796933900"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -908,7 +925,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796933300';
+const BUILD='1796933900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

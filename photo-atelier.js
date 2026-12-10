@@ -676,11 +676,12 @@ TS.push(
 );
 // The picker order is independent of the IDs used by saved text.
 const selectableTextStyles=[
- 0,2,28,33,38,10,6,9,18,17,24, // decorated
- 46,30,39,40,41,                 // script and handwriting
+ 38,                             // decorated
+ 46,39,40,41,                    // script and handwriting
  43,45,42,48,                    // sans serif and rounded
  47,44,                          // serif
 ];
+const defaultTextStyle=39; // Yomogi
 const personalFonts=new Map();
 let fontStartup;
 function restoreFonts(){
@@ -726,7 +727,7 @@ const stickerTextColor=T=>typeof T.color==='string'&&/^#[0-9a-f]{6}$/i.test(T.co
 const textEffectControls={
  outline:{label:'縁取り',color:'#ffffff',ranges:[['opacity','濃さ',0,100,100],['width','太さ',1,35,12]]},
  shadow:{label:'影',color:'#37232a',ranges:[['opacity','濃さ',0,100,60],['blur','ぼかし',0,70,18],['angle','角度',-180,180,45],['distance','距離',0,65,14]]},
- glow:{label:'外側の光',color:'#ff7aad',ranges:[['opacity','濃さ',0,100,85],['width','広がり',0,35,10],['blur','ぼかし',0,80,30]]},
+ glow:{label:'外光',color:'#ff7aad',ranges:[['opacity','濃さ',0,100,85],['width','広がり',0,35,10],['blur','ぼかし',0,80,30]]},
 };
 function textEffect(T,key){
  const spec=textEffectControls[key],saved=T.effects?.[key];
@@ -914,7 +915,7 @@ function txPreviews(){
  });
 }
 
-let textDraft={text:'',st:0,x:.5,y:.5,s:12,rot:0,family:''};
+let textDraft={text:'',st:defaultTextStyle,x:.5,y:.5,s:12,rot:0,family:''};
 function textPanelTarget(){const t=curTx();return t&&!t.stamp?t:textDraft}
 function textPickerColor(T){
  const st=TS[T.st]||TS[0];
@@ -924,36 +925,56 @@ function textStyleButton(i,selected){
  const name=esc(TS[i].n);
  return `<button type="button" data-act="xSt" data-id="${i}" aria-label="${name}" aria-pressed="${i===selected}" style="padding:0;min-height:0;border:2px solid ${i===selected?'var(--berry)':'transparent'};border-radius:10px;overflow:hidden;background:#fff"><canvas data-i="${i}" width="210" height="110" style="width:100%;display:block"></canvas></button>`;
 }
-let textEffectsOpen=false;
+let textEffectsOpen=false,activeTextEffect='outline';
+function effectValueLabel(name,value){
+ return name==='opacity'?`${value}%`:name==='angle'?`${value}°`:String(value);
+}
 function textEffectsPanel(T){
- const sections=Object.entries(textEffectControls).map(([key,spec])=>{
-  const effect=textEffect(T,key);
-  return `<div data-effect="${key}" style="padding:8px 0;border-top:1px solid var(--line)">
-   <label class="row" style="gap:8px;margin:0"><input type="checkbox" data-effect-value="enabled" ${effect.enabled?'checked':''}>${spec.label}</label>
-   <fieldset ${effect.enabled?'':'hidden disabled'} style="border:0;margin:0;padding:0;min-width:0">
-    <label class="row" for="xe-${key}-color" style="gap:8px">${spec.label}の色 <input type="color" id="xe-${key}-color" data-effect-value="color" value="${effect.color}"></label>
-    ${spec.ranges.map(([name,label,min,max])=>`<label class="rv" for="xe-${key}-${name}">${label}<output>${effect[name]}</output></label><input id="xe-${key}-${name}" aria-label="${spec.label}の${label}" type="range" data-effect-value="${name}" min="${min}" max="${max}" value="${effect[name]}">`).join('')}
-   </fieldset></div>`;
- }).join('');
- return `<details id="textEffects" ${textEffectsOpen?'open':''} style="margin:10px 0 14px;padding:10px;border:1px solid var(--line);border-radius:14px">
-  <summary style="cursor:pointer;font-weight:700">縁取り・影・外側の光</summary>${sections}</details>`;
+ const tabs=[],sections=[];
+ for(const [key,spec] of Object.entries(textEffectControls)){
+  const effect=textEffect(T,key),selected=key===activeTextEffect;
+  tabs.push(`<button type="button" data-effect-tab="${key}" aria-controls="xe-${key}" aria-pressed="${selected}" data-enabled="${effect.enabled}">${spec.label}</button>`);
+  sections.push(`<div id="xe-${key}" data-effect="${key}" ${selected?'':'hidden'}>
+   <div class="effect-header">
+    <label class="effect-toggle"><input type="checkbox" role="switch" data-effect-value="enabled" ${effect.enabled?'checked':''}>${spec.label}を使う</label>
+    <label class="effect-color" for="xe-${key}-color" ${effect.enabled?'':'hidden'}><span>色</span><input type="color" id="xe-${key}-color" aria-label="${spec.label}の色" data-effect-value="color" value="${effect.color}"></label>
+   </div>
+   <fieldset ${effect.enabled?'':'hidden disabled'}>
+    ${spec.ranges.map(([name,label,min,max])=>`<div class="effect-slider">
+     <label for="xe-${key}-${name}">${label}</label><input id="xe-${key}-${name}" aria-label="${spec.label}の${label}" type="range" data-effect-value="${name}" min="${min}" max="${max}" value="${effect[name]}"><output for="xe-${key}-${name}">${effectValueLabel(name,effect[name])}</output>
+    </div>`).join('')}
+   </fieldset></div>`);
+ }
+ return `<details id="textEffects" ${textEffectsOpen?'open':''}>
+  <summary>文字の効果</summary>
+  <div class="effect-tabs" role="group" aria-label="文字の効果の種類">${tabs.join('')}</div>${sections.join('')}
+ </details>`;
 }
 function bindTextEffects(){
  const panel=$('textEffects');
  panel.ontoggle=()=>{textEffectsOpen=panel.open};
- panel.oninput=e=>{
-  const input=e.target, key=input.closest('[data-effect]')?.dataset.effect, name=input.dataset.effectValue;
+ panel.onclick=e=>{
+  const tab=e.target.closest('[data-effect-tab]');
+  if(!tab)return;
+  activeTextEffect=tab.dataset.effectTab;
+  panel.querySelectorAll('[data-effect-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===tab)));
+  panel.querySelectorAll('[data-effect]').forEach(section=>{section.hidden=section.dataset.effect!==activeTextEffect});
+ };
+ panel.oninput=panel.onchange=e=>{
+  const input=e.target, section=input.closest('[data-effect]'),key=section?.dataset.effect,name=input.dataset.effectValue;
   if(!key||!name)return;
-  const target=textPanelTarget(), previous=textEffect(target,key);
+  const target=textPanelTarget(),previous=textEffect(target,key);
   const value=input.type==='checkbox'?input.checked:input.type==='range'?input.valueAsNumber:input.value;
   if(previous[name]===value)return;
   // Replace nested settings so undo snapshots and duplicated layers retain their values.
   target.effects={...target.effects,[key]:{...previous,[name]:value}};
   if(name==='enabled'){
-   const fields=input.closest('[data-effect]').querySelector('fieldset');
+   const fields=section.querySelector('fieldset');
    fields.hidden=fields.disabled=!value;
+   section.querySelector('.effect-color').hidden=!value;
+   panel.querySelector(`[data-effect-tab="${key}"]`).dataset.enabled=String(value);
   }
-  if(input.type==='range')input.previousElementSibling.querySelector('output').value=String(value);
+  if(input.type==='range')input.nextElementSibling.value=effectValueLabel(name,value);
   queuePhotoDraw();
   if(target!==textDraft){saveTX();recordPhotoEdit(input.type==='checkbox'?null:input)}
  };
@@ -985,7 +1006,7 @@ const editText=()=>{
  if(target===textDraft){
   if(!value.trim()){target.text=value;return}
   if(!photoHistory.current)photoHistory.current=capturePhotoEdit();
-  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:selectableTextStyles.includes(target.st)?target.st:0,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
+  target={...textDraft,id:uid(),text:value};TX.push(target);TSEL=target.id;SEL=null;textDraft={text:'',st:selectableTextStyles.includes(target.st)?target.st:defaultTextStyle,x:.5,y:.5,s:target.s,rot:target.rot,family:target.family||''};
   // Do not replace the textarea while typing; keep keyboard and IME focus.
   const actions=el.querySelectorAll('[data-act="xCenter"],[data-act="xDup"],[data-act="xDel"]');actions.forEach(b=>b.disabled=false);
   if(!el.querySelector('[data-act="xDone"]')){const row=document.createElement('div');row.className='row';row.innerHTML='<b style="flex:1">文字を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="xDone">完了</button>';el.prepend(row)}
@@ -1001,7 +1022,7 @@ $('xs').oninput=e=>{const target=textPanelTarget();target.s=+e.target.value;$('x
 $('xr').oninput=e=>{const target=textPanelTarget();let v=+e.target.value;if(Math.abs(v)<3)v=0;target.rot=v;e.target.value=v;$('xrv').textContent=target.rot+'°';draw();if(target!==textDraft)saveTX()};
 txPreviews()}
 const loadFonts=()=>{try{Promise.allSettled(selectableTextStyles.filter(i=>!TS[i].web).map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
-ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:0,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
+ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:defaultTextStyle,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
 ACT.xSt=i=>{
  const T=textPanelTarget();T.st=+i;
  if(T.st>=firstPlainTextStyle)delete T.family;

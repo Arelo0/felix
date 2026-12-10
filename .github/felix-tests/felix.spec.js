@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([0, 2, 28, 33, 38, 10, 6, 9, 18, 17, 24, 46, 30, 39, 40, 41, 43, 45, 42, 48, 47, 44]);
+    .toEqual([38, 46, 39, 40, 41, 43, 45, 42, 48, 47, 44]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -249,14 +249,14 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   await expect(text).toHaveValue('餅餅捏捏');
   const exported = await exportPhoto(page);
   for (const [left, right] of [[207, 303], [303, 399], [399, 495], [495, 591]]) {
-    let pinkPixels = 0;
+    let brownPixels = 0;
     for (let y = 345; y < 455; y++) {
       for (let x = left; x < right; x++) {
         const i = (y * exported.width + x) * 4;
-        if (exported.data[i] > plain.data[i] + 80 && exported.data[i + 1] < 190) pinkPixels++;
+        if (exported.data[i + 1] < plain.data[i + 1] - 45 && exported.data[i + 2] < plain.data[i + 2] - 70) brownPixels++;
       }
     }
-    expect(pinkPixels).toBeGreaterThan(120);
+    expect(brownPixels).toBeGreaterThan(120);
   }
 });
 
@@ -329,11 +329,16 @@ test('Photo Atelier exports independent outline, shadow and glow settings', asyn
   const effects = [
     ['縁取り', '#ff2000', (r, g, b) => r > 190 && g < 100 && b < 70],
     ['影', '#27ff32', (r, g, b) => r < 100 && g > 170 && b < 135],
-    ['外側の光', '#ff00e8', (r, g, b) => r > 145 && g < 110 && b > 160],
+    ['外光', '#ff00e8', (r, g, b) => r > 145 && g < 110 && b > 160],
   ];
   for (const [name, color, matches] of effects) {
-    const toggle = page.getByRole('checkbox', { name, exact: true });
+    const tab = page.locator('#textEffects').getByRole('button', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#textEffects [data-effect]:visible')).toHaveCount(1);
+    const toggle = page.getByRole('switch', { name: name + 'を使う', exact: true });
     await toggle.check();
+    await expect(tab).toHaveAttribute('data-enabled', 'true');
     await page.getByLabel(name + 'の色', { exact: true }).fill(color);
     expect(countColor(await exportPhoto(page), matches), name).toBeGreaterThan(25);
     await toggle.uncheck();
