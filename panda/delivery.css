@@ -40,26 +40,65 @@
   }
 }
 .panda-clouds {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(3px,1.1vw,9px);
-  filter:drop-shadow(0 3px 3px #a0786129);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1%;
+  padding-top: clamp(9px, 2vw, 15px);
 }
 .panda-delivery .panda-cloud {
-  position:relative;isolation:isolate;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:2px;min-height:clamp(106px,27vw,126px);
-  padding:18px clamp(4px,1.1vw,8px) 11px;
-  font:inherit;font-weight:700;font-size:clamp(11px,3.25vw,16px);line-height:1.28;
-  color:#594932;background:transparent;border:0;box-shadow:none;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.72;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: clamp(2px, .9cqi, 6px);
+  min-width: 0;
+  padding: clamp(20px, 7cqi, 45px) 2px clamp(4px, 1.1cqi, 8px);
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(11px, 3.4cqi, 21px);
+  line-height: 1.2;
+  color: #513c36;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 0 #b28d7580) drop-shadow(0 2px 2px #846b492b);
 }
-/* Mask the artwork independently so the rounded outline never clips the contents. */
 .panda-delivery .panda-cloud::before {
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(165deg,#fffdf5 20%,#fcf5e8 72%,#f5e4d9);
-  -webkit-mask:url(cloud-card.svg?v=e2) center / 100% 100% no-repeat;
-  mask:url(cloud-card.svg?v=e2) center / 100% 100% no-repeat;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 35% 18%, #fffdf5, transparent 72%), linear-gradient(155deg, #fff6ed, #fae9e2);
+  -webkit-mask: url(cloud-card.svg?v=reference) center / 100% 100% no-repeat;
+  mask: url(cloud-card.svg?v=reference) center / 100% 100% no-repeat;
 }
-.panda-cloud img {width:clamp(30px,8.2vw,38px);height:clamp(26px,7vw,32px);object-fit:contain}
-.panda-cloud strong {font-size:1.25em}
-.panda-delivery .panda-cloud[aria-pressed=true]::before {background:linear-gradient(#f3f5e6,#dce7bd)}
+.panda-cloud img {
+  position: absolute;
+  top: clamp(-13px, -2.1cqi, -6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(28px, 11cqi, 70px);
+  height: clamp(24px, 9.5cqi, 60px);
+  object-fit: contain;
+}
+.panda-cloud strong {
+  min-width: 3.1em;
+  padding: .13em .45em;
+  border-radius: 999px;
+  color: #fff;
+  background: #a94e63;
+  font-size: clamp(11px, 3.2cqi, 20px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.panda-delivery .panda-cloud[aria-pressed=true]::before {
+  background: linear-gradient(#f3f5e6, #dce7bd);
+}
 .panda-delivery .packet-summary {
   display:grid;grid-template-columns:56px minmax(0,1fr) 4.25em;align-items:center;
   justify-content:stretch;justify-items:stretch;gap:10px;width:100%;box-sizing:border-box;
