@@ -954,6 +954,15 @@ function bindTextEffects(){
  const panel=$('textEffects');
  panel.ontoggle=()=>{textEffectsOpen=panel.open};
  panel.onclick=e=>{
+  if(e.target.closest('summary')&&!panel.open){
+   setDrawerExpanded(true);
+   requestAnimationFrame(()=>{
+    if(!panel.isConnected||!panel.open)return;
+    const settings=$('photoSettings');
+    settings.scrollTop+=panel.getBoundingClientRect().top-settings.getBoundingClientRect().top-4;
+   });
+   return;
+  }
   const tab=e.target.closest('[data-effect-tab]');
   if(!tab)return;
   activeTextEffect=tab.dataset.effectTab;

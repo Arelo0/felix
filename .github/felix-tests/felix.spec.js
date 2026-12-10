@@ -318,6 +318,8 @@ test('Photo Atelier exports independent outline, shadow and glow settings', asyn
   await page.locator('#xtext').fill('Soft');
   await page.getByRole('button', { name: 'Klee One', exact: true }).click();
   await page.locator('#textEffects summary').click();
+  const drawer = page.locator('#photoDrawerToggle');
+  await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 
   const countColor = (png, matches) => {
     let count = 0;
@@ -340,6 +342,7 @@ test('Photo Atelier exports independent outline, shadow and glow settings', asyn
     await toggle.check();
     await expect(tab).toHaveAttribute('data-enabled', 'true');
     await page.getByLabel(name + 'の色', { exact: true }).fill(color);
+    if (await drawer.getAttribute('aria-expanded') === 'true') await drawer.click();
     expect(countColor(await exportPhoto(page), matches), name).toBeGreaterThan(25);
     await toggle.uncheck();
     expect(countColor(await exportPhoto(page), matches), name).toBe(0);
