@@ -2,7 +2,7 @@
 const PhotoFrames = (() => {
   const choices = {none:'なし', film:'黒フィルム', inset:'ぼかし背景', glow:'ピンクの光',
     instant:'クリップ付きポラロイド', video:'レトロビデオ', scrap:'スクラップブック', chalk:'白チョーク',
-    love:'ピンクハート', vintage:'ヴィンテージプリント', moment:'The Moment.', feather:'白い羽根', journal:'Squishy Jornal'};
+    love:'ピンクハート', vintage:'ヴィンテージプリント', moment:'The Moment.', feather:'白い羽根', journal:'Squishy Journal'};
   const blur = document.createElement('canvas');
   const grain = document.createElement('canvas');
   grain.width = grain.height = 96;
@@ -157,7 +157,7 @@ const PhotoFrames = (() => {
       c.moveTo(.327,.03+delta);c.bezierCurveTo(.38,.053+delta,.405,.025+delta,.443,.044+delta);c.stroke();
     }
     for(let i=0;i<7;i++){const a=-1.9+i*.24;c.beginPath();c.moveTo(.202+.08*Math.cos(a),.025+.073*Math.sin(a));c.lineTo(.202+.103*Math.cos(a),.025+.098*Math.sin(a));c.stroke()}
-    c.font='bold .049px "Trebuchet MS",sans-serif';c.fillText('Squishy',.077,.075);c.fillText('Jornal',.105,.132);c.restore();
+    c.font='bold .049px "Trebuchet MS",sans-serif';c.fillText('Squishy',.077,.075);c.fillText('Journal',.105,.132);c.restore();
     c.save();c.translate(w*.72,h*.91);c.rotate(-.13);c.strokeStyle='#fffdf3';c.lineWidth=m*.0027;
     for(const offset of [0,.014*m]){c.beginPath();c.moveTo(-.20*w,-.017*m+offset);c.lineTo(-.197*w,offset);c.lineTo(.194*w,offset);c.lineTo(.196*w,-.025*m+offset);c.stroke()}c.restore();
   }
