@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([38, 39, 40, 41, 42, 48, 47, 43, 45, 50, 49, 51, 44, 46, 52, 53, 54, 55]);
+    .toEqual([38, 39, 40, 41, 42, 48, 47, 43, 45, 50, 49, 51, 44, 46, 56, 52, 57, 53, 58, 59, 54, 55, 60]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -262,11 +262,13 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
 
 test('Photo Atelier offers the plain fonts and saves the chosen text color', async ({ page }) => {
   const fontFamilies = ['Kiwi+Maru', 'DynaPuff', 'M+PLUS+Rounded+1c', 'Noto+Sans+SC'];
-  const fontRequest = Promise.all(fontFamilies.map(family =>
-    page.waitForRequest(request => request.url().includes('family=' + family)),
-  ));
+  const fontRequest = Promise.all([
+    ...fontFamilies.map(family => page.waitForRequest(request => request.url().includes('family=' + family))),
+    page.waitForRequest(request => request.url().endsWith('/zhuque-fangsong.css')),
+  ]);
   await preparePhotoExport(page, 1);
   for (const family of fontFamilies) await expect(page.locator(`link[href*="family=${family}"]`)).toHaveCount(0);
+  await expect(page.locator('link[href$="/zhuque-fangsong.css"]')).toHaveCount(0);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   await fontRequest;
   await expect(page.locator('#userFace, #uploadFace')).toHaveCount(0);
@@ -274,7 +276,7 @@ test('Photo Atelier offers the plain fonts and saves the chosen text color', asy
   const styles = page.locator('#xgrid');
   const text = page.locator('#xtext');
   await text.fill('餅餅捏捏');
-  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Poppins', 'Playfair Display', 'Fredoka', 'Allura', 'Zen Old Mincho', 'M PLUS Rounded 1c', 'DynaPuff', 'Baloo 2', 'Lilita One', 'Oleo Script', 'Noto Sans SC Black', 'Ma Shan Zheng', 'ZCOOL XiaoWei', 'Kiwi Maru']) {
+  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Poppins', 'Playfair Display', 'Fredoka', 'Allura', 'Zen Old Mincho', 'M PLUS Rounded 1c', 'DynaPuff', 'Baloo 2', 'Lilita One', 'Oleo Script', 'Noto Sans SC Black', 'Ma Shan Zheng', 'ZCOOL XiaoWei', 'Great Vibes', 'Lobster', '站酷快乐体', '幼圆', '仿宋', 'Kiwi Maru']) {
     const style = styles.getByRole('button', { name, exact: true });
     await expect(style).toHaveText('');
     await style.click();
