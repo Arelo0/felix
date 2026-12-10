@@ -53,6 +53,16 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 #mbox [hidden]{display:none!important}
 #m:has(#repairStage){padding:0;background:#282322}#mbox:has(#repairStage){max-width:none;max-height:none;height:100dvh;margin:0;border-radius:0;padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:5px;overflow:hidden}#repairStage{position:relative;flex:1;min-height:90px;overflow:hidden;background:#322e2d;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#repairStage canvas{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}#repairStage~label{margin:0}#stampGroup{display:flex;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;gap:5px;padding:2px 0 6px;margin-bottom:8px;scrollbar-width:thin}#stampGroup button{font-size:12px;flex:0 0 auto;width:auto;min-height:42px;white-space:nowrap;padding:7px 8px;color:var(--mute);background:transparent;border:0;border-radius:10px}#stampGroup button[aria-pressed=true]{background:#fae6ed;color:#934b63;font-weight:800}.topbar#topbar>button{min-height:34px;padding:4px 7px;font-size:11px;white-space:nowrap}.topbar.with-banner{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:3px;align-items:center}.topbar.with-banner[hidden]{display:none}.topbar.with-banner>button{justify-self:start}.topbar.with-banner h1{min-width:0;margin:0;text-align:center;line-height:1}.title-art{display:block;width:100%;height:clamp(43px,13vw,73px);object-fit:contain;mix-blend-mode:multiply}
 .photo-history{display:flex;flex:none;gap:3px}.photo-history button{display:grid;place-items:center;width:32px;height:34px;min-height:0;padding:0;border:1px solid var(--line);border-radius:11px;background:transparent;color:var(--berry);transition:none}.photo-history button:disabled{opacity:.28}.photo-history svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.lens-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.lens-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;width:100%;padding:0!important;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--paper,#fff);text-align:left;gap:0;min-height:0}
+.lens-tile-photo{display:block;width:100%;aspect-ratio:1/1;background:#f4e9e7;overflow:hidden}
+.lens-tile-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.lens-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#c38c9c}
+.lens-tile-shop,.lens-tile-price{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 7px;font-size:12px;line-height:1.5;font-weight:500}
+.lens-tile-shop{padding-top:5px}.lens-tile-price{padding-bottom:6px;color:var(--berry)}
+.lens-detail .lhead{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.lens-detail .lhead>.thumb{width:100%;height:auto;max-height:420px;aspect-ratio:auto;object-fit:contain;background:#f4e9e7;border-radius:12px}
 </style><link rel="stylesheet" href="panda/delivery.css?v=inline1"></head><body>
 <main>
 <style>
@@ -339,14 +349,51 @@ V.home=()=>{return `
 <button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile purchase-shortcut" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
 <p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
-ACT.hFind=()=>{LF={q:$('hq').value,shop:'',st:''};go('lens')};
+ACT.hFind=()=>{lensDetailId=null;lensLimit=60;LF={q:$('hq').value,shop:'',st:''};go('lens')};
 
 /* ---------- LENS ---------- */
-let LF={q:'',shop:'',st:''};
-V.lens=()=>{const shops=[...new Set(L.map(p=>p.shop))].sort();return `<section class="card"><input id="lq" type="search" placeholder="ショップ・商品・素材・メモで検索" value="${esc(LF.q)}"><div class="g2" style="margin-top:8px"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>${shops.map(s=>`<option value="${esc(s)}" ${s===LF.shop?'selected':''}>${esc(s)}</option>`).join('')}</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>${STATES.map(s=>`<option ${s===LF.st?'selected':''}>${s}</option>`).join('')}</select></div><div class="row" style="margin-top:8px"><small id="lcount"></small><button class="ghost" style="flex:0 0 auto" data-act="lNew">＋ 手動で登録</button></div></section><div id="lcards"></div>`};
-AFTER.lens=()=>{const u=()=>{LF={q:$('lq').value,shop:$('lshop').value,st:$('lst').value};paintCards()};$('lq').oninput=u;$('lshop').onchange=u;$('lst').onchange=u;paintCards()};
-function paintCards(){const q=LF.q.toLowerCase().trim().split(/\s+/).filter(Boolean),list=L.filter(p=>(!LF.shop||p.shop===LF.shop)&&(!LF.st||p.state===LF.st)&&q.every(w=>FIELDS.map(k=>p[k]).join(' ').toLowerCase().includes(w)));$('lcount').textContent=list.length+' / '+L.length+' 商品';$('lcards').innerHTML=list.map(card).join('')||`<div class="card empty">まだ該当する商品がありません。<br>「画像から翻訳・登録」から始めよう ♡</div>`}
-function card(p){const th=p.photo||p.source,id=esc(p.id);return `<article class="card lc"><div class="lhead">${th?`<img class="thumb zoom" src="${th}" alt="商品写真">`:`<div class="thumb">${ic('heart')}</div>`}<div><small>${esc(p.shop)}</small><h3 class="notr">${esc(p.jp||p.name)}</h3><div class="mute notr">${esc(p.name)}</div><div>${p.price?'<b>'+esc(p.price)+'元</b>':''} ×${esc(p.qty)} <span class="tag st-${STATES.indexOf(p.state)}">${esc(p.state)}</span>${p.track?` <button class="ghost" style="min-height:30px;padding:2px 10px;font-size:12px" data-act="toPkg" data-id="${esc(p.track)}">📦 荷物を見る</button>`:''}</div></div></div><details><summary>商品情報</summary><div class="tex"><small>素材・テクスチャ ♡</small><p><b>${esc(p.texture||'原文不明')}</b></p><p class="pre">${esc(p.textureJP||'日本語訳未登録（編集から追加できます）')}</p>${p.texture&&!G.some(g=>g.zh===p.texture)?`<button class="ghost" style="min-height:36px;font-size:13px;margin-top:6px" data-act="gFrom" data-id="${id}">＋ 用語集に登録</button>`:''}</div>${[['original','中国語原文'],['translation','日本語訳'],['weight','重量・条件'],['date','購入日'],['memo','実物メモ']].filter(([k])=>p[k]).map(([k,l])=>`<small>${l}</small><p class="pre">${esc(p[k])}</p>`).join('')}${p.source?`<small>注文画像（タップで拡大）</small><img class="src zoom" src="${p.source}" alt="注文画像">`:''}<div class="acts"><button data-act="cpName" data-id="${id}">商品名コピー</button><button data-act="cpMemo" data-id="${id}">出品メモコピー</button><button data-act="toCalc" data-id="${id}">利益計算へ</button><button data-act="lEdit" data-id="${id}">編集</button><button class="ghost" data-act="lDel" data-id="${id}">削除</button></div></details></article>`}
+
+let LF={q:'',shop:'',st:''},lensMode='grid',lensSort='default',lensLimit=60,lensDetailId=null,lensScroll=0,lensReturn=false;
+V.lens=()=>{
+ const shops=[...new Set(L.map(p=>p.shop))].sort();
+ if(lensDetailId){const p=byId(lensDetailId);if(p)return '<button class="ghost wide" data-act="lensBack" style="margin-bottom:8px">‹ コレクションに戻る</button>'+card(p,true);lensDetailId=null}
+ return '<section class="card" style="padding:10px"><input id="lq" type="search" placeholder="ショップ・商品・素材・メモで検索" value="'+esc(LF.q)+'"><div class="g2" style="margin-top:6px"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div class="row" style="margin-top:6px;gap:5px"><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順" style="width:auto;flex:none;font-size:12px;min-height:34px;padding:4px"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" style="flex:none;padding:5px 9px;min-height:34px" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" style="flex:none;min-height:34px;padding:4px 8px;font-size:12px" data-act="lNew">＋ 登録</button></div></section><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button>';
+};
+AFTER.lens=()=>{
+ if(lensDetailId&&byId(lensDetailId))return;
+ const u=()=>{LF={q:$('lq').value,shop:$('lshop').value,st:$('lst').value};lensSort=$('lsort').value;lensLimit=60;paintCards()};
+ $('lsort').value=lensSort;$('lq').oninput=u;$('lshop').onchange=u;$('lst').onchange=u;$('lsort').onchange=u;paintCards();
+ if(lensReturn){lensReturn=false;requestAnimationFrame(()=>window.scrollTo(0,lensScroll))}
+};
+function lensFiltered(records,filter,sort){
+ const q=filter.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const list=records.filter(p=>(!filter.shop||p.shop===filter.shop)&&(!filter.st||p.state===filter.st)&&q.every(w=>FIELDS.map(k=>p[k]).join(' ').toLowerCase().includes(w)));
+ const date=p=>Date.parse(p.date),price=p=>p.price!==''&&p.price!=null?Number(p.price):NaN;
+ const compare=(a,b,fn,d)=>{const x=fn(a),y=fn(b);return Number.isFinite(x)?Number.isFinite(y)?d*(x-y):-1:Number.isFinite(y)?1:0};
+ if(sort==='new'||sort==='old')list.sort((a,b)=>compare(a,b,date,sort==='new'?-1:1));
+ if(sort==='high'||sort==='low')list.sort((a,b)=>compare(a,b,price,sort==='high'?-1:1));
+ return list;
+}
+function lensTile(p){
+ const photo=p.photo||p.source;
+ return '<button class="lens-tile" data-act="lensDetail" data-id="'+esc(p.id)+'" aria-label="'+esc((p.shop||'')+' '+(p.jp||p.name))+'"><span class="lens-tile-photo">'+(photo?'<img loading="lazy" decoding="async" src="'+esc(photo)+'" alt="'+esc(p.jp||p.name)+'">':'<span class="lens-placeholder">'+ic('heart')+'</span>')+'</span><span class="lens-tile-shop">'+esc(p.shop||'ショップ未登録')+'</span><span class="lens-tile-price">'+(p.price?esc(p.price)+' 元':'—')+'</span></button>';
+}
+function paintCards(append=false){
+ if(cur!=='lens')return;
+ if(lensDetailId){if(byId(lensDetailId)){show('lens');return}lensDetailId=null;lensReturn=true;show('lens');return}
+ const el=$('lcards');if(!el)return;
+ const list=lensFiltered(L,LF,lensSort),start=append?Number(el.dataset.shown)||0:0,end=Math.min(lensLimit,list.length);
+ $('lcount').textContent=list.length+' / '+L.length+' 商品';
+ el.className=lensMode==='grid'?'lens-gallery':'';
+ const html=list.slice(start,end).map(lensMode==='grid'?lensTile:p=>card(p)).join('');
+ if(append&&start<=end)el.insertAdjacentHTML('beforeend',html);else el.innerHTML=html||'<div class="card empty" style="grid-column:1/-1">まだ該当する商品がありません。</div>';
+ el.dataset.shown=String(end);const more=$('lensMore');more.hidden=end>=list.length;more.textContent='もっと見る（残り '+(list.length-end)+' 件）';
+}
+ACT.lensMore=()=>{lensLimit+=60;paintCards(true)};
+ACT.lensMode=()=>{lensMode=lensMode==='grid'?'list':'grid';lensLimit=60;show('lens')};
+ACT.lensDetail=id=>{if(!byId(id))return;lensScroll=window.scrollY;lensDetailId=id;show('lens');window.scrollTo(0,0)};
+ACT.lensBack=()=>{lensDetailId=null;lensReturn=true;show('lens')};
+function card(p,detail=false){const th=p.photo||p.source,id=esc(p.id);return `<article class="card lc ${detail?'lens-detail':''}"><div class="lhead">${th?`<img class="thumb zoom" loading="lazy" decoding="async" src="${esc(th)}" alt="商品写真">`:`<div class="thumb">${ic('heart')}</div>`}<div><small>${esc(p.shop)}</small><h3 class="notr">${esc(p.jp||p.name)}</h3><div class="mute notr">${esc(p.name)}</div><div>${p.price?'<b>'+esc(p.price)+'元</b>':''} ×${esc(p.qty)} <span class="tag st-${STATES.indexOf(p.state)}">${esc(p.state)}</span>${p.track?` <button class="ghost" style="min-height:30px;padding:2px 10px;font-size:12px" data-act="toPkg" data-id="${esc(p.track)}">📦 荷物を見る</button>`:''}</div></div></div><details ${detail?'open':''}><summary>商品情報</summary><div class="tex"><small>素材・テクスチャ ♡</small><p><b>${esc(p.texture||'原文不明')}</b></p><p class="pre">${esc(p.textureJP||'日本語訳未登録（編集から追加できます）')}</p>${p.texture&&!G.some(g=>g.zh===p.texture)?`<button class="ghost" style="min-height:36px;font-size:13px;margin-top:6px" data-act="gFrom" data-id="${id}">＋ 用語集に登録</button>`:''}</div>${[['original','中国語原文'],['translation','日本語訳'],['weight','重量・条件'],['date','購入日'],['track','国内追跡番号'],['intl','国際追跡番号'],['memo','実物メモ']].filter(([k])=>p[k]).map(([k,l])=>`<small>${l}</small><p class="pre">${esc(p[k])}</p>`).join('')}${p.source?`<small>注文画像（タップで拡大）</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(p.source)}" alt="注文画像">`:''}<div class="acts"><button data-act="cpName" data-id="${id}">商品名コピー</button><button data-act="cpMemo" data-id="${id}">出品メモコピー</button><button data-act="toCalc" data-id="${id}">利益計算へ</button><button data-act="lEdit" data-id="${id}">編集</button><button class="ghost" data-act="lDel" data-id="${id}">削除</button></div></details></article>`}
 const byId=id=>L.find(p=>p.id===id);
 ACT.cpName=id=>copy(byId(id).name);
 ACT.cpMemo=id=>{const p=byId(id);copy([p.jp,p.texture&&('素材：'+p.texture),p.textureJP,p.memo].filter(Boolean).join('\n'))};
@@ -369,7 +416,7 @@ ACT.lDel=async id=>{
 let PRE=null;ACT.toCalc=id=>{const p=byId(id);PRE={shipment:purchaseShipment(p)?.id,name:p.jp||p.name,cost:+p.price||0,photo:p.photo||''};go('calc')};
 
 V.studios=()=>{const names=[...new Set(L.map(p=>p.shop))].sort();return `<section class="card">${names.map(n=>{const g=L.filter(p=>p.shop===n),th=g.find(p=>p.photo)?.photo;return `<div class="item" data-act="toShop" data-id="${esc(n)}" style="cursor:pointer">${th?`<img src="${th}" alt="">`:`<div class="thumb" style="width:72px;height:72px">${ic('store')}</div>`}<div><h3>${esc(n)} ♡</h3><small>${g.length}件 · 最終 ${esc(g.map(p=>p.date).filter(Boolean).sort().pop()||'日付なし')}</small></div></div>`}).join('')||'<p class="empty">まだ登録がありません。画像から翻訳・登録を始めよう ♡</p>'}</section>`};
-ACT.toShop=n=>{LF={q:'',shop:n,st:''};go('lens')};
+ACT.toShop=n=>{lensDetailId=null;lensLimit=60;LF={q:'',shop:n,st:''};go('lens')};
 function dictionaryTexture(value){
   const text=String(value||'').normalize('NFKC').trim();
   return text&&!/^(?:不明|原文不明|素材不明|記載なし|未記載|不詳|未知|未注明|[\d.]+\s*(?:kg|g|克|千克|グラム))$/i.test(text);
@@ -1064,7 +1111,7 @@ const pkSame=(it,r)=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&(nameKey(i
 function syncPk(r){let ch=false;for(const k of PK){let i=k.items.findIndex(it=>it.lensId===r.id);if(i<0&&normT(k.track)===normT(r.track))i=k.items.findIndex(it=>pkSame(it,r));if(i<0)continue;if(normT(k.track)!==normT(r.track)){k.items.splice(i,1);ch=true}else{const it=k.items[i];it.lensId=r.id;Object.assign(it,{name:r.name,jp:r.jp,price:r.price,qty:r.qty,img:r.photo||it.img});if(r.intl&&!k.intl)k.intl=r.intl;ch=true}}if(linkToPk([r]))ch=true;return ch}
 function linkToPk(recs){let n=0;for(const r of recs){if(excludedFromBox(r)||!normT(r.track))continue;let k=PK.find(x=>normT(x.track)===normT(r.track));if(!k){k={id:uid(),track:r.track.trim(),intl:r.intl||'',carrier:'',status:'',shipped:'',items:[],shots:[],created:today()};PK.unshift(k)}if(k.items.some(it=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&nameKey(it.name)===nameKey(r.name)&&String(it.price||'')===String(r.price||''))))continue;k.items.push({name:r.name,jp:r.jp,spec:'',price:r.price,qty:r.qty,img:r.photo,lensId:r.id});n++}return n}
 function linkFromPk(k){let n=0;for(const it of k.items){const key=nameKey(it.name),key2=nameKey((it.name||'')+(it.spec||''));if(!key)continue;for(const r of L)if(!r.track&&(nameKey(r.name)===key2||nameKey(r.name)===key)){r.track=k.track;n++;if(!it.lensId)it.lensId=r.id;if(!it.img&&r.photo)it.img=r.photo}}return n}
-ACT.bSave=async()=>{const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]?await shrink(B.pics[_src||0],1400):''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>normT(x.track)===normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL()){if(linked||pkTouched)await savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));LF={q:'',shop:'',st:''};go('lens')}};
+ACT.bSave=async()=>{const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]?await shrink(B.pics[_src||0],1400):''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>normT(x.track)===normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL()){if(linked||pkTouched)await savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));lensDetailId=null;lensLimit=60;LF={q:'',shop:'',st:''};go('lens')}};
 ACT.toPkg=t=>{const k=PK.find(x=>normT(x.track)===normT(t));if(k){PKV=k.id;go('pkgview')}else{PQ=t;go('pkg')}};
 
 /* editor */
@@ -2268,7 +2315,7 @@ for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset
 }
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796883387';
+const BUILD='1796883388';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
