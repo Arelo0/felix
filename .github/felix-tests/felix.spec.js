@@ -174,6 +174,11 @@ test('stamp sliders follow the selection and apply size and angle changes', asyn
   await page.getByRole('button', { name: '絵文字 1', exact: true }).click();
   await expect(size).toHaveValue('23');
   await expect(angle).toHaveValue('0');
+  const sliderBounds = await size.boundingBox();
+  const listBounds = await page.locator('#stampGrid').boundingBox();
+  expect(sliderBounds.width).toBeCloseTo(listBounds.width, 0);
+  await size.click({ position: { x: sliderBounds.width * 0.7, y: sliderBounds.height / 2 } });
+  expect(Number(await size.inputValue())).toBeGreaterThan(60);
   await size.fill('42');
   await angle.fill('-30');
   await expect(page.locator('output[for="stampSize"]')).toHaveText('42%');
@@ -185,8 +190,6 @@ test('stamp sliders follow the selection and apply size and angle changes', asyn
   await canvas.click();
   await expect(size).toHaveValue('42');
   await expect(angle).toHaveValue('-30');
-  await page.locator('#stampTools').getByRole('button', { name: '拡大', exact: true }).click();
-  await expect(page.locator('output[for="stampSize"]')).toHaveText('50%');
 });
 
 test('a placed emoji appears in the downloaded Photo Atelier image', async ({ page }) => {

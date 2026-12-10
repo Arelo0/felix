@@ -853,6 +853,10 @@ function syncStampSliders(stamp){
  angle.value=rotation>180||stamp.rot===-180?rotation-360:rotation;
  size.nextElementSibling.value=Math.round(stamp.s)+'%';
  angle.nextElementSibling.value=angle.value+'°';
+ for(const input of [size,angle]){
+  const progress=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
+  input.style.setProperty('--stamp-progress',100*progress+'%');
+ }
 }
 function stampControls(){
  const el=$('stampTools');if(!el)return;
@@ -860,7 +864,7 @@ function stampControls(){
  el.innerHTML=stamp?.stamp?`<div class="stamp-adjust">
   <div><label for="stampSize">大きさ</label><input type="range" id="stampSize" min="2" max="${STAMP_SCALE_MAX}" step="1"><output for="stampSize"></output></div>
   <div><label for="stampAngle">傾き</label><input type="range" id="stampAngle" min="-180" max="180" step="1"><output for="stampAngle"></output></div>
- </div><div class="acts"><button data-act="stampScale" data-id="-1">縮小</button><button data-act="stampScale" data-id="1">拡大</button><button data-act="stampFlip">左右反転</button><button data-act="xDup">＋ 複製</button></div>`:'';
+ </div>`:'';
  if(!stamp?.stamp)return;
  syncStampSliders(stamp);
  for(const [id,key] of [['stampSize','s'],['stampAngle','rot']]){
@@ -924,7 +928,6 @@ async function paintStampShelf(){
 }
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 const STAMP_SCALE_MAX=100;
-ACT.stampScale=dir=>{const T=curTx();if(T?.stamp){T.s=Math.max(2,Math.min(STAMP_SCALE_MAX,T.s*(+dir>0?1.2:1/1.2)));draw();saveTX()}};
 function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadTextFontSheet(st.web);c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
@@ -1115,7 +1118,7 @@ const finish=(e,cancel)=>{const editing=pp.has(e.pointerId)&&!curPageChanged();f
  cv.onpointerup=e=>finish(e,false);cv.onpointercancel=e=>finish(e,true);cv.onlostpointercapture=e=>finish(e,true);cv.oncontextmenu=e=>e.preventDefault()}
 
 for(const action of ['pDel','pLeft','pRatio','pTpl','pSw','sRot','sMove','sReset',
- 'photoFrame','photoLook','adjReset','stampFlip','stampScale','xAdd','xSt','xDelNow','xDup','xCenter']){
+ 'photoFrame','photoLook','adjReset','stampFlip','xAdd','xSt','xDelNow','xDup','xCenter']){
  const edit=ACT[action];
  ACT[action]=(...args)=>{edit(...args);recordPhotoEdit()};
 }
