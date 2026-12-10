@@ -1336,7 +1336,7 @@ function compositeFrame(cv){
  for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.id===P.frame));
  const longest=Math.min(360,Math.max(180,Math.ceil(Math.max(...buttons.map(b=>b.clientHeight))*(window.devicePixelRatio||1))));
  const scale=longest/Math.max(W,H),tw=Math.max(1,Math.round(W*scale)),th=Math.max(1,Math.round(H*scale));
- const key=JSON.stringify([photoBaseKey,photoAssetVersion,tw,th,P.nums,P.start,P.nstyle,P.ncol,P.nsize,P.logo,TX.map(({_b,...t})=>t)]);
+ const key=JSON.stringify([photoBaseKey,photoAssetVersion,tw,th,P.nums,P.start,P.nstyle,P.ncol,P.nsize,P.logo]);
  if(galleryKeys.get(shelf)===key)return;
  if(frameThumbSource.width!==tw)frameThumbSource.width=tw;
  if(frameThumbSource.height!==th)frameThumbSource.height=th;
@@ -1346,7 +1346,7 @@ function compositeFrame(cv){
   if(tile.width!==tw)tile.width=tw;if(tile.height!==th)tile.height=th;
   const c=tile.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,tw,th);
   PhotoFrames.render(c,frameThumbSource,id);
-  c.save();c.scale(tw/W,th/H);drawFrameNumbers(c,id,W,H);drawFrameText(c,W,H,false);drawFrameLogo(c,W,H);c.restore();
+  c.save();c.scale(tw/W,th/H);drawFrameNumbers(c,id,W,H);drawFrameLogo(c,W,H);c.restore();
  }
  galleryKeys.set(shelf,key);
 }
