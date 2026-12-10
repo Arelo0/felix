@@ -228,7 +228,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
   const plain = await exportPhoto(page);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   expect(await page.locator('#xgrid button').evaluateAll(buttons => buttons.map(b => Number(b.dataset.id))))
-    .toEqual([38, 39, 40, 41, 42, 48, 47, 43, 45, 44, 46]);
+    .toEqual([38, 39, 40, 41, 42, 48, 47, 43, 45, 50, 49, 51, 44, 46, 52, 53, 54, 55]);
 
   const text = page.locator('#xtext');
   const canvas = page.locator('#cv');
@@ -261,7 +261,7 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
 });
 
 test('Photo Atelier offers the plain fonts and saves the chosen text color', async ({ page }) => {
-  const fontFamilies = ['Kiwi+Maru', 'Allura', 'M+PLUS+Rounded+1c'];
+  const fontFamilies = ['Kiwi+Maru', 'DynaPuff', 'M+PLUS+Rounded+1c', 'Noto+Sans+SC'];
   const fontRequest = Promise.all(fontFamilies.map(family =>
     page.waitForRequest(request => request.url().includes('family=' + family)),
   ));
@@ -274,18 +274,31 @@ test('Photo Atelier offers the plain fonts and saves the chosen text color', asy
   const styles = page.locator('#xgrid');
   const text = page.locator('#xtext');
   await text.fill('餅餅捏捏');
-  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Poppins', 'Playfair Display', 'Fredoka', 'Allura', 'Zen Old Mincho', 'M PLUS Rounded 1c', 'Kiwi Maru']) {
+  for (const name of ['Yomogi', 'Klee One', 'Yusei Magic', 'Poppins', 'Playfair Display', 'Fredoka', 'Allura', 'Zen Old Mincho', 'M PLUS Rounded 1c', 'DynaPuff', 'Baloo 2', 'Lilita One', 'Oleo Script', 'Noto Sans SC Black', 'Ma Shan Zheng', 'ZCOOL XiaoWei', 'Kiwi Maru']) {
     const style = styles.getByRole('button', { name, exact: true });
     await expect(style).toHaveText('');
     await style.click();
     await expect(style).toHaveAttribute('aria-pressed', 'true');
   }
 
+  const preview = styles.getByRole('button', { name: 'Kiwi Maru', exact: true }).locator('canvas');
+  const tile = await preview.evaluate(el => el.toDataURL());
+  const countBlack = await preview.evaluate(el => {
+    const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+    let black = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 0 && pixels[i + 1] === 0 && pixels[i + 2] === 0) black++;
+    }
+    return black;
+  });
+  expect(countBlack).toBeGreaterThan(30);
+
   const canvas = page.locator('#cv');
   const before = await canvas.evaluate(el => el.toDataURL());
   await page.getByLabel('文字色').fill('#16bc38');
   await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(before);
 
+  expect(await preview.evaluate(el => el.toDataURL())).toBe(tile);
   const green = await exportPhoto(page);
   const greenPixels = png => {
     let count = 0;

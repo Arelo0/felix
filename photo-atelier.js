@@ -600,7 +600,7 @@ ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加
  await loadStickerFonts(TX);
  let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
 /* ---------- text stickers ---------- */
-const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"',yomogi:'Yomogi',kiwi:'"Kiwi Maru"',poppins:'Poppins',playfair:'"Playfair Display"',fredoka:'Fredoka',allura:'Allura',zenold:'"Zen Old Mincho"',mplus:'"M PLUS Rounded 1c"'};
+const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"',yomogi:'Yomogi',kiwi:'"Kiwi Maru"',poppins:'Poppins',playfair:'"Playfair Display"',fredoka:'Fredoka',allura:'Allura',zenold:'"Zen Old Mincho"',mplus:'"M PLUS Rounded 1c"',dynapuff:'DynaPuff',baloo:'"Baloo 2"',lilita:'"Lilita One"',oleo:'"Oleo Script"',notosc:'"Noto Sans SC"',mashan:'"Ma Shan Zheng"',xiaowei:'"ZCOOL XiaoWei"'};
 const TS=[
 {n:'ナンバー風',f:'maru',w:900,fill:'#ed8e9e',st:[['#ed8e9e',.26],['#fff',.14]]},
 {n:'Lucky',f:'bold',w:400,fill:'#2b2220',st:[['#fff',.16]],bg:{t:'paper',c:'#d8b38b'},deco:'spark'},
@@ -673,12 +673,20 @@ TS.push(
  {n:'Allura',f:'allura',w:400,fill:'#513830',web:'latin'},
  {n:'Zen Old Mincho',f:'zenold',w:500,fill:'#513830',web:'japanese'},
  {n:'M PLUS Rounded 1c',f:'mplus',w:500,fill:'#513830',web:'japanese'},
+ {n:'DynaPuff',f:'dynapuff',w:600,fill:'#513830',web:'latin'},
+ {n:'Baloo 2',f:'baloo',w:700,fill:'#513830',web:'latin'},
+ {n:'Lilita One',f:'lilita',w:400,fill:'#513830',web:'latin'},
+ {n:'Oleo Script',f:'oleo',w:400,fill:'#513830',web:'latin'},
+ {n:'Noto Sans SC Black',f:'notosc',w:900,fill:'#513830',web:'chinese'},
+ {n:'Ma Shan Zheng',f:'mashan',w:400,fill:'#513830',web:'chinese'},
+ {n:'ZCOOL XiaoWei',f:'xiaowei',w:400,fill:'#513830',web:'chinese'},
 );
 // The picker order is independent of the IDs used by saved text.
 const selectableTextStyles=[
  38,                             // decorated
  39,40,41,42,48,47,              // Japanese faces
- 43,45,44,46,                    // Latin faces
+ 43,45,50,49,51,44,46,52,        // Latin faces
+ 53,54,55,                       // Simplified Chinese faces
 ];
 const defaultTextStyle=39; // Yomogi
 const personalFonts=new Map();
@@ -698,7 +706,8 @@ const stickerFont=(T,size)=>T.family&&personalFonts.has(T.family)
  : txFont(TS[T.st]||TS[0],size);
 const textFontSheets={
  original:'family=Kiwi+Maru:wght@500&family=Yomogi',
- latin:'family=Allura&family=Fredoka:wght@600&family=Playfair+Display:wght@600&family=Poppins:wght@600',
+ latin:'family=Allura&family=Baloo+2:wght@700&family=DynaPuff:wght@600&family=Fredoka:wght@600&family=Lilita+One&family=Oleo+Script&family=Playfair+Display:wght@600&family=Poppins:wght@600',
+ chinese:'family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@900&family=ZCOOL+XiaoWei',
  japanese:'family=M+PLUS+Rounded+1c:wght@500&family=Zen+Old+Mincho:wght@500',
 };
 const textFontSheetRequests=new Map();
@@ -900,11 +909,13 @@ function txPreviews(){
  const target=textPanelTarget(),box=$('xgrid');
  if(!box)return;
  const sample=[...target.text.split('\n')[0].trim()].slice(0,6).join('');
+ const chineseSample=/\p{Script=Han}/u.test(sample)&&!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)?sample:'捏捏上新';
  box.querySelectorAll('canvas').forEach(cv=>{
-  const style=Number(cv.dataset.i),plain=style>=firstPlainTextStyle,latin=TS[style].web==='latin';
-  // Keep Latin faces distinguishable while the photo caption is in Japanese.
-  const text=latin&&!/[a-z]/i.test(sample)?'Soft':sample||(plain?'ふわもち':'Abc');
-  const sticker={family:plain?'':target.family,color:target.color,text,st:style,x:.5,y:.5,rot:0};
+  const style=Number(cv.dataset.i),plain=style>=firstPlainTextStyle,group=TS[style].web;
+  let text=sample||(plain?'ふわもち':'Abc');
+  if(group==='latin'&&!/[a-z]/i.test(sample))text='Soft';
+  if(group==='chinese')text=chineseSample;
+  const sticker={family:plain?'':target.family,color:'#000000',text,st:style,x:.5,y:.5,rot:0};
   const c=cv.getContext('2d'),W=cv.width,H=cv.height;
   const background=()=>{c.fillStyle='#eadfe2';c.fillRect(0,0,W,H)};
   background();
@@ -1000,12 +1011,11 @@ picker.oninput=picker.onchange=()=>{
  const target=textPanelTarget(), color=picker.value;
  if(stickerTextColor(target)===color)return;
  target.color=color;reset.disabled=false;queuePhotoDraw();
- clearTimeout(paintTx.t);paintTx.t=setTimeout(txPreviews,120);
  if(target!==textDraft){saveTX();recordPhotoEdit(picker)}
 };
 reset.onclick=()=>{
  const target=textPanelTarget();
- delete target.color;picker.value=textPickerColor(target);reset.disabled=true;draw();txPreviews();
+ delete target.color;picker.value=textPickerColor(target);reset.disabled=true;draw();
  if(target!==textDraft){saveTX();recordPhotoEdit()}
 };
 const input=$('xtext');
