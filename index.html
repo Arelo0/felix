@@ -136,7 +136,7 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
-.hero h1{margin:0;line-height:0;aspect-ratio:900 / 397;overflow:hidden;background:#fce8eb}
+.hero h1{width:100vw;margin:0 0 0 calc(50% - 50vw);line-height:0;aspect-ratio:900 / 397;overflow:hidden;background:#fce8eb}
 .hero img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
 .hero-tools{position:absolute;right:clamp(8px,2vw,14px);top:clamp(8px,2vw,14px);display:flex;flex-direction:column;align-items:center;gap:4px}
 .hero-tools button{background:#fff9fbf5;border:1px solid #edd8df;border-radius:18px;min-height:28px;padding:2px 8px;box-shadow:0 1px 4px #98586521}
@@ -966,7 +966,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796948357';
+const BUILD='1796948565';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
