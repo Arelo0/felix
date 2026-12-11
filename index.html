@@ -118,18 +118,42 @@ html.paper-lens #topbar{display:none!important}
 .paper-chapter .lens-filters .lens-search,.paper-chapter .lens-filter-pair select{background-color:#fffdf7e8}
 .paper-chapter .lens-tile{background:#fffefc}
 
-.lens-sticky {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 3;
-  margin: 0 -3px 7px;
-  padding: 3px 3px 6px;
-  background: #faead9 url(paper/body2.webp?v=1) center top / 100% auto;
-  border-bottom: 1px solid #dbb9a8;
-  box-shadow: 0 3px 7px #986d5624;
+/* The paper is one stationary surface. Only the product list scrolls. */
+html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden; }
+.lens-journal-page body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+.lens-journal-page main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  padding: env(safe-area-inset-top) 14px 0;
 }
-.lens-sticky .paper-title { width: 56%; max-width: 245px; max-height: 32px; object-fit: contain; margin: 0 auto 2px; }
-.lens-sticky .lens-filters { margin: 0; padding: 0; }
+.lens-journal-page #view { display: flex; flex: 1; min-height: 0; }
+.lens-journal-page #nav { position: relative; flex: none; }
+.lens-journal-page .paper-chapter {
+  display: flex !important;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 0;
+  min-height: 0;
+}
+.lens-journal-page .paper-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.lens-sticky { flex: none; }
+.lens-sticky .paper-top { margin-bottom: -7px; }
+.lens-heading {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1.7fr) 1fr;
+  align-items: center;
+  gap: 5px;
+  padding: 0 14px 3px;
+}
+.lens-heading .paper-home { justify-self: start; margin: 0; white-space: nowrap; }
+.lens-sticky .paper-title { width: 100%; max-width: 245px; max-height: 32px; object-fit: contain; margin: 0 auto; }
+.lens-journal-page .lens-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.lens-journal-page .lens-scroll::-webkit-scrollbar { display: none; }
+.lens-journal-page .lens-scroll > .paper-inner { padding-top: 4px; }
+.paper-chapter .lens-sticky .lens-filters { margin: 0; padding: 0 14px 4px; }
 .lens-sticky .lens-filters .lens-search,
 .lens-sticky .lens-filter-pair select,
 .lens-sticky .lens-filter-actions :is(select,button) {
@@ -445,7 +469,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('ttl').hidden=v==='pkg';$('topbar').classList.toggle('panda-titleless',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('ttl').hidden=v==='pkg';$('topbar').classList.toggle('panda-titleless',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function renderRoute(){
  const id=lensRouteId(),page=id?'lens':location.hash.slice(1)||'home';
@@ -474,22 +498,21 @@ let LF={q:'',shop:'',st:''},lensMode='grid',lensSort='default',lensLimit=60,lens
 function lensInner(){
  const shops=[...new Set(L.map(p=>p.shop))].sort();
  if(lensDetailId){const p=byId(lensDetailId);if(p)return '<div class="lens-detail-nav"><button class="ghost lens-back" data-act="lensBack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>戻る</button></div>'+card(p,true);lensDetailId=null}
- return '<section class="lens-sticky" aria-label="Shopping Journal"><img class="paper-title" src="paper/title-lens.webp?v=1" alt="Shopping Journal"><div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="ショップ・商品・素材・メモで検索" value="'+esc(LF.q)+'"></div><div class="g2 lens-filter-pair"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div class="row lens-filter-actions"><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div></div></section><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button>';
+ return '<section class="lens-sticky" aria-label="Shopping Journal"><div class="paper-top"></div><div class="lens-heading"><button class="paper-home" data-go="home" aria-label="ホームへ">‹ ホーム</button><img class="paper-title" src="paper/title-lens.webp?v=1" alt="Shopping Journal"></div><div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="ショップ・商品・素材・メモで検索" value="'+esc(LF.q)+'"></div><div class="g2 lens-filter-pair"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div class="row lens-filter-actions"><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div></div></section><div class="lens-scroll" role="region" aria-label="購入商品一覧" tabindex="0"><div class="paper-inner"><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button></div><div class="paper-bottom"></div></div>';
 };
 const PAPER_PAGES={calc:'title-calc',ship:'title-ship',fx:'title-fx',stats:'title-stats'};
-function paperWrap(title,alt,inner,showTitle=true){return '<section class="paper-chapter"><div class="paper-top"></div><div class="paper-body"><div class="paper-head"><button class="paper-home" data-go="home" aria-label="ホームへ">‹ ホーム</button>'+(showTitle?'<img class="paper-title" src="paper/'+title+'.webp?v=1" alt="'+alt+'">':'')+'</div><div class="paper-inner">'+inner+'</div></div><div class="paper-bottom"></div></section>'}
-V.lens=()=>paperWrap('title-lens','Shopping Journal',lensInner(),!!lensDetailId);
+function paperWrap(title,alt,inner){return '<section class="paper-chapter"><div class="paper-top"></div><div class="paper-body"><div class="paper-head"><button class="paper-home" data-go="home" aria-label="ホームへ">‹ ホーム</button><img class="paper-title" src="paper/'+title+'.webp?v=1" alt="'+alt+'"></div><div class="paper-inner">'+inner+'</div></div><div class="paper-bottom"></div></section>'}
+V.lens=()=>{const content=lensInner();return lensDetailId?paperWrap('title-lens','Shopping Journal',content):'<section class="paper-chapter"><div class="paper-body">'+content+'</div></section>'};
 AFTER.lens=()=>{
  if(lensDetailId&&byId(lensDetailId))return;
+ const scroll=document.querySelector('.lens-scroll');
  const u=()=>{
   LF={q:$('lq').value,shop:$('lshop').value,st:$('lst').value};lensSort=$('lsort').value;lensLimit=60;
-  const headerBottom=document.querySelector('.paper-head').getBoundingClientRect().bottom;
-  const stickyTop=parseFloat(getComputedStyle(document.querySelector('.lens-sticky')).top)||0;
-  if(headerBottom<stickyTop)window.scrollTo(0,window.scrollY+headerBottom-stickyTop);
+  scroll.scrollTop=0;
   paintCards();
  };
  $('lsort').value=lensSort;$('lq').oninput=u;$('lshop').onchange=u;$('lst').onchange=u;$('lsort').onchange=u;paintCards();
- if(lensReturn){lensReturn=false;const y=Number.isFinite(history.state?.felixLensScroll)?history.state.felixLensScroll:lensScroll;requestAnimationFrame(()=>window.scrollTo(0,y))}
+ if(lensReturn){lensReturn=false;const y=Number.isFinite(history.state?.felixLensScroll)?history.state.felixLensScroll:lensScroll;requestAnimationFrame(()=>{scroll.scrollTop=y})}
 };
 function lensFiltered(records,filter,sort){
  const q=filter.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -508,7 +531,7 @@ function lensTile(p){
 let lensVirtual=null;
 function stopLensVirtual(){
  const v=lensVirtual;if(!v)return;lensVirtual=null;
- window.removeEventListener('scroll',v.schedule);window.removeEventListener('resize',v.resize);
+ v.scroller.removeEventListener('scroll',v.schedule);window.removeEventListener('resize',v.resize);
  window.visualViewport?.removeEventListener('resize',v.schedule);
  v.observer?.disconnect();if(v.raf)cancelAnimationFrame(v.raf);
 }
@@ -518,7 +541,8 @@ function lensRowRange(count,stride,top,bottom){
 }
 function mountLensVirtual(el,list){
  stopLensVirtual();el.className='lens-gallery lens-virtual';el.innerHTML='';el.style.position='relative';
- const v={el,list,rows:new Map(),stride:0,raf:0,observer:null,width:0};
+ const scroller=el.closest('.lens-scroll');
+ const v={el,list,scroller,rows:new Map(),stride:0,raf:0,observer:null,width:0};
  lensVirtual=v;
  const layout=()=>{
   if(lensVirtual!==v||!el.isConnected)return;
@@ -532,8 +556,8 @@ function mountLensVirtual(el,list){
    for(const row of v.rows.values())row.remove();v.rows.clear();
    el.style.height=(Math.ceil(list.length/3)*v.stride-7)+'px';
   }
-  const rect=el.getBoundingClientRect(),vh=window.innerHeight||document.documentElement.clientHeight;
-  const [first,last]=lensRowRange(list.length,v.stride,-rect.top,vh-rect.top);
+  const rect=el.getBoundingClientRect(),viewport=scroller.getBoundingClientRect();
+  const [first,last]=lensRowRange(list.length,v.stride,viewport.top-rect.top,viewport.bottom-rect.top);
   for(const [i,row] of v.rows)if(i<first||i>=last){row.remove();v.rows.delete(i)}
   for(let i=first;i<last;i++)if(!v.rows.has(i)){
    const row=document.createElement('div');row.className='lens-virtual-row';row.style.top=(i*v.stride)+'px';row.style.height=(v.stride-7)+'px';
@@ -543,7 +567,7 @@ function mountLensVirtual(el,list){
  };
  v.schedule=()=>{if(!v.raf)v.raf=requestAnimationFrame(()=>{v.raf=0;layout()})};
  v.resize=()=>{v.schedule()};
- window.addEventListener('scroll',v.schedule,{passive:true});window.addEventListener('resize',v.resize,{passive:true});
+ scroller.addEventListener('scroll',v.schedule,{passive:true});window.addEventListener('resize',v.resize,{passive:true});
  window.visualViewport?.addEventListener('resize',v.schedule,{passive:true});
  if(typeof ResizeObserver==='function'){v.observer=new ResizeObserver(()=>{if(el.clientWidth!==v.width)v.schedule()});v.observer.observe(el)}
  layout();
@@ -562,7 +586,7 @@ function paintCards(append=false){
 }
 ACT.lensMore=()=>{lensLimit+=60;paintCards(true)};
 ACT.lensMode=()=>{lensMode=lensMode==='grid'?'list':'grid';lensLimit=60;show('lens')};
-ACT.lensDetail=id=>{if(!byId(id))return;lensScroll=window.scrollY;history.replaceState({...history.state,felixLensScroll:lensScroll},'',location.href);history.pushState({felixLensFromGrid:true},'','#lens/'+encodeURIComponent(id));lensDetailId=id;lensReturn=false;show('lens');window.scrollTo(0,0)};
+ACT.lensDetail=id=>{if(!byId(id))return;lensScroll=document.querySelector('.lens-scroll')?.scrollTop||0;history.replaceState({...history.state,felixLensScroll:lensScroll},'',location.href);history.pushState({felixLensFromGrid:true},'','#lens/'+encodeURIComponent(id));lensDetailId=id;lensReturn=false;show('lens');window.scrollTo(0,0)};
 ACT.lensBack=()=>{if(lensRouteId()&&history.state?.felixLensFromGrid){history.back();return}history.replaceState(null,'','#lens');lensDetailId=null;lensReturn=true;show('lens')};
 function orderMembers(p,records=L){
  return p.orderId?records.filter(r=>r.orderId===p.orderId):[p];
@@ -1065,7 +1089,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797023484';
+const BUILD='1797023866';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
