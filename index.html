@@ -112,6 +112,7 @@ html.paper-lens #topbar{display:none!important}
 .paper-top{position:relative;z-index:1;aspect-ratio:940/72;margin-bottom:-6px;background:url(paper/top.webp?v=1) center/100% 100% no-repeat;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 22%,#000 50%,#000 72%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 22%,#000 50%,#000 72%,transparent 100%)}
 .paper-head{position:relative;padding-top:6px}
 .paper-title{display:block;width:70%;max-width:420px;height:auto;margin:-2px auto 4px}
+.paper-title[src^="paper/title-squishy-file.webp"]{aspect-ratio:526/107;object-fit:contain}
 .paper-inner{padding:0 14px 16px}
 .paper-bottom{position:relative;z-index:1;aspect-ratio:940/240;margin-top:-14px;background:url(paper/bottom.webp?v=1) center/100% 100% no-repeat;pointer-events:none;-webkit-mask-image:linear-gradient(to top,transparent 0,rgba(0,0,0,.35) 14%,#000 42%,#000 86%,transparent 100%);mask-image:linear-gradient(to top,transparent 0,rgba(0,0,0,.35) 14%,#000 42%,#000 86%,transparent 100%)}
 .paper-chapter .lens-filters{padding-top:2px}
@@ -138,14 +139,16 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
   min-height: 0;
 }
 .lens-journal-page .paper-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.lens-sticky { flex: none; }
-.lens-sticky .paper-top { margin-bottom: 28px; }
+.lens-sticky { position: relative; z-index: 1; flex: none; }
 .lens-journal-page .lens-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .lens-journal-page .lens-scroll::-webkit-scrollbar { display: none; }
 .lens-journal-page .lens-scroll > .paper-inner { padding-top: 4px; }
-.paper-chapter .lens-sticky .lens-filters { margin: 0; padding: 0 14px 4px; }
+.paper-chapter .lens-sticky .lens-filters { position: relative; margin: 0; padding: 0 14px 4px; }
+.lens-search-row { display: flex; gap: 5px; }
+.lens-search-row .lens-search { flex: 1; }
 .lens-sticky .lens-filters .lens-search,
 .lens-sticky .lens-filter-pair select,
+.lens-filter-menu summary,
 .lens-sticky .lens-filter-actions :is(select,button) {
   border: 1px solid #e4c4b5;
   border-radius: 9px;
@@ -153,13 +156,25 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
   color: #785750;
 }
 .lens-sticky .lens-filters #lq {
-  min-height: 36px;
-  padding: 6px 8px 6px 34px;
+  min-height: 32px;
+  padding: 4px 8px 4px 34px;
   color: #785750;
 }
 .lens-sticky .lens-filters #lq::placeholder { color: #8b685e; font-size: clamp(12px,3.6vw,15px); }
 .lens-sticky .lens-search svg { left: 10px; width: 16px; height: 16px; color: #a7777b; }
-.lens-sticky .lens-filter-pair { margin-top: 4px; gap: 5px; }
+.lens-filter-menu { flex: none; }
+.lens-filter-menu summary {
+  display: flex; align-items: center; min-height: 34px; padding: 0 9px;
+  list-style: none; cursor: pointer; font-size: 12px; font-weight: 700;
+}
+.lens-filter-menu summary::-webkit-details-marker { display: none; }
+.lens-filter-menu[open] summary,
+.lens-filter-menu:has(option:checked:not([value=""])) summary { background-color: #f6dde0; }
+.lens-filter-menu .lens-filter-pair {
+  position: absolute; inset: 36px 14px auto; margin: 0; gap: 5px; padding: 7px;
+  border: 1px solid #e4c4b5; border-radius: 10px; background: #fff8eb;
+  box-shadow: 0 3px 8px #6b474322;
+}
 .lens-sticky .lens-filter-pair select { min-height: 33px; padding: 4px 25px 4px 8px; font-size: 13px; background-position: right 7px center; }
 .lens-sticky .lens-filter-pair #lst { background-color: #f1eee0; }
 .lens-filter-actions { margin-top: 4px; gap: 5px; }
@@ -173,6 +188,11 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
 .lens-sticky .lens-filter-actions select { width: clamp(90px, 29vw, 126px); }
 .lens-sticky .lens-filter-actions [data-act="lNew"] { background-color: #f6dde0; }
 .lens-sticky #lcount { font-size: 12px; color: #765951; }
+@media (min-width: 460px) {
+  .lens-sticky .lens-filters { display: flex; align-items: center; gap: 8px; }
+  .lens-search-row { flex: 1; }
+  .lens-sticky .lens-filter-actions { margin-top: 0; flex: none; }
+}
 
 
 /* ---- 紙デザイン：帳簿ページ（利益計算・海外送料・為替換算・売上・利益） ---- */
@@ -504,14 +524,21 @@ let LF={q:'',shop:'',st:''},lensMode='grid',lensSort='default',lensLimit=60,lens
 function lensInner(){
  const shops=[...new Set(L.map(p=>p.shop))].sort();
  if(lensDetailId){const p=byId(lensDetailId);if(p)return '<div class="lens-detail-nav"><button class="ghost lens-back" data-act="lensBack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>戻る</button></div>'+card(p,true);lensDetailId=null}
- return '<section class="lens-sticky" aria-label="Shopping Journal"><div class="paper-top"></div><div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="ショップ・商品・素材・メモで検索" value="'+esc(LF.q)+'"></div><div class="g2 lens-filter-pair"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div class="row lens-filter-actions"><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div></div></section><div class="lens-scroll" role="region" aria-label="購入商品一覧" tabindex="0"><div class="paper-inner"><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button></div></div>';
+ return '<section class="lens-sticky" aria-label="Squishy File"><div class="paper-top"></div><div class="paper-head"><img class="paper-title" src="paper/title-squishy-file.webp?v=1" alt="Squishy File"></div><div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search-row"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="商品を検索" value="'+esc(LF.q)+'"></div><details id="lensFilterMenu" class="lens-filter-menu"><summary>絞り込み</summary><div class="g2 lens-filter-pair"><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">すべての状態</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div></details></div><div class="row lens-filter-actions"><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div></div></section><div class="lens-scroll" role="region" aria-label="購入商品一覧" tabindex="0"><div class="paper-inner"><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button></div></div>';
 };
 const PAPER_PAGES={calc:'title-calc',ship:'title-ship',fx:'title-fx',stats:'title-stats',add:'@Felix Lens'};
 function paperWrap(title,alt,inner){return '<section class="paper-chapter'+(title[0]==='@'?' paper-text':'')+'"><div class="paper-top"></div><div class="paper-body"><div class="paper-head">'+(title[0]==='@'?'<h1 class="paper-title-text" lang="en">'+title.slice(1)+'</h1>':'<img class="paper-title" src="paper/'+title+'.webp?v=1" alt="'+alt+'">')+'</div><div class="paper-inner">'+inner+'</div></div><div class="paper-bottom"></div></section>'}
-V.lens=()=>{const content=lensInner();return lensDetailId?paperWrap('title-lens','Shopping Journal',content):'<section class="paper-chapter"><div class="paper-body">'+content+'</div></section>'};
+V.lens=()=>{const content=lensInner();return lensDetailId?paperWrap('title-squishy-file','Squishy File',content):'<section class="paper-chapter"><div class="paper-body">'+content+'</div></section>'};
 AFTER.lens=()=>{
  if(lensDetailId&&byId(lensDetailId))return;
  const scroll=document.querySelector('.lens-scroll');
+ const filters=$('lensFilterMenu');
+ $('lq').onfocus=()=>{filters.open=false};
+ filters.onkeydown=e=>{
+  if(e.key!=='Escape'||!filters.open)return;
+  filters.open=false;
+  filters.querySelector('summary').focus();
+ };
  const u=()=>{
   LF={q:$('lq').value,shop:$('lshop').value,st:$('lst').value};lensSort=$('lsort').value;lensLimit=60;
   scroll.scrollTop=0;
@@ -1095,7 +1122,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797027200';
+const BUILD='1797028605';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

@@ -632,7 +632,7 @@ test('Panda excludes quantities once and allocates freight only to shippable and
   await expect(page.locator('.grp')).toContainText('開封済み 0点／4点');
 });
 
-test('Shopping Journal keeps its compact search and filters available while scrolling', async ({page})=>{
+test('Squishy File keeps its compact search and filters available while scrolling', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await refundFixture(page,{lens:Array.from({length:150},(_,i)=>({
     id:'journal-'+i, shop:i===0?'すみれ工房':'桜工房', name:'試験商品 '+i,
@@ -643,15 +643,28 @@ test('Shopping Journal keeps its compact search and filters available while scro
   const toolbar=page.locator('.lens-sticky');
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
-  await expect(toolbar.locator('.paper-title')).toHaveCount(0);
-  const search=await toolbar.locator('.lens-search').boundingBox();
-  expect(search.y - initial.y - initial.height).toBeCloseTo(28);
+  const title=toolbar.getByAltText('Squishy File');
+  await expect(title).toBeVisible();
+  const titleBox=await title.boundingBox();
   await page.locator('#nav [data-go="stats"]').click();
   const salesPaper=page.locator('.paper-chapter > .paper-top');
   await expect(salesPaper).toBeAttached();
   expect((await salesPaper.boundingBox()).y).toBe(initial.y);
+  const salesTitle=page.locator('.paper-head .paper-title');
+  await salesTitle.evaluate(image=>image.decode());
+  const salesTitleBox=await salesTitle.boundingBox();
+  expect(titleBox.width).toBeCloseTo(salesTitleBox.width);
+  expect(titleBox.height).toBeCloseTo(salesTitleBox.height);
   await page.locator('#nav [data-go="lens"]').click();
   const scroll=page.locator('.lens-scroll');
+  const initialScrollBox=await scroll.boundingBox();
+  const filters=toolbar.getByText('絞り込み',{exact:true});
+  await expect(page.locator('#lshop')).toBeHidden();
+  await filters.click();
+  await expect(page.locator('#lst')).toBeVisible();
+  expect(await scroll.boundingBox()).toEqual(initialScrollBox);
+  await filters.press('Escape');
+  await expect(page.locator('#lshop')).toBeHidden();
   await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
   await expect(scroll.locator('.lens-tile').last()).toBeInViewport();
   await expect(scroll.locator('.paper-bottom')).toHaveCount(0);
@@ -675,8 +688,10 @@ test('Shopping Journal keeps its compact search and filters available while scro
   await page.locator('.lens-back').click();
   await expect(page.locator('#lq')).toHaveValue('すみれ');
   await page.locator('#lq').fill('');
+  await filters.click();
   await page.locator('#lshop').selectOption('すみれ工房');
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await filters.click();
   await page.locator('[data-act=lensMode]').click();
   await expect(page.locator('#lshop')).toHaveValue('すみれ工房');
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
