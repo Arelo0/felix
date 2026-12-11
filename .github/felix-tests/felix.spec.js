@@ -663,6 +663,15 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await filters.click();
   await expect(page.locator('#lst')).toBeVisible();
   expect(await scroll.boundingBox()).toEqual(initialScrollBox);
+  await filters.click();
+  await expect(page.locator('#lshop')).toBeHidden();
+  await filters.click();
+  await expect(page.locator('#lst')).toBeVisible();
+  await page.mouse.move(initialScrollBox.x+initialScrollBox.width/2,initialScrollBox.y+120);
+  await page.mouse.wheel(0,260);
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('#lshop')).toBeHidden();
+  await filters.click();
   await filters.press('Escape');
   await expect(page.locator('#lshop')).toBeHidden();
   await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
