@@ -132,7 +132,7 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 .fs-status-body{padding:6px 3px 1px}
 .fs-study .fs-art-emphasis{transform:scale(1.13)}
 </style>
-</head><body>
+<link rel="stylesheet" href="home-storybook.css?v=1796949855"></head><body>
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
@@ -369,7 +369,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('ttl').hidden=v==='pkg';$('topbar').classList.toggle('panda-titleless',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
+function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('ttl').hidden=v==='pkg';$('topbar').classList.toggle('panda-titleless',v==='pkg');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function renderRoute(){
  const id=lensRouteId(),page=id?'lens':location.hash.slice(1)||'home';
@@ -384,11 +384,11 @@ document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap')
 
 /* ---------- HOME ---------- */
 V.home=()=>{return `
-<div class="search home-search lens-search"><button type="button" data-act="hFind" aria-label="検索"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg></button><input id="hq" type="search" aria-label="スタジオ名・商品名・素材で検索" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"></div>
+<section class="home-storybook"><div class="search home-search lens-search"><button type="button" data-act="hFind" aria-label="検索"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg></button><input id="hq" type="search" aria-label="スタジオ名・商品名・素材で検索" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
 <button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile purchase-shortcut" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
-<p class="mute" style="text-align:center">♡ 小さな幸せ、ひとつずつ。 ♡</p>`};
+<p class="home-motto">♡ 小さな幸せ、ひとつずつ。 ♡</p></section>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{lensDetailId=null;lensLimit=60;LF={q:$('hq').value,shop:'',st:''};go('lens')};
 
@@ -966,7 +966,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796949102';
+const BUILD='1796949855';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
