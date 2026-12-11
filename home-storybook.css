@@ -23,21 +23,26 @@
   -webkit-mask-image: linear-gradient(#000 97%, transparent);
   mask-image: linear-gradient(#000 97%, transparent);
 }
-.felix-home-page .hero-tools {
-  right: 1.5%;
-  top: 4%;
-  bottom: auto;
-  width: 12%;
+.felix-home-page .hero h1::after {
+  /* Cover the prototype's painted button with a soft patch of the same paper. */
+  content: "";
+  position: absolute;
+  left: 92.15%;
+  top: 20.6%;
+  width: 7.65%;
   aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(#f8c6bf50, #ebb9a74d), url(home-art/paper.webp) center / auto 100%;
+  -webkit-mask-image: radial-gradient(closest-side, #000 87%, transparent);
+  mask-image: radial-gradient(closest-side, #000 87%, transparent);
+  pointer-events: none;
 }
-.felix-home-page .hero-tools .love {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
+.felix-home-page .hero-tools {
+  right: max(7px, env(safe-area-inset-right));
+  top: auto;
+  bottom: 2%;
+  z-index: 1;
 }
-.felix-home-page .hero-tools .love svg { visibility: hidden; }
 .felix-home-page .hero-tools .love:focus-visible {
   outline: 2px solid #a65068;
   outline-offset: -2px;
