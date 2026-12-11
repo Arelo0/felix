@@ -533,12 +533,7 @@ AFTER.lens=()=>{
  if(lensDetailId&&byId(lensDetailId))return;
  const scroll=document.querySelector('.lens-scroll');
  const filters=$('lensFilterMenu');
- let lastScrollTop=scroll.scrollTop;
- scroll.addEventListener('scroll',()=>{
-  const top=scroll.scrollTop;
-  if(top!==lastScrollTop)filters.open=false;
-  lastScrollTop=top;
- },{passive:true});
+ scroll.addEventListener('click',()=>{filters.open=false});
  $('lq').onfocus=()=>{filters.open=false};
  filters.onkeydown=e=>{
   if(e.key!=='Escape'||!filters.open)return;
@@ -549,7 +544,6 @@ AFTER.lens=()=>{
   LF={q:$('lq').value,shop:$('lshop').value,st:$('lst').value};lensSort=$('lsort').value;lensLimit=60;
   scroll.scrollTop=0;
   paintCards();
-  lastScrollTop=scroll.scrollTop;
  };
  $('lsort').value=lensSort;$('lq').oninput=u;$('lshop').onchange=u;$('lst').onchange=u;$('lsort').onchange=u;paintCards();
  if(lensReturn){lensReturn=false;const y=Number.isFinite(history.state?.felixLensScroll)?history.state.felixLensScroll:lensScroll;requestAnimationFrame(()=>{scroll.scrollTop=y})}
@@ -1129,7 +1123,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797028947';
+const BUILD='1797029123';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

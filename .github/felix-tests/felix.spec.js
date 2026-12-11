@@ -670,8 +670,7 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await page.mouse.move(initialScrollBox.x+initialScrollBox.width/2,initialScrollBox.y+120);
   await page.mouse.wheel(0,260);
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-  await expect(page.locator('#lshop')).toBeHidden();
-  await filters.click();
+  await expect(page.locator('#lshop')).toBeVisible();
   await filters.press('Escape');
   await expect(page.locator('#lshop')).toBeHidden();
   await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
@@ -700,7 +699,10 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await filters.click();
   await page.locator('#lshop').selectOption('すみれ工房');
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
-  await filters.click();
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0);
+  const shortList=await scroll.boundingBox();
+  await scroll.click({position:{x:20,y:Math.floor(shortList.height)-25}});
+  await expect(page.locator('#lshop')).toBeHidden();
   await page.locator('[data-act=lensMode]').click();
   await expect(page.locator('#lshop')).toHaveValue('すみれ工房');
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
