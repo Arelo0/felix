@@ -507,3 +507,78 @@ test('My Settings keeps its frames and storage status visible across open and cl
   await expect(page.locator('html')).not.toHaveClass(/fs-settings-page/);
   await expect(page.locator('.fs-study')).toHaveCount(0);
 });
+
+function refundFixture(page, values){
+  return page.evaluate(values=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('FelixApp',1);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      const tx=db.transaction('kv',values?'readwrite':'readonly'),store=tx.objectStore('kv');
+      const purchases=store.get('lens'),packages=store.get('pkgs'),studio=store.get('studio');
+      if(values)for(const [key,value] of Object.entries(values))store.put(value,key);
+      tx.oncomplete=()=>{db.close();resolve({purchases:purchases.result,packages:packages.result,studio:studio.result})};
+      tx.onabort=()=>{db.close();reject(tx.error)};
+    };
+  }),values);
+}
+
+test('scan keeps refund requests and cancelled refunds separate from completed refunds and cancelled orders', async ({ page }) => {
+  await openFelix(page, 'add');
+  const cases = [
+    [{}, '購入済み'],
+    ...['退款关闭','退款取消','已撤销','撤销退款','退款中','退款','申请退款'].map(refund=>[{refund,state:'返金済み'},'購入済み']),
+    ...['退款成功','已退款','退款完成'].map(refund=>[{refund,state:'購入済み'},'返金済み']),
+    [{orderStatus:'订单已取消'},'キャンセル'],
+    [{refund:'撤销退款',orderStatus:'订单已取消'},'キャンセル'],
+    [{state:'キャンセル',original:'撤销退款'},'購入済み'],
+  ];
+  const scanned = cases.map(([raw], i)=>({shop:'試験店',name:'試験商品 '+i,qty:'2',...raw}));
+  const paste = page.locator('#bjson');
+  await paste.locator('xpath=..').locator('summary').click();
+  await paste.fill(JSON.stringify(scanned));
+  await page.locator('[data-act=bPrep]').click();
+  await expect(page.locator('#drafts select')).toHaveCount(cases.length);
+  expect(await page.locator('#drafts select').evaluateAll(nodes=>nodes.map(n=>n.value))).toEqual(cases.map(([,state])=>state));
+  await page.locator('#bpkid').fill('TESTDOM123456');
+  await page.locator('[data-act=bSave]').click();
+  await expect(page).toHaveURL(/#lens$/);
+  const saved=await refundFixture(page);
+  expect(saved.purchases.filter(r=>r.state==='返金済み')).toHaveLength(3);
+  expect(saved.packages[0].items).toHaveLength(9);
+});
+
+test('Panda excludes quantities once and allocates freight only to shippable and unregistered items', async ({ page }) => {
+  await openFelix(page, 'pkg');
+  const track='TESTDOM123456', invoice='TESTBOX123CN';
+  const purchase=(id,state,qty,extra={})=>({id,name:id,shop:'試験店',state,qty,track,...extra});
+  await refundFixture(page,{lens:[
+      purchase('active','購入済み','4'),
+      purchase('old-refund','返金済み','2'),
+      purchase('new-refund','返金済み','３'),
+      purchase('order-cancel','キャンセル','4',{track:'',intl:invoice}),
+      purchase('unknown','返金済み','8',{track:''}),
+      purchase('ambiguous','返金済み','7',{track:'AMBIG123'}),
+    ],pkgs:[
+      {id:'test-packet',track,items:[{lensId:'active',qty:'1'},{lensId:'old-refund',qty:'1'},{lensId:'old-refund',qty:'1'}],shots:[]},
+      {id:'ambig-a',track:'AMBIG123',intl:invoice,items:[],shots:[]},
+      {id:'ambig-b',track:'AMBIG123',items:[],shots:[]},
+    ]});
+  await page.reload();
+  const form=page.locator('#pandaBox');
+  await form.locator('summary').click();
+  await form.locator('[name=orders]').fill('Order: TESTDOM123456');
+  await form.locator('[name=invoice]').fill('TESTBOX123CN');
+  await form.locator('[name=extra]').fill('2');
+  await form.locator('[name=amount]').fill('60');
+  await form.locator('[name=weight]').fill('1');
+  await form.getByRole('button',{name:'照合する',exact:true}).click();
+  const review=page.locator('#pandaReview');
+  await expect(review).toContainText('合計6点 · 1点 10元');
+  await review.getByRole('button',{name:'一致した荷物に反映'}).click();
+  await expect(page.locator('#plist')).toContainText('中身 4点');
+  await expect(page.locator('#plist')).toContainText('返金・注文キャンセル 9点は除外');
+  expect((await refundFixture(page)).studio.boxExtras.TESTBOX123CN).toBe(2);
+  await page.locator('.grp [data-act=boxStage][data-stage=arrived]').click();
+  await expect(page.locator('.grp')).toContainText('開封済み 0点／4点');
+});
