@@ -582,3 +582,30 @@ test('Panda excludes quantities once and allocates freight only to shippable and
   await page.locator('.grp [data-act=boxStage][data-stage=arrived]').click();
   await expect(page.locator('.grp')).toContainText('開封済み 0点／4点');
 });
+
+test('Shopping Journal keeps its compact search and filters available while scrolling', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await refundFixture(page,{lens:Array.from({length:150},(_,i)=>({
+    id:'journal-'+i, shop:i===0?'すみれ工房':'桜工房', name:'試験商品 '+i,
+    qty:'1',price:'30',state:'購入済み',
+  }))});
+  await openFelix(page,'lens');
+  await expect(page.locator('#lcount')).toHaveText('150 / 150 商品');
+  const toolbar=page.locator('.lens-sticky');
+  await page.evaluate(()=>window.scrollTo(0,2400));
+  await expect.poll(()=>toolbar.evaluate(el=>el.getBoundingClientRect().top)).toBe(0);
+  expect((await toolbar.boundingBox()).height).toBeLessThan(160);
+  await page.locator('#lq').fill('すみれ');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await expect(page.locator('.lens-tile')).toHaveCount(1);
+  await page.locator('.lens-tile').click();
+  await expect(toolbar).toHaveCount(0);
+  await page.locator('.lens-back').click();
+  await expect(page.locator('#lq')).toHaveValue('すみれ');
+  await page.locator('#lq').fill('');
+  await page.locator('#lshop').selectOption('すみれ工房');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await page.locator('[data-act=lensMode]').click();
+  await expect(page.locator('#lshop')).toHaveValue('すみれ工房');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+});
