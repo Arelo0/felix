@@ -621,6 +621,9 @@ test('Shopping Journal keeps its compact search and filters available while scro
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
   const scroll=page.locator('.lens-scroll');
+  await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
+  await expect(scroll.locator('.lens-tile').last()).toBeInViewport();
+  await expect(scroll.locator('.paper-bottom')).toHaveCount(0);
   await scroll.evaluate(el=>{el.scrollTop=2400});
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(2400);
   expect(await fixedPaper.boundingBox()).toEqual(initial);
