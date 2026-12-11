@@ -21,6 +21,32 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.locator('#lovex').click();
 });
 
+test('Home is available only in the bottom menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const home = page.locator('#nav').getByRole('button', { name: 'ホーム', exact: true });
+  const pages = {
+    home: '#hero',
+    lens: '.lens-heading .paper-title',
+    calc: '.paper-head .paper-title',
+    ship: '.paper-head .paper-title',
+    fx: '.paper-head .paper-title',
+    stats: '.paper-head .paper-title',
+    photo: '#ttl .title-art',
+    stock: '#ttl',
+    setup: '.fs-hero',
+    pkg: '.panda-delivery',
+  };
+  for (const [route, heading] of Object.entries(pages)) {
+    await openFelix(page, route);
+    await expect(page.locator(heading)).toBeVisible();
+    await expect(page.locator('[data-go="home"]')).toHaveCount(1);
+    await expect(home).toBeVisible();
+    await home.click();
+    await expect(page.locator('#hero')).toBeVisible();
+    await expect(home).toHaveClass('on');
+  }
+});
+
 test('profit includes freight, domestic postage, packing and the marketplace fee', async ({ page }) => {
   await openFelix(page, 'calc');
   const fields = {
