@@ -310,6 +310,7 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 .photo-studio.text-keyboard #photoDrawer{top:min(var(--sheet-top,0px),calc(100% - min(165px,48dvh)));transition:none}
 #photoSettings{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding:4px}
 #photoSettings .card{margin:0 0 6px}
+#photoSettings > .card[data-tab]{border-color:transparent;box-shadow:none}
 #photoSettings [data-tab="frames"]{padding:6px}#photoFrames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#photoFrames button{display:block;position:relative;min-width:0;padding:0;aspect-ratio:2/3;border:0;border-radius:8px;overflow:hidden;background:#f3eeed}#photoFrames button[aria-pressed=true]::after{content:"";position:absolute;inset:0;border:3px solid var(--berry);border-radius:inherit;pointer-events:none}#photoFrames canvas{display:block;width:100%;height:100%;object-fit:contain}
 #textEffects{margin:10px 0 14px;border:1px solid var(--line);border-radius:14px;background:#fffdfb}
 #textEffects summary{padding:10px 12px;min-height:44px;cursor:pointer;font-weight:800}
@@ -1122,7 +1123,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797029443';
+const BUILD='1797029767';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
