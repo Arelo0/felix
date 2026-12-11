@@ -47,6 +47,18 @@ test('Home is available only in the bottom menu', async ({ page }) => {
   }
 });
 
+test('the update button opens the new build on the current page', async ({ page }) => {
+  const nextBuild = '9999999999';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(/[?&]chk=/, route => route.fulfill({
+    contentType: 'text/html',
+    body: `const BUILD='${nextBuild}';`,
+  }), { times: 1 });
+  await openFelix(page, 'lens');
+  await page.locator('#updb').click();
+  await expect(page).toHaveURL(new RegExp(`[?]v=${nextBuild}#lens$`));
+});
+
 test('profit includes freight, domestic postage, packing and the marketplace fee', async ({ page }) => {
   await openFelix(page, 'calc');
   const fields = {
@@ -620,6 +632,11 @@ test('Shopping Journal keeps its compact search and filters available while scro
   const toolbar=page.locator('.lens-sticky');
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
+  await page.locator('#nav [data-go="stats"]').click();
+  const salesPaper=page.locator('.paper-chapter > .paper-top');
+  await expect(salesPaper).toBeAttached();
+  expect((await salesPaper.boundingBox()).y).toBe(initial.y);
+  await page.locator('#nav [data-go="lens"]').click();
   const scroll=page.locator('.lens-scroll');
   await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
   await expect(scroll.locator('.lens-tile').last()).toBeInViewport();

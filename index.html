@@ -126,7 +126,7 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  padding: env(safe-area-inset-top) 14px 0;
+  padding-bottom: 0;
 }
 .lens-journal-page #view { display: flex; flex: 1; min-height: 0; }
 .lens-journal-page #nav { position: relative; flex: none; }
@@ -134,7 +134,6 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
   display: flex !important;
   flex: 1;
   flex-direction: column;
-  margin-top: 0;
   min-height: 0;
 }
 .lens-journal-page .paper-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -324,7 +323,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-conte
 nav button{flex-direction:column;background:transparent;font-size:11px;padding:4px 8px;gap:2px;color:#a3807a;min-width:60px}nav button.on{background:#f9dde6;color:#9c536a}
 #m{position:fixed;inset:0;z-index:50;background:#4a2f2c66;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #mbox{background:var(--card);border-radius:24px;padding:18px;width:100%;max-width:560px;max-height:88dvh;overflow:auto;margin-bottom:env(safe-area-inset-bottom)}
-.updb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:9999;background:#d7769a;color:#fff;border:0;padding:10px 18px;border-radius:20px;font-size:14px;font-weight:700;box-shadow:0 4px 14px #d7769a60;max-width:92vw}
+.updb{position:fixed;inset-inline:0;margin-inline:auto;width:max-content;bottom:calc(140px + env(safe-area-inset-bottom));z-index:9999;background:#d7769a;color:#fff;border:0;padding:10px 18px;border-radius:20px;font-size:14px;font-weight:700;box-shadow:0 4px 14px #d7769a60;max-width:92vw}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;background:#6b4743;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;max-width:90vw;text-align:center}
 #lb{position:fixed;inset:0;z-index:70;background:#211b1a;display:flex;flex-direction:column;color:#fff}#lbbar{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}#lbbar button{background:#fff;color:var(--ink)}
 #lbst{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}#lbimg{max-width:100%;max-height:100%;pointer-events:none;user-select:none}
@@ -1089,7 +1088,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797024751';
+const BUILD='1797024980';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
