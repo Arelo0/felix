@@ -58,7 +58,7 @@
 
 .home-storybook .hero-box {
   width: 92%;
-  margin: 0 4%;
+  margin: 1rem 4% 0;
   padding: 0;
   border-radius: 0;
   background: url(home-art/scan.webp) center / 100% 100% no-repeat;
@@ -125,7 +125,7 @@
   aspect-ratio: 940 / 240;
   display: grid;
   place-items: center;
-  margin: 0;
+  margin: 1rem 0 0;
   padding-bottom: 3%;
   background: url(home-art/footer.webp) center / 100% 100% no-repeat;
   text-align: center;

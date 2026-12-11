@@ -234,7 +234,7 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px;padding-right
 .fs-status-body{padding:6px 3px 1px}
 .fs-study .fs-art-emphasis{transform:scale(1.13)}
 </style>
-<link rel="stylesheet" href="home-storybook.css?v=1796950784"></head><body>
+<link rel="stylesheet" href="home-storybook.css?v=1797027200"></head><body>
 <main>
 <style>
 .hero{position:relative;isolation:isolate}
@@ -1095,7 +1095,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797026852';
+const BUILD='1797027200';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
