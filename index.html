@@ -152,7 +152,7 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 .fh{position:absolute;bottom:-20px;color:#f3a3bb;font-size:20px;animation:up 3.2s ease-in infinite;pointer-events:none}@keyframes up{to{transform:translateY(-340px) rotate(25deg);opacity:0}}
 .topbar{display:flex;align-items:center;gap:8px;margin:2px 0 4px}.topbar button{flex:none;background:#fff;border:1px solid var(--line);padding:8px 14px}.topbar h1{font-size:24px;margin:0}
 </style>
-<header class="hero" id="hero"><h1><img src="felix-home-storybook.webp" width="1536" height="512" alt="A LITTLE HAPPY PLACE · Felix — Squishy Studio ♡"></h1><div class="hero-tools"><button class="love" id="love" aria-label="ハート"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg></button></div></header>
+<header class="hero" id="hero"><h1><img src="felix-home-storybook.webp?v=1796948800" width="1536" height="512" alt="A LITTLE HAPPY PLACE · Felix — Squishy Studio ♡"></h1><div class="hero-tools"><button class="love" id="love" aria-label="ハート"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.5A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.9-7.5 10.5-7.5 10.5z"/></svg></button></div></header>
 <div class="topbar" id="topbar" hidden><button data-go="home" aria-label="ホームへ">‹ ホーム</button><h1 id="ttl"></h1></div>
 
 <style>
@@ -966,7 +966,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1796948565';
+const BUILD='1796948800';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
