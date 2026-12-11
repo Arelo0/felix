@@ -47,6 +47,17 @@ test('Home is available only in the bottom menu', async ({ page }) => {
   }
 });
 
+test('typing in the home search keeps the illustrated frame and submits the query', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const search = page.locator('#hq');
+  await search.click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS('outline-style', 'none');
+  await search.fill('テスト商品');
+  await search.press('Enter');
+  await expect(page.locator('#lq')).toHaveValue('テスト商品');
+});
+
 test('the update button opens the new build on the current page', async ({ page }) => {
   const nextBuild = '9999999999';
   await page.setViewportSize({ width: 390, height: 844 });

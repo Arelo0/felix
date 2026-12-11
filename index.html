@@ -78,7 +78,8 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .home-search #hq{border:0;background:transparent;box-shadow:none;border-radius:15px;padding:12px 10px 12px 39px;min-height:46px;color:#896d77;font-size:16px;margin:0;min-width:0}
 .home-search #hq::placeholder{color:#aa929b;opacity:1;font-size:clamp(12px,3.55vw,16px)}
 .home-search button[data-act="hFind"]{position:absolute;left:0;top:0;bottom:0;width:39px;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;display:grid;place-items:center;color:#b58f9d;border-radius:15px 0 0 15px;z-index:1}
-.home-search #hq:focus-visible,.home-search button:focus-visible{outline:2px solid #c99eac;outline-offset:1px}
+.home-search #hq:focus{outline:none}
+.home-search button:focus-visible{outline:2px solid #c99eac;outline-offset:1px}
 
 /* Sales Journal: match banner spacing and constrain iOS native month input. */
 .sales-entry{margin-top:12px}
@@ -1086,7 +1087,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797026637';
+const BUILD='1797026716';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
