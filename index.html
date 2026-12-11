@@ -106,13 +106,13 @@ img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px
 .panda-delivery .panda-cloud img.panda-stacked-outline{filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455);-webkit-filter:drop-shadow(1.05px 0 0 #897455) drop-shadow(-1.05px 0 0 #897455) drop-shadow(0 1.05px 0 #897455) drop-shadow(0 -1.05px 0 #897455)}
 /* ---- 紙デザイン（Shopping Journal） ---- */
 html.paper-lens #topbar{display:none!important}
-.paper-chapter{display:block!important;gap:0!important;padding:0!important;margin:10px -8px 0;position:relative;isolation:isolate;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 1.1%,#000 98.9%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 1.1%,#000 98.9%,transparent 100%)}
+.paper-chapter{display:block!important;gap:0!important;padding:0!important;margin:10px -14px 0;position:relative;isolation:isolate;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 1.1%,#000 98.9%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 1.1%,#000 98.9%,transparent 100%)}
 .paper-body{position:relative;z-index:0;background:url(paper/body2.webp?v=1) repeat-y center top;background-size:100% auto;margin:0}
 .paper-top{position:relative;z-index:1;aspect-ratio:940/72;margin-bottom:-6px;background:url(paper/top.webp?v=1) center/100% 100% no-repeat;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 22%,#000 50%,#000 72%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 22%,#000 50%,#000 72%,transparent 100%)}
 .paper-head{position:relative;padding-top:6px}
 .paper-home{position:relative;display:inline-flex;margin:0 0 0 16px;z-index:2;min-height:30px;padding:4px 11px;font-size:12px;font-weight:700;border-radius:999px;border:1px solid #ead2da;background:#fffaf6e6;color:#8c6660;box-shadow:none}
 .paper-title{display:block;width:70%;max-width:420px;height:auto;margin:-2px auto 4px}
-.paper-inner{padding:0 8px 16px}
+.paper-inner{padding:0 14px 16px}
 .paper-bottom{position:relative;z-index:1;aspect-ratio:940/240;margin-top:-14px;background:url(paper/bottom.webp?v=1) center/100% 100% no-repeat;pointer-events:none;-webkit-mask-image:linear-gradient(to top,transparent 0,rgba(0,0,0,.35) 14%,#000 42%,#000 86%,transparent 100%);mask-image:linear-gradient(to top,transparent 0,rgba(0,0,0,.35) 14%,#000 42%,#000 86%,transparent 100%)}
 .paper-chapter .lens-filters{padding-top:2px}
 .paper-chapter .lens-filters .lens-search,.paper-chapter .lens-filter-pair select{background-color:#fffdf7e8}
@@ -982,7 +982,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797003459';
+const BUILD='1797003803';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
