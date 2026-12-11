@@ -26,7 +26,7 @@ test('Home is available only in the bottom menu', async ({ page }) => {
   const home = page.locator('#nav').getByRole('button', { name: 'ホーム', exact: true });
   const pages = {
     home: '#hero',
-    lens: '.lens-heading .paper-title',
+    lens: '#lq',
     calc: '.paper-head .paper-title',
     ship: '.paper-head .paper-title',
     fx: '.paper-head .paper-title',
@@ -36,9 +36,9 @@ test('Home is available only in the bottom menu', async ({ page }) => {
     setup: '.fs-hero',
     pkg: '.panda-delivery',
   };
-  for (const [route, heading] of Object.entries(pages)) {
+  for (const [route, visibleContent] of Object.entries(pages)) {
     await openFelix(page, route);
-    await expect(page.locator(heading)).toBeVisible();
+    await expect(page.locator(visibleContent)).toBeVisible();
     await expect(page.locator('[data-go="home"]')).toHaveCount(1);
     await expect(home).toBeVisible();
     await home.click();
@@ -632,6 +632,9 @@ test('Shopping Journal keeps its compact search and filters available while scro
   const toolbar=page.locator('.lens-sticky');
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
+  await expect(toolbar.locator('.paper-title')).toHaveCount(0);
+  const search=await toolbar.locator('.lens-search').boundingBox();
+  expect(search.y - initial.y - initial.height).toBeCloseTo(28);
   await page.locator('#nav [data-go="stats"]').click();
   const salesPaper=page.locator('.paper-chapter > .paper-top');
   await expect(salesPaper).toBeAttached();
