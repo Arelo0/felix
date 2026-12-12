@@ -214,29 +214,53 @@ function createFelixBackup({
 
   // Google Drive: user-initiated OAuth, short-lived token held only in memory.
   const cloudClientId='838871443449-sprasaharar33l4jjqtnjoi8ba7d0ipj.apps.googleusercontent.com';
-  let cloudToken='',cloudUntil=0,cloudBusy=false,cloudClient=null,cloudFiles=new Map();
+  let cloudToken='',cloudUntil=0,cloudBusy=false,cloudClient=null,cloudFiles=new Map(),cloudEver=false,cloudPending=false,cloudTimer=0,cloudLoadPromise=null;
   function cloudStatus(message){const el=$('cloudStatus');if(el)el.textContent=message}
+  function cloudValid(){return !!cloudToken&&Date.now()<cloudUntil}
+  function cloudPaint(){
+    if(cloudToken&&!cloudValid()){cloudToken='';cloudFiles.clear();$('cloudList')?.replaceChildren();cloudStatus('認証期限切れ。Googleに再接続してください')}
+    const connected=cloudValid(),expiry=$('cloudExpiry'),connect=document.querySelector('[data-act=cloudConnect]'),disconnect=document.querySelector('[data-act=cloudDisconnect]'),switcher=document.querySelector('[data-act=cloudSwitch]');
+    if(expiry){expiry.textContent=connected?'認証期限：'+new Date(cloudUntil).toLocaleString('ja-JP')+'（残り '+Math.ceil((cloudUntil-Date.now())/60000)+'分）':cloudEver?'再接続が必要です':'未接続';}
+    if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
+    if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
+    if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
+    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudRestore]'))btn.disabled=cloudBusy||cloudPending;
+  }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
-    return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('Google認証を読み込めません'))};document.head.append(script)});
+    if(!cloudLoadPromise)cloudLoadPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{if(window.google?.accounts?.oauth2)resolve();else reject(Error('Google認証を読み込めません'))};script.onerror=()=>{script.remove();reject(Error('Google認証を読み込めません'))};document.head.append(script)}).catch(e=>{cloudLoadPromise=null;throw e});
+    return cloudLoadPromise;
   }
+  function cloudRefresh(){cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
+  document.addEventListener('visibilitychange',cloudPaint);
+  window.addEventListener('focus',cloudPaint);
+  function cloudSchedule(){clearTimeout(cloudTimer);if(cloudValid())cloudTimer=setTimeout(()=>{cloudPaint();cloudSchedule()},Math.min(30000,Math.max(1,cloudUntil-Date.now())))}
   backupActions.cloudPrepare=async()=>{try{await cloudLoad();cloudStatus('準備完了。「Googleに接続」を押してね')}catch(e){cloudStatus(e.message)}};
-  backupActions.cloudConnect=()=>{
+  function cloudConnect(force=false){
+    if(cloudBusy||cloudPending)return;
     if(!window.google?.accounts?.oauth2){backupActions.cloudPrepare();return}
+    cloudPending=true;cloudPaint();
+    const fail=message=>{cloudPending=false;cloudPaint();cloudStatus(message)};
     try{
-      cloudClient=google.accounts.oauth2.initTokenClient({client_id:cloudClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error||!r.access_token){cloudStatus('接続できませんでした');return}cloudToken=r.access_token;cloudUntil=Date.now()+Math.max(0,(Number(r.expires_in)||3600)-60)*1000;cloudStatus('接続済み ♡');},error_callback:()=>cloudStatus('認証画面が閉じられたか、開けませんでした')});
-      cloudClient.requestAccessToken({prompt:'select_account'});
-    }catch(e){cloudStatus('接続できませんでした')}
-  };
-  function cloudReady(){if(!cloudToken||Date.now()>=cloudUntil){cloudToken='';throw Error('Googleに接続し直してください')}}
+      cloudClient=google.accounts.oauth2.initTokenClient({client_id:cloudClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{
+        if(r.error||!r.access_token){fail('接続できませんでした。もう一度試してください');return}
+        const seconds=Number(r.expires_in);if(!Number.isFinite(seconds)||seconds<=0){fail('認証期限を確認できませんでした');return}
+        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;cloudFiles.clear();$('cloudList')?.replaceChildren();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');
+      },error_callback:()=>fail('認証画面が閉じられたか、開けませんでした')});
+      cloudClient.requestAccessToken({prompt:force?'select_account':''});
+    }catch(e){fail('接続できませんでした')}
+  }
+  backupActions.cloudConnect=()=>cloudConnect();
+  backupActions.cloudSwitch=()=>cloudConnect(true);
+  function cloudReady(){if(!cloudValid()){cloudPaint();throw Error('Googleに接続し直してください（再接続後に保存・履歴を押してください）')}}
   async function cloudFetch(url,options={}){
     cloudReady();const r=await fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+cloudToken},cache:'no-store'});
-    if(r.status===401){cloudToken='';throw Error('認証期限切れ。再接続してください')}
+    if(r.status===401){cloudToken='';cloudUntil=0;cloudFiles.clear();$('cloudList')?.replaceChildren();cloudPaint();throw Error('認証期限切れ。再接続してください')}
     if(!r.ok)throw Error('Google Drive通信エラー ('+r.status+')');return r;
   }
   const cloudBase='https://www.googleapis.com/drive/v3/files';
-  async function cloudRun(btn,fn){if(cloudBusy||backupBusy)return;cloudBusy=true;if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false}}
-  backupActions.cloudDisconnect=()=>{if(cloudBusy)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudFiles.clear();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続');const el=$('cloudList');if(el)el.replaceChildren()};
+  async function cloudRun(btn,fn){if(cloudBusy||backupBusy||cloudPending)return;cloudBusy=true;cloudPaint();if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false;cloudPaint()}}
+  backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);cloudFiles.clear();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続');const el=$('cloudList');if(el)el.replaceChildren()};
   backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
     cloudStatus('バックアップを作成中…');let blob;backupBusy=true;
     try{blob=new Blob([await bkText()],{type:'application/json'});if(typeof CompressionStream==='function')blob=await makeCompressedBackup(blob)}finally{backupBusy=false}
@@ -257,5 +281,5 @@ function createFelixBackup({
   });
 
   return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,
-    isBusy: () => backupBusy || cloudBusy};
+    cloudRefresh, isBusy: () => backupBusy || cloudBusy};
 }
