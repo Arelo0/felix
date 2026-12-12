@@ -832,6 +832,7 @@ test('freight edit preserves ID and duplicate resolution preserves booked costs'
   await page.locator('[data-act=boxFreight]').click();
   await page.locator('[data-keep="fee-a"]').click();
   await page.locator('#m [data-v="1"]').click();
+  await page.locator('[data-profit=keep]').click();
   await expect(page.locator('[data-act=boxFreight]')).toHaveText('送料を編集');
   let saved=await refundFixture(page);
   expect(saved.studio.shipments).toEqual([a]);
@@ -840,6 +841,7 @@ test('freight edit preserves ID and duplicate resolution preserves booked costs'
   await page.locator('#mf_orig').fill('650');
   await page.locator('#mf button.pri').click();
   await page.locator('#m [data-v="1"]').click();
+  await page.locator('[data-profit=keep]').click();
   await expect(page.locator('.box-freight-summary')).toContainText('650元');
   saved=await refundFixture(page);
   expect(saved.studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
@@ -850,4 +852,24 @@ test('freight edit preserves ID and duplicate resolution preserves booked costs'
   await page.locator('[data-act=addShip]').click();
   await page.locator('#m [data-v="0"]').click();
   expect((await refundFixture(page)).studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
+});
+
+test('freight profit preview corrects only affected lines after approval',async({page})=>{
+  await openFelix(page,'pkg');
+  const name='FREIGHT456CN',initial=await refundFixture(page);
+  const a={id:'fee-a',name,cur:'CNY',orig:600,weight:12,rate:24,cost:14400};
+  const b={...a,id:'fee-b',orig:700,cost:16800};
+  const affected={id:'sale1',name:'販売済み商品',sold:true,price:4000,cost:700,profit:3000,freight:200,lines:[{shipment:'fee-b',qty:1,boxPieces:84,freight:200}]};
+  const unrelated={id:'sale2',name:'別の販売',sold:true,cost:500,profit:1000};
+  await refundFixture(page,{studio:{...initial.studio,shipments:[a,b],items:[affected,unrelated]},pkgs:[{id:'pk-fee',track:'DOM123456',intl:name,items:[],shots:[]}]});
+  await page.reload();
+  await page.locator('[data-act=boxFreight]').click();
+  await page.locator('[data-keep="fee-a"]').click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('#mbox')).toContainText('3,029');
+  await page.locator('[data-profit=apply]').click();
+  await expect(page.locator('[data-act=boxFreight]')).toHaveText('送料を編集');
+  const saved=await refundFixture(page);
+  expect(saved.studio.items[0]).toMatchObject({cost:671,profit:3029,freight:171,lines:[{shipment:'fee-a',freight:14400/84}]});
+  expect(saved.studio.items[1]).toEqual(unrelated);
 });
