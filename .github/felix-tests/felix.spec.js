@@ -820,3 +820,34 @@ test('box rename preserves all linked records, freight identity, opening progres
   await page.reload();
   await expect(page.locator('.grp').filter({hasText:next})).toContainText('追跡番号の変更履歴');
 });
+
+test('freight edit preserves ID and duplicate resolution preserves booked costs',async({page})=>{
+  await openFelix(page,'pkg');
+  const name='FREIGHT123CN';
+  const initial=await refundFixture(page);
+  const a={id:'fee-a',name,cur:'CNY',orig:600,weight:12,rate:24,cost:14400};
+  const b={...a,id:'fee-b',orig:700,cost:16800};
+  await refundFixture(page,{studio:{...initial.studio,shipments:[a,b],items:[{id:'sold-a',shipment:'fee-b',sold:true,cost:500,profit:1000}]},pkgs:[{id:'pk-fee',track:'DOM123456',intl:name,items:[],shots:[]}]});
+  await page.reload();
+  await page.locator('[data-act=boxFreight]').click();
+  await page.locator('[data-keep="fee-a"]').click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('[data-act=boxFreight]')).toHaveText('送料を編集');
+  let saved=await refundFixture(page);
+  expect(saved.studio.shipments).toEqual([a]);
+  expect(saved.studio.items[0]).toMatchObject({shipment:'fee-a',cost:500,profit:1000});
+  await page.locator('[data-act=boxFreight]').click();
+  await page.locator('#mf_orig').fill('650');
+  await page.locator('#mf button.pri').click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('.box-freight-summary')).toContainText('650元');
+  saved=await refundFixture(page);
+  expect(saved.studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
+  expect(saved.studio.items[0]).toMatchObject({shipment:'fee-a',cost:500,profit:1000});
+  await openFelix(page,'ship');
+  await page.locator('#shipname').fill(name);
+  await page.locator('#shipcost').fill('680');
+  await page.locator('[data-act=addShip]').click();
+  await page.locator('#m [data-v="0"]').click();
+  expect((await refundFixture(page)).studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
+});
