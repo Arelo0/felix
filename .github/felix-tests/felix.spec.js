@@ -942,6 +942,7 @@ test('Lens accepts rapid unique drops, rejects duplicates, and limits the queue'
 });
 test('Lens discards late AI results, skips removed queued images and saves only matching originals',async({page})=>{
   await openFelix(page,'add');
+  await expect(page.locator('#bsrc')).toBeAttached();
   await page.evaluate(()=>{
     window.scanCalls=[];window.scanResolvers=[];window.scanInFlight=0;window.scanPeak=0;
     AI=async(prompt,opts)=>{
@@ -981,6 +982,7 @@ test('Lens discards late AI results, skips removed queued images and saves only 
 });
 test('Lens pauses on AI errors without retry storms and retries only on request',async({page})=>{
   await openFelix(page,'add');
+  await expect(page.locator('#bsrc')).toBeAttached();
   await page.evaluate(()=>{window.scanCount=0;AI=async()=>{window.scanCount++;if(window.scanCount===1)throw Error('mock network error');return {text:JSON.stringify([{shop:'試験店',name:'商品'+window.scanCount,price:'10',qty:'1'}])}};show('add')});
   const files=Array.from({length:3},(_,i)=>{const p=new PNG({width:8,height:8});p.data.fill(255);p.data[0]=i;return {name:i+'.png',mimeType:'image/png',buffer:PNG.sync.write(p)}});
   await page.locator('#bsrc').setInputFiles(files.slice(0,2));
