@@ -185,6 +185,10 @@ function attachPandaManifest() {
     if(e.submitter?.closest('#pandaReview')!==result){selection=null;form.requestSubmit();return;}
     busy=true;
     try{
+      const existing=appState.studio.shipments.find(sh=>normT(sh.name)===intl);
+      if(freight&&existing&&['cur','orig','weight','rate','cost'].some(k=>String(existing[k])!==String(freight[k]))){
+        if(!await ask('登録済みの送料を更新しますか？\\n現在：'+yen(existing.cost)+'\\n変更後：'+yen(freight.cost),'更新する'))return;
+      }
       const next=await storePandaBox(selection,intl,freight,extra);appState.packages=next.packages;appState.purchases=next.records;if(next.studio)appState.studio=next.studio;
       result.textContent=next.review.filter(r=>!r.reason).length+'件を箱 '+intl+' に反映しました。'+(freight&&next.studio?'送料も保存しました。':'');
       selection=null;paintPk();
