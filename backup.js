@@ -6,6 +6,10 @@ function createFelixBackup({
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
 }) {
   const backupActions = {};
+  function backupName(compressed=false,date=new Date()){
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
+    return 'Felix_'+parts.year+'-'+parts.month+'-'+parts.day+'_'+parts.hour+'-'+parts.minute+'-'+parts.second+(compressed?'.json.gz':'.json');
+  }
 
   function backupIsGzip(bytes){return bytes.length>=2&&bytes[0]===31&&bytes[1]===139}
   async function readBackupFile(file){
@@ -30,8 +34,8 @@ function createFelixBackup({
    const status=$('backupCompressionStatus');if(status)status.textContent='圧縮バックアップを作成中…';
    try{
     const raw=new Blob([await bkText()],{type:'application/json'}),compressed=await makeCompressedBackup(raw);
-    const ok=await saveFile('felix-full-backup-'+today()+'.json.gz',new Blob([compressed],{type:'application/gzip'}));
-    if(!ok){if(status)status.textContent='圧縮ファイルはダウンロード画面から保存できます。';showBackupDownload('felix-full-backup-'+today()+'.json.gz',compressed);return}
+    const ok=await saveFile(backupName(true),new Blob([compressed],{type:'application/gzip'}));
+    if(!ok){if(status)status.textContent='圧縮ファイルはダウンロード画面から保存できます。';showBackupDownload(backupName(true),compressed);return}
     await recordBackupExport();
     const percent=raw.size?Math.round((1-compressed.size/raw.size)*100):0;
     if(status)status.textContent=storageFmt(raw.size)+' → '+storageFmt(compressed.size)+(percent>0?'（約'+percent+'%削減）':'（容量削減なし）')+' · 保存操作完了';
@@ -129,7 +133,7 @@ function createFelixBackup({
    });
    observer.observe($('mbox'),{childList:true});
   }
-  backupActions.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload('felix-full-backup-'+today()+'.json',new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
+  backupActions.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile(backupName(),new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload(backupName(),new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
   async function writeFullBackup(entries){
    if(!hasDatabase())throw Error('IndexedDB required');
    await sharedWrite(entries);
@@ -170,7 +174,7 @@ function createFelixBackup({
     toast('選択した内容を長押しして「コピー」を押してね');
    };
    $('backupCopyFile').onclick=async()=>{
-    const name='felix-full-backup-'+today()+'.json',blob=new Blob([data],{type:'application/json'});
+    const name=backupName(),blob=new Blob([data],{type:'application/json'});
     if(await saveFile(name,blob)){closeM();await recordBackupExport()}else showBackupDownload(name,blob);
    };
   }
@@ -327,7 +331,7 @@ function createFelixBackup({
     cloudStatus('バックアップを作成中…');let blob;backupBusy=true;
     try{blob=new Blob([await bkText()],{type:'application/json'});if(typeof CompressionStream==='function')blob=await makeCompressedBackup(blob)}finally{backupBusy=false}
     const compressed=blob.type!=='application/json',mime=compressed?'application/gzip':'application/json';
-    const name='felix-full-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+(compressed?'.json.gz':'.json');
+    const name=backupName(compressed);
     const boundary='felix_'+crypto.randomUUID();const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
     const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
     cloudStatus('Google Driveへ保存中…');
