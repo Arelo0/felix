@@ -77,6 +77,72 @@ function renameBoxData(oldNumber,newNumber,packages,records,studio){
   const belongs=r=>normT(r.intl)===old||(!normT(r.intl)&&(tracks.has(normT(r.track))||ids.has(r.id)));
   return {packages:packages.map(k=>normT(k.intl)===old?{...k,intl:next}:k),records:records.map(r=>belongs(r)?{...r,intl:next}:r),studio:{...studio,boxExtras,boxNumberHistory,shipments:studio.shipments.map(sh=>normT(sh.name)===old?{...sh,name:next}:sh)},number:next};
 }
+// Preserve the selected shipment ID and numeric historical costs when resolving duplicates.
+function editFreightData(studio,name,freight,keepId,expectedIds){
+  const key=normT(name),matches=studio.shipments.filter(x=>normT(x.name)===key);
+  if(!key||JSON.stringify(matches.map(x=>String(x.id)).sort())!==JSON.stringify(expectedIds.map(String).sort()))throw Error('送料の登録状況が変わりました。もう一度確認してね');
+  const keep=matches.find(x=>String(x.id)===String(keepId));
+  if(matches.length&&!keep)throw Error('残す送料を選んでね');
+  if(!keep&&!freight)throw Error('送料を入力してね');
+  const removed=new Set(matches.filter(x=>x!==keep).map(x=>String(x.id)));
+  const replacement=freight?{...keep,id:keep?.id??uid(),name:keep?.name??name,...freight}:keep;
+  const remap=o=>o&&o.shipment!=null&&removed.has(String(o.shipment))?{...o,shipment:keep.id}:o;
+  const items=studio.items.map(x=>{const y=remap(x);return Array.isArray(y.lines)?{...y,lines:y.lines.map(remap)}:y});
+  return {...studio,items,shipments:keep?studio.shipments.filter(x=>!removed.has(String(x.id))).map(x=>x===keep?replacement:x):[...studio.shipments,replacement]};
+}
+function freightProfitPlan(studio,name,freight,keepId){
+  const matches=studio.shipments.filter(x=>normT(x.name)===normT(name)),ids=new Set(matches.map(x=>String(x.id)));
+  const target=freight||matches.find(x=>String(x.id)===String(keepId));
+  if(!target)return {changes:[],skipped:[]};
+  const changes=[],skipped=[];
+  for(const item of studio.items){
+    const lines=Array.isArray(item.lines)?item.lines:null;
+    const affected=lines?lines.some(l=>ids.has(String(l.shipment))):ids.has(String(item.shipment));
+    if(!affected)continue;
+    // Legacy calculator records lack the saved weight / allocation basis; never guess it.
+    if(!lines||!Number.isFinite(item.freight)||!Number.isFinite(item.cost)||!Number.isFinite(item.profit)||Math.round(lines.reduce((n,l)=>n+Number(l.freight),0))!==item.freight){skipped.push({id:item.id,name:item.name||'商品'});continue}
+    const updated=lines.map(l=>{
+      if(!ids.has(String(l.shipment)))return l;
+      const qty=Number(l.qty),size=Number(l.setSize??1),pieces=Number(l.boxPieces),grams=Number(l.grams);
+      if(!(qty>0&&size>0&&Number.isFinite(l.freight)))return null;
+      const unit=pieces>0?target.cost/pieces:grams>0&&target.weight>0?grams/1000*target.cost/target.weight:NaN;
+      return Number.isFinite(unit)?{...l,freight:qty*unit/size}:null;
+    });
+    if(updated.some(l=>!l)){skipped.push({id:item.id,name:item.name||'商品'});continue}
+    const newFreight=Math.round(updated.reduce((n,l)=>n+l.freight,0)),delta=newFreight-item.freight;
+    if(delta||updated.some((l,i)=>l.freight!==lines[i].freight))changes.push({id:item.id,name:item.name||'商品',sold:!!item.sold,before:item.profit,after:item.profit-delta,oldFreight:item.freight,newFreight,lines:updated,signature:JSON.stringify(item)});
+  }
+  return {changes,skipped};
+}
+function applyFreightProfitPlan(studio,plan){
+  const map=new Map(plan.changes.map(c=>[String(c.id),c]));
+  return {...studio,items:studio.items.map(x=>{
+    const c=map.get(String(x.id));if(!c)return x;
+    return {...x,lines:x.lines.map((l,i)=>({...l,freight:c.lines[i].freight})),freight:c.newFreight,cost:x.cost+c.newFreight-c.oldFreight,profit:c.after};
+  })};
+}
+function previewFreightProfit(name,freight,keepId){return freightProfitPlan(appState.studio,name,freight,keepId)}
+async function editFreight(name,freight,keepId,expectedIds,approvedPlan){
+  const change=studio=>{
+    const source=fixS(studio||appState.studio);
+    const next=editFreightData(source,name,freight,keepId,expectedIds);
+    if(!approvedPlan)return next;
+    const current=freightProfitPlan(source,name,freight,keepId);
+    if(JSON.stringify(current)!==JSON.stringify(approvedPlan))throw Error('販売記録が変わりました。再確認してね');
+    return applyFreightProfitPlan(next,current);
+  };
+  if(!appState.database){
+    const next=change(JSON.parse(localStorage.getItem('felix:studio')));
+    localStorage.setItem('felix:studio',JSON.stringify(next));appState.studio=next;return;
+  }
+  await waitForSharedWrites();
+  await new Promise((resolve,reject)=>{
+    const tx=appState.database.transaction('kv','readwrite'),kv=tx.objectStore('kv'),req=kv.get('studio');let failure;
+    req.onsuccess=()=>{try{kv.put(storedShared(change(req.result)),'studio')}catch(e){failure=e;tx.abort()}};
+    tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(failure||tx.error);
+  });
+  appState.studio=await get('studio');
+}
 async function storePandaBox(numbers,intl,freight,extra,renameTo) {
   if(!appState.database){
     const keys=['pkgs','lens','studio'],before=keys.map(k=>localStorage.getItem('felix:'+k));
@@ -158,6 +224,10 @@ function attachPandaManifest() {
     if(e.submitter?.closest('#pandaReview')!==result){selection=null;form.requestSubmit();return;}
     busy=true;
     try{
+      const existing=appState.studio.shipments.find(sh=>normT(sh.name)===intl);
+      if(freight&&existing&&['cur','orig','weight','rate','cost'].some(k=>String(existing[k])!==String(freight[k]))){
+        if(!await ask('登録済みの送料を更新しますか？\\n現在：'+yen(existing.cost)+'\\n変更後：'+yen(freight.cost),'更新する'))return;
+      }
       const next=await storePandaBox(selection,intl,freight,extra);appState.packages=next.packages;appState.purchases=next.records;if(next.studio)appState.studio=next.studio;
       result.textContent=next.review.filter(r=>!r.reason).length+'件を箱 '+intl+' に反映しました。'+(freight&&next.studio?'送料も保存しました。':'');
       selection=null;paintPk();
@@ -642,7 +712,12 @@ function boxNumberHistory(intl){
   const history=appState.studio.boxNumberHistory?.[normT(intl)];
   return Array.isArray(history)&&history.length?'<details class="pkd"><summary>追跡番号の変更履歴（'+history.length+'件）</summary>'+history.map(h=>'<p class="mute">'+esc(h.from)+' → '+esc(h.to)+' · '+esc(String(h.date||'').slice(0,10))+'</p>').join('')+'</details>':'';
 }
-function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金・注文キャンセル ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div><button class="ghost wide" data-act="renameBox" data-id="${esc(intl)}">追跡番号を変更</button>${boxNumberHistory(intl)}${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
+function boxFreightSummary(intl){
+  const matches=appState.studio.shipments.filter(x=>normT(x.name)===normT(intl));
+  const sh=matches[0],count=matches.length===1?allocatedPieces(sh):0;
+  return '<div class="box-freight-summary"><small>'+esc(matches.length>1?'送料が重複しています':sh?'送料登録済み · '+(sh.cur==='CNY'?sh.orig+'元（'+yen(sh.cost)+'）':yen(sh.cost)):'送料未登録')+'</small>'+(count?'<p class="mute">'+esc(pieceFreightText(sh,count))+'</p>':'')+'<button class="ghost wide" data-act="boxFreight" data-id="'+esc(intl)+'">'+(matches.length>1?'送料の重複を整理':sh?'送料を編集':'送料を登録')+'</button></div>';
+}
+function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金・注文キャンセル ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div><button class="ghost wide" data-act="renameBox" data-id="${esc(intl)}">追跡番号を変更</button>${boxNumberHistory(intl)}${boxStatusBar(intl,stage)}${boxFreightSummary(intl)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
 function packetCloudStage(k){
  return normT(k.intl)?deliveryStage(k):'warehouse';
 }
@@ -726,7 +801,7 @@ async function initializeTracking(){
 }
 
   return {
-    savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems,
+    savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight, previewFreightProfit,
     packetPieces, aiErr, shrink, initializeTracking
   };
 }
