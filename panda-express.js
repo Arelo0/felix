@@ -55,11 +55,33 @@ function boxWithFreight(numbers,intl,packages,records,studio,freight,extra){
   const shipments=matches.length?studio.shipments.map(sh=>sh===matches[0]?shipment:sh):[...studio.shipments,shipment];
   return {...next,studio:{...studio,shipments}};
 }
-async function storePandaBox(numbers,intl,freight,extra) {
+// Rename a box as one transaction; shipment IDs and packet/item identities stay intact.
+function renameBoxData(oldNumber,newNumber,packages,records,studio){
+  const old=normT(oldNumber),next=normT(String(newNumber).normalize('NFKC'));
+  if(!/^[A-Z0-9]{6,40}$/.test(next)||!/[0-9]/.test(next)||old===next)throw Error('新しい追跡番号を確認してね');
+  const own=packages.filter(k=>normT(k.intl)===old);
+  if(!own.length)throw Error('箱が見つかりません');
+  const extras=studio.boxExtras||{},history=studio.boxNumberHistory||{};
+  const occupied=(n)=>packages.some(k=>normT(k.intl)===n||normT(k.track)===n)||records.some(r=>normT(r.intl)===n||normT(r.track)===n)||studio.shipments.some(sh=>normT(sh.name)===n)||Object.keys(extras).some(k=>normT(k)===n)||Object.keys(history).some(k=>normT(k)===n);
+  if(occupied(next))throw Error('新しい番号は既に登録されています。別の箱との結合はできません');
+  const matchingExtras=Object.keys(extras).filter(k=>normT(k)===old);
+  if(matchingExtras.length>1||studio.shipments.filter(sh=>normT(sh.name)===old).length>1)throw Error('旧番号の送料・点数に重複があります。先に確認してね');
+  const boxExtras={...extras};
+  if(matchingExtras.length){boxExtras[next]=extras[matchingExtras[0]];delete boxExtras[matchingExtras[0]]}
+  const boxNumberHistory={...history};
+  const prior=Array.isArray(history[old])?history[old]:[];
+  delete boxNumberHistory[old];
+  boxNumberHistory[next]=[...prior,{from:old,to:next,date:new Date().toISOString()}];
+  const tracks=new Set(own.map(k=>normT(k.track)).filter(Boolean));
+  const ids=new Set(own.flatMap(k=>k.items||[]).map(i=>i.lensId).filter(Boolean));
+  const belongs=r=>normT(r.intl)===old||(!normT(r.intl)&&(tracks.has(normT(r.track))||ids.has(r.id)));
+  return {packages:packages.map(k=>normT(k.intl)===old?{...k,intl:next}:k),records:records.map(r=>belongs(r)?{...r,intl:next}:r),studio:{...studio,boxExtras,boxNumberHistory,shipments:studio.shipments.map(sh=>normT(sh.name)===old?{...sh,name:next}:sh)},number:next};
+}
+async function storePandaBox(numbers,intl,freight,extra,renameTo) {
   if(!appState.database){
     const keys=['pkgs','lens','studio'],before=keys.map(k=>localStorage.getItem('felix:'+k));
     const [packages,records,studio]=before.map(s=>JSON.parse(s));
-    const next=boxWithFreight(numbers,intl,packages||appState.packages,records||appState.purchases,studio?fixS(studio):appState.studio,freight,extra);
+    const next=renameTo!==undefined?renameBoxData(intl,renameTo,packages||appState.packages,records||appState.purchases,studio?fixS(studio):appState.studio):boxWithFreight(numbers,intl,packages||appState.packages,records||appState.purchases,studio?fixS(studio):appState.studio,freight,extra);
     const values=[next.packages,next.records,next.studio].filter(v=>v!==undefined);
     let written=0;
     try{for(const value of values){localStorage.setItem('felix:'+keys[written],JSON.stringify(value));written++}}
@@ -70,16 +92,16 @@ async function storePandaBox(numbers,intl,freight,extra) {
   return new Promise((resolve,reject)=>{
     const tx=appState.database.transaction('kv','readwrite'),kv=tx.objectStore('kv');
     const a=kv.get('pkgs'),b=kv.get('lens'),c=kv.get('studio');
-    let next;
+    let next, failure;
     c.onsuccess=()=>{
       try{
-        next=boxWithFreight(numbers,intl,a.result||appState.packages,b.result||appState.purchases,c.result?fixS(c.result):appState.studio,freight,extra);
+        next=renameTo!==undefined?renameBoxData(intl,renameTo,a.result||appState.packages,b.result||appState.purchases,c.result?fixS(c.result):appState.studio):boxWithFreight(numbers,intl,a.result||appState.packages,b.result||appState.purchases,c.result?fixS(c.result):appState.studio,freight,extra);
         kv.put(storedShared(next.packages),'pkgs');kv.put(storedShared(next.records),'lens');
         if(next.studio)kv.put(storedShared(next.studio),'studio');
-      }catch{tx.abort()}
+      }catch(error){failure=error;tx.abort()}
     };
     tx.oncomplete=()=>Promise.all([get('pkgs'),get('lens'),next.studio?get('studio'):Promise.resolve(undefined)]).then(([packages,records,studio])=>resolve({...next,packages,records,...(studio===undefined?{}:{studio})}),reject);
-    tx.onabort=tx.onerror=()=>reject(tx.error);
+    tx.onabort=tx.onerror=()=>reject(failure||tx.error);
   });
 }
 
@@ -595,7 +617,32 @@ function boxOpeningSummary(intl){
   }
   return `<div class="opening-summary"><strong>開封済み ${received}点／${expected}点</strong><span class="${pending?'has-hold':''}">保留 ${pending}点</span></div>`;
 }
-function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金・注文キャンセル ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div>${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
+let renamingBox=false;
+ACT.renameBox=async(intl,button)=>{
+  if(renamingBox)return;
+  renamingBox=true;
+  try{
+    const old=normT(intl),f=await formM('箱の追跡番号を変更',[{id:'number',label:'新しい国際追跡番号',value:''}]);
+    if(!f)return;
+    const next=normT(String(f.number||'').normalize('NFKC'));
+    renameBoxData(old,next,appState.packages,appState.purchases,appState.studio);
+    if(!await ask(old+' → '+next+'\\n箱内の全パケット・送料・開封記録を引き継ぎます。','変更する'))return;
+    await openingWrites;
+    const saved=await storePandaBox(null,old,null,undefined,next);
+    appState.packages=saved.packages;appState.purchases=saved.records;appState.studio=saved.studio;
+    if(openBoxNumber===old){openBoxNumber=next;try{sessionStorage.setItem('felixOpenBox',next)}catch{}}
+    if(normT(PQ)===old){PQ=next;if($('pq'))$('pq').value=next}
+    ZM=null;if($('zout'))$('zout').innerHTML='';
+    if(appState.page==='unbox')show('unbox');else if($('plist'))paintPk();
+    toast('箱の追跡番号を変更しました ♡');
+  }catch(error){toast(error?.message||'保存できませんでした')}
+  finally{renamingBox=false}
+};
+function boxNumberHistory(intl){
+  const history=appState.studio.boxNumberHistory?.[normT(intl)];
+  return Array.isArray(history)&&history.length?'<details class="pkd"><summary>追跡番号の変更履歴（'+history.length+'件）</summary>'+history.map(h=>'<p class="mute">'+esc(h.from)+' → '+esc(h.to)+' · '+esc(String(h.date||'').slice(0,10))+'</p>').join('')+'</details>':'';
+}
+function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3><small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金・注文キャンセル ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div><button class="ghost wide" data-act="renameBox" data-id="${esc(intl)}">追跡番号を変更</button>${boxNumberHistory(intl)}${boxStatusBar(intl,stage)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
 function packetCloudStage(k){
  return normT(k.intl)?deliveryStage(k):'warehouse';
 }
