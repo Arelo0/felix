@@ -740,3 +740,17 @@ test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
   await page.locator('[data-act=cloudDisconnect]').click();await expect(page.locator('#cloudStatus')).toContainText('未接続');
   await page.reload();await expect(page.locator('#cloudLast')).toContainText('前回のクラウド保存');
 });
+
+test('desktop settings artwork stays aligned with the settings column', async ({page})=>{
+  await page.setViewportSize({width:1920,height:1080});
+  await openFelix(page,'setup');
+  const panel=page.locator('.fs-study');
+  await expect(panel).toBeVisible();
+  for(const selector of ['.fs-hero','.fs-footer']){
+    const art=page.locator(selector);
+    const column=await panel.boundingBox(), image=await art.boundingBox();
+    expect(image.width).toBeLessThanOrEqual(540);
+    expect(image.width).toBeCloseTo(column.width,0);
+    expect(image.x).toBeCloseTo(column.x,0);
+  }
+});
