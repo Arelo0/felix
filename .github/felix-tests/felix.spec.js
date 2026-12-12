@@ -903,6 +903,7 @@ test('Cloud Journal saves in a verified folder, retains history and blocks inacc
     const body=route.request().postDataBuffer(),boundary=route.request().headers()['content-type'].split('boundary=')[1],marker=Buffer.from('\r\n\r\n');
     const first=body.indexOf(marker),second=body.indexOf(marker,first+4),end=body.indexOf(Buffer.from('\r\n--'+boundary),first+4);
     const meta=JSON.parse(body.subarray(first+4,end).toString());expect(meta.parents).toEqual([id]);
+    expect(meta.name).toMatch(/^Felix_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json\.gz$/);
     stored=body.subarray(second+4,body.lastIndexOf(Buffer.from('\r\n--'+boundary+'--')));
     await route.fulfill({json:{id:'backup-new',parents:[id],size:String(stored.length)}});
   });
