@@ -791,3 +791,32 @@ test.describe('compact bottom navigation on broad touch screens',()=>{
     await expect(page.locator('#nav')).toBeVisible();
   });
 });
+
+test('box rename preserves all linked records, freight identity, opening progress and history',async({page})=>{
+  await openFelix(page,'pkg');
+  const old='OLD123456CN', next='NEW123456CN', other='OTHER123456CN';
+  const initial=await refundFixture(page);
+  const freight={id:'fee-1',name:old,weight:12,cur:'CNY',orig:600,rate:24,cost:14400};
+  const item={lensId:'p1',name:'試験商品',qty:'4',receivedQty:2,openingHold:true};
+  await refundFixture(page,{studio:{...initial.studio,items:[{id:'sale-1',shipment:'fee-1',cost:100}],shipments:[freight],boxExtras:{[old]:2}},lens:[
+    {id:'p1',shop:'試験店',name:'試験商品',qty:'4',track:'DOM123456',intl:old,state:'購入済み'},
+    {id:'p2',shop:'試験店',name:'返金品',qty:'3',track:'DOM123456',intl:old,state:'返金済み'}
+  ],pkgs:[{id:'pk1',track:'DOM123456',intl:old,status:'到着済み',items:[item],shots:[]},{id:'pk2',track:'DOM234567',intl:old,status:'到着済み',items:[],shots:[]},{id:'pk3',track:'DOM345678',intl:other,items:[],shots:[]}]});
+  await page.reload();
+  const rename=()=>page.locator('.grp').filter({hasText:old}).locator('[data-act=renameBox]').click();
+  await rename();await page.locator('#mf_number').fill(other);await page.locator('#mf button.pri').click();
+  await expect.poll(async()=>(await refundFixture(page)).packages[0].intl).toBe(old);
+  await rename();await page.locator('#mf_number').fill(next);await page.locator('#mf button.pri').click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('.grp').filter({hasText:next})).toContainText('開封済み 2点／4点');
+  const saved=await refundFixture(page);
+  expect(saved.packages.map(p=>p.intl)).toEqual([next,next,other]);
+  expect(saved.packages[0].items[0]).toEqual(item);
+  expect(saved.purchases.map(p=>p.intl)).toEqual([next,next]);
+  expect(saved.studio.shipments).toEqual([{...freight,name:next}]);
+  expect(saved.studio.boxExtras).toEqual({[next]:2});
+  expect(saved.studio.items[0].shipment).toBe('fee-1');
+  expect(saved.studio.boxNumberHistory[next][0]).toMatchObject({from:old,to:next});
+  await page.reload();
+  await expect(page.locator('.grp').filter({hasText:next})).toContainText('追跡番号の変更履歴');
+});
