@@ -923,3 +923,21 @@ test('Lens removes one screenshot without disturbing the other original and draf
   await expect(page.locator('.lens-image-thumb')).toHaveCount(0);
   await expect(page.locator('#drafts .draft')).toHaveCount(0);
 });
+
+test('Lens accepts consecutive drops while previous files are still decoding',async({page})=>{
+  await openFelix(page,'add');
+  const sample=new PNG({width:8,height:8});sample.data.fill(255);
+  const bytes=[...PNG.sync.write(sample)];
+  await page.locator('label:has(#bsrc)').evaluate((el,bytes)=>{
+    for(let i=0;i<3;i++){
+      const dataTransfer=new DataTransfer();
+      dataTransfer.items.add(new File([new Uint8Array(bytes)],'order'+i+'.png',{type:'image/png'}));
+      el=document.querySelector('label:has(#bsrc)');
+      el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+    }
+  },bytes);
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(3);
+  await page.getByRole('button',{name:'画像2を削除'}).click();
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
+  await expect(page.getByRole('button',{name:'画像2を削除'})).toBeEnabled();
+});
