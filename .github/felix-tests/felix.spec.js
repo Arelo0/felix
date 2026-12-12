@@ -825,19 +825,20 @@ test('order screenshot drops append and retain manually edited drafts',async({pa
   await openFelix(page,'add');
   const sample=new PNG({width:8,height:8});sample.data.fill(255);
   const bytes=[...PNG.sync.write(sample)];
-  const drop=()=>page.locator('label:has(#bsrc)').evaluate((el,bytes)=>{
+  const drop=(data=bytes)=>page.locator('label:has(#bsrc)').evaluate((el,bytes)=>{
     const dataTransfer=new DataTransfer();
     dataTransfer.items.add(new File([new Uint8Array(bytes)],'order.png',{type:'image/png'}));
     const e=new DragEvent('dragover',{dataTransfer,bubbles:true,cancelable:true});el.dispatchEvent(e);
     el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));return e.defaultPrevented;
-  },bytes);
+  },data);
   expect(await drop()).toBe(true);
   await expect(page.locator('.pthumbs .pt')).toHaveCount(1);
   const paste=page.locator('#bjson');await paste.locator('xpath=..').locator('summary').click();
   await paste.fill(JSON.stringify([{shop:'試験店',name:'商品A',qty:'1'}]));
   await page.locator('[data-act=bPrep]').click();
   await page.locator('#drafts textarea').fill('編集済み');
-  expect(await drop()).toBe(true);
+  sample.data[0]=1;
+  expect(await drop([...PNG.sync.write(sample)])).toBe(true);
   await expect(page.locator('.pthumbs .pt')).toHaveCount(2);
   await expect(page.locator('#drafts textarea')).toHaveValue('編集済み');
 });
@@ -905,8 +906,8 @@ test('freight profit preview corrects only affected lines after approval',async(
 test('Lens removes one screenshot without disturbing the other original and draft',async({page})=>{
   await openFelix(page,'add');
   const sample=new PNG({width:8,height:8});sample.data.fill(255);
-  const bytes=PNG.sync.write(sample);
-  await page.locator('#bsrc').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:bytes},{name:'b.png',mimeType:'image/png',buffer:bytes}]);
+  const bytes=PNG.sync.write(sample);sample.data[0]=1;
+  await page.locator('#bsrc').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:bytes},{name:'b.png',mimeType:'image/png',buffer:PNG.sync.write(sample)}]);
   await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
   const paste=page.locator('#bjson');await paste.locator('xpath=..').locator('summary').click();
   await paste.fill(JSON.stringify([{shop:'試験店',name:'商品A',qty:'1'}]));
