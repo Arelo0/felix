@@ -1,0 +1,42 @@
+name: Felix exchange rate
+on:
+  schedule:
+    - cron: '15 3,9,15,21 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/felix-fx.yml'
+      - '.github/scripts/update_fx.py'
+      - '.github/scripts/test_update_fx.py'
+permissions:
+  contents: read
+concurrency:
+  group: felix-exchange-rate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s .github/scripts -p test_update_fx.py
+      - name: Verify live API without writing files
+        run: python3 -c "import sys,datetime,json,urllib.request; sys.path.insert(0,'.github/scripts'); import update_fx as f; print(f.validate(json.load(urllib.request.urlopen(f.URL,timeout=20)),datetime.datetime.now(datetime.timezone.utc).date()))"
+  update:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/update_fx.py
+      - name: Commit changed rate only
+        run: |
+          if git diff --quiet -- live.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- live.json
+          git commit -m 'Update CNY/JPY reference rate'
+          git push
