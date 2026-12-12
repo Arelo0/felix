@@ -224,14 +224,14 @@ function createFelixBackup({
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
     if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
     if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
-    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudRestore]'))btn.disabled=cloudBusy||cloudPending;
+    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
   }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
     if(!cloudLoadPromise)cloudLoadPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{if(window.google?.accounts?.oauth2)resolve();else reject(Error('Google認証を読み込めません'))};script.onerror=()=>{script.remove();reject(Error('Google認証を読み込めません'))};document.head.append(script)}).catch(e=>{cloudLoadPromise=null;throw e});
     return cloudLoadPromise;
   }
-  function cloudRefresh(){cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
+  function cloudRefresh(){readCloudFolder().then(v=>{cloudFolder=v;paintCloudFolder()}).catch(()=>{});cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
   document.addEventListener('visibilitychange',cloudPaint);
   window.addEventListener('focus',cloudPaint);
   function cloudSchedule(){clearTimeout(cloudTimer);if(cloudValid())cloudTimer=setTimeout(()=>{cloudPaint();cloudSchedule()},Math.min(30000,Math.max(1,cloudUntil-Date.now())))}
@@ -259,18 +259,80 @@ function createFelixBackup({
     if(!r.ok)throw Error('Google Drive通信エラー ('+r.status+')');return r;
   }
   const cloudBase='https://www.googleapis.com/drive/v3/files';
+  const folderSetting='cloudBackupFolderV1',pickerKeySetting='cloudPickerKeyV1';
+  let cloudFolder=null,pickerLoadPromise=null;
+  async function readCloudFolder(){const v=await get(folderSetting);return v&&typeof v.id==='string'&&/^[A-Za-z0-9_-]+$/.test(v.id)?v:null}
+  function paintCloudFolder(){const e=$('cloudFolderName');if(e)e.textContent=cloudFolder?'保存先：'+cloudFolder.name:'保存先：マイドライブ'}
+  async function verifyCloudFolder(id){
+    const f=await(await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?fields=id,name,mimeType,trashed,capabilities(canAddChildren)')).json();
+    if(f.id!==id||f.mimeType!=='application/vnd.google-apps.folder'||f.trashed||f.capabilities?.canAddChildren!==true)throw Error('このフォルダには保存できません');
+    return {id:f.id,name:String(f.name||'Google Driveフォルダ')};
+  }
+  function loadPicker(){
+    if(window.google?.picker)return Promise.resolve();
+    if(!pickerLoadPromise)pickerLoadPromise=new Promise((resolve,reject)=>{
+      const load=()=>window.gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('フォルダ選択を読み込めません')),timeout:15000,ontimeout:()=>reject(Error('フォルダ選択がタイムアウトしました'))});
+      if(window.gapi?.load){load();return}
+      const script=document.createElement('script');script.src='https://apis.google.com/js/api.js';script.async=true;script.onload=load;script.onerror=()=>{script.remove();reject(Error('Google Pickerを読み込めません'))};document.head.append(script);
+    }).catch(e=>{pickerLoadPromise=null;throw e});
+    return pickerLoadPromise;
+  }
+  backupActions.cloudFolder=(_,btn)=>cloudRun(btn,async()=>{
+    const existing=await readCloudFolder();
+    const choice=await new Promise(resolve=>{
+      openM('<h2>バックアップの保存先</h2><p>Google Driveのフォルダを選択できます。</p><label for="cloudFolderInput">フォルダURL（既に許可済みの場合）</label><input id="cloudFolderInput" value="'+esc(existing?'https://drive.google.com/drive/folders/'+existing.id:'')+'" placeholder="https://drive.google.com/drive/folders/…"><button class="wide pri" id="cloudFolderUse">URLのフォルダを使用</button><button class="wide ghost" id="cloudFolderPick">Google Driveから選択</button><button class="wide ghost" id="cloudFolderRoot">マイドライブ直下に戻す</button><button class="wide ghost" id="cloudFolderCancel">やめる</button>');
+      const done=v=>{closeM();resolve(v)};
+      $('cloudFolderUse').onclick=()=>done({url:$('cloudFolderInput').value.trim()});
+      $('cloudFolderPick').onclick=()=>done({picker:true});
+      $('cloudFolderRoot').onclick=()=>done({root:true});
+      $('cloudFolderCancel').onclick=()=>done(null);
+    });
+    if(!choice)return;
+    if(choice.root){if(!await ask('今後のバックアップをマイドライブ直下に保存しますか？','変更する'))return;await put(folderSetting,null);cloudFolder=null;paintCloudFolder();return}
+    let id;
+    if(choice.picker){
+      let key=await get(pickerKeySetting);
+      if(!key){
+        key=await new Promise(resolve=>{
+          openM('<h2>Google Pickerの初期設定</h2><p>Google Cloudの同じプロジェクトでPicker APIを有効にし、ウェブサイト制限付きのAPIキーを入力してください。Geminiのキーとは別です。</p><input id="cloudPickerKey" type="password" autocomplete="off" placeholder="Picker APIキー"><button class="pri wide" id="cloudPickerOK">続ける</button><button class="ghost wide" id="cloudPickerCancel">やめる</button>');
+          $('cloudPickerOK').onclick=()=>{const v=$('cloudPickerKey').value.trim();closeM();resolve(v)};
+          $('cloudPickerCancel').onclick=()=>{closeM();resolve('')};
+        });
+      }
+      if(!key)return;
+      await loadPicker();cloudReady();
+      const p=google.picker;
+      id=await new Promise((resolve,reject)=>{
+        const view=new p.DocsView(p.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder');
+        const picker=new p.PickerBuilder().addView(view).setAppId(cloudClientId.split('-')[0]).setOAuthToken(cloudToken).setDeveloperKey(key).setOrigin(location.origin).setCallback(data=>{
+          if(data.action===p.Action.PICKED)resolve(data.docs?.[0]?.id);
+          else if(data.action===p.Action.CANCEL)resolve(null);
+          else if(data.action==='error')reject(Error('Google Pickerの設定を確認してください'));
+        }).build();picker.setVisible(true);
+      });
+      if(!id)return;
+      const folder=await verifyCloudFolder(id);await put(pickerKeySetting,key);await put(folderSetting,folder);cloudFolder=folder;paintCloudFolder();cloudStatus('保存先を設定しました ♡');return;
+    }else{
+      try{const u=new URL(choice.url);if(u.origin!=='https://drive.google.com')throw Error();id=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]+)\/?$/)?.[1]}catch{}
+      if(!id)throw Error('Google DriveのフォルダURLを確認してください');
+      let folder;try{folder=await verifyCloudFolder(id)}catch{throw Error('フォルダにアクセスできません。Google Driveから選択して許可してください')}
+      await put(folderSetting,folder);cloudFolder=folder;paintCloudFolder();cloudStatus('保存先を設定しました ♡');
+    }
+  });
+
   async function cloudRun(btn,fn){if(cloudBusy||backupBusy||cloudPending)return;cloudBusy=true;cloudPaint();if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false;cloudPaint()}}
   backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);cloudFiles.clear();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続');const el=$('cloudList');if(el)el.replaceChildren()};
   backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
+    const folder=await readCloudFolder();if(folder)await verifyCloudFolder(folder.id);
     cloudStatus('バックアップを作成中…');let blob;backupBusy=true;
     try{blob=new Blob([await bkText()],{type:'application/json'});if(typeof CompressionStream==='function')blob=await makeCompressedBackup(blob)}finally{backupBusy=false}
     const compressed=blob.type!=='application/json',mime=compressed?'application/gzip':'application/json';
     const name='felix-full-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+(compressed?'.json.gz':'.json');
-    const boundary='felix_'+crypto.randomUUID();const meta={name,mimeType:mime,appProperties:{felixBackup:'1'}};
+    const boundary='felix_'+crypto.randomUUID();const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
     const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
     cloudStatus('Google Driveへ保存中…');
-    const r=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});const f=await r.json();
-    if(!f.id||Number(f.size)!==blob.size)throw Error('保存サイズを確認できませんでした。Driveを確認してください');
+    const r=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,parents',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});const f=await r.json();
+    if(!f.id||Number(f.size)!==blob.size||(folder&&!f.parents?.includes(folder.id)))throw Error('保存サイズを確認できませんでした。Driveを確認してください');
     const savedAt=new Date().toISOString();await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
   backupActions.cloudHistory=(_,btn)=>cloudRun(btn,async()=>{
