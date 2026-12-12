@@ -90,8 +90,47 @@ function editFreightData(studio,name,freight,keepId,expectedIds){
   const items=studio.items.map(x=>{const y=remap(x);return Array.isArray(y.lines)?{...y,lines:y.lines.map(remap)}:y});
   return {...studio,items,shipments:keep?studio.shipments.filter(x=>!removed.has(String(x.id))).map(x=>x===keep?replacement:x):[...studio.shipments,replacement]};
 }
-async function editFreight(name,freight,keepId,expectedIds){
-  const change=studio=>editFreightData(fixS(studio||appState.studio),name,freight,keepId,expectedIds);
+function freightProfitPlan(studio,name,freight,keepId){
+  const matches=studio.shipments.filter(x=>normT(x.name)===normT(name)),ids=new Set(matches.map(x=>String(x.id)));
+  const target=freight||matches.find(x=>String(x.id)===String(keepId));
+  if(!target)return {changes:[],skipped:[]};
+  const changes=[],skipped=[];
+  for(const item of studio.items){
+    const lines=Array.isArray(item.lines)?item.lines:null;
+    const affected=lines?lines.some(l=>ids.has(String(l.shipment))):ids.has(String(item.shipment));
+    if(!affected)continue;
+    // Legacy calculator records lack the saved weight / allocation basis; never guess it.
+    if(!lines||!Number.isFinite(item.freight)||!Number.isFinite(item.cost)||!Number.isFinite(item.profit)||Math.round(lines.reduce((n,l)=>n+Number(l.freight),0))!==item.freight){skipped.push({id:item.id,name:item.name||'商品'});continue}
+    const updated=lines.map(l=>{
+      if(!ids.has(String(l.shipment)))return l;
+      const qty=Number(l.qty),size=Number(l.setSize??1),pieces=Number(l.boxPieces),grams=Number(l.grams);
+      if(!(qty>0&&size>0&&Number.isFinite(l.freight)))return null;
+      const unit=pieces>0?target.cost/pieces:grams>0&&target.weight>0?grams/1000*target.cost/target.weight:NaN;
+      return Number.isFinite(unit)?{...l,freight:qty*unit/size}:null;
+    });
+    if(updated.some(l=>!l)){skipped.push({id:item.id,name:item.name||'商品'});continue}
+    const newFreight=Math.round(updated.reduce((n,l)=>n+l.freight,0)),delta=newFreight-item.freight;
+    if(delta||updated.some((l,i)=>l.freight!==lines[i].freight))changes.push({id:item.id,name:item.name||'商品',sold:!!item.sold,before:item.profit,after:item.profit-delta,oldFreight:item.freight,newFreight,lines:updated,signature:JSON.stringify(item)});
+  }
+  return {changes,skipped};
+}
+function applyFreightProfitPlan(studio,plan){
+  const map=new Map(plan.changes.map(c=>[String(c.id),c]));
+  return {...studio,items:studio.items.map(x=>{
+    const c=map.get(String(x.id));if(!c)return x;
+    return {...x,lines:x.lines.map((l,i)=>({...l,freight:c.lines[i].freight})),freight:c.newFreight,cost:x.cost+c.newFreight-c.oldFreight,profit:c.after};
+  })};
+}
+function previewFreightProfit(name,freight,keepId){return freightProfitPlan(appState.studio,name,freight,keepId)}
+async function editFreight(name,freight,keepId,expectedIds,approvedPlan){
+  const change=studio=>{
+    const source=fixS(studio||appState.studio);
+    const next=editFreightData(source,name,freight,keepId,expectedIds);
+    if(!approvedPlan)return next;
+    const current=freightProfitPlan(source,name,freight,keepId);
+    if(JSON.stringify(current)!==JSON.stringify(approvedPlan))throw Error('販売記録が変わりました。再確認してね');
+    return applyFreightProfitPlan(next,current);
+  };
   if(!appState.database){
     const next=change(JSON.parse(localStorage.getItem('felix:studio')));
     localStorage.setItem('felix:studio',JSON.stringify(next));appState.studio=next;return;
@@ -744,7 +783,7 @@ async function initializeTracking(){
 }
 
   return {
-    savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight,
+    savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight, previewFreightProfit,
     packetPieces, aiErr, shrink, initializeTracking
   };
 }
