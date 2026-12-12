@@ -924,20 +924,71 @@ test('Lens removes one screenshot without disturbing the other original and draf
   await expect(page.locator('#drafts .draft')).toHaveCount(0);
 });
 
-test('Lens accepts consecutive drops while previous files are still decoding',async({page})=>{
+test('Lens accepts rapid unique drops, rejects duplicates, and limits the queue',async({page})=>{
   await openFelix(page,'add');
-  const sample=new PNG({width:8,height:8});sample.data.fill(255);
-  const bytes=[...PNG.sync.write(sample)];
-  await page.locator('label:has(#bsrc)').evaluate((el,bytes)=>{
-    for(let i=0;i<3;i++){
-      const dataTransfer=new DataTransfer();
-      dataTransfer.items.add(new File([new Uint8Array(bytes)],'order'+i+'.png',{type:'image/png'}));
-      el=document.querySelector('label:has(#bsrc)');
-      el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  const files=Array.from({length:12},(_,i)=>{const p=new PNG({width:8,height:8});p.data.fill(255);p.data[0]=i;return [...PNG.sync.write(p)]});
+  const drop=async data=>page.locator('label:has(#bsrc)').evaluate((el,files)=>{
+    for(const bytes of files){
+      const t=new DataTransfer();t.items.add(new File([new Uint8Array(bytes)],'order.png',{type:'image/png'}));
+      document.querySelector('label:has(#bsrc)').dispatchEvent(new DragEvent('drop',{dataTransfer:t,bubbles:true,cancelable:true}));
     }
-  },bytes);
+  },data);
+  await drop(files.slice(0,3));await expect(page.locator('.lens-image-thumb')).toHaveCount(3);
+  await drop([files[0]]);await expect(page.locator('#aiOut')).not.toContainText('画像を準備中');await expect(page.locator('.lens-image-thumb')).toHaveCount(3);
+  await drop(files.slice(3));await expect(page.locator('.lens-image-thumb')).toHaveCount(10);
+  await page.getByRole('button',{name:'画像2を削除'}).click();await expect(page.locator('.lens-image-thumb')).toHaveCount(9);
+  await drop([files[11]]);await expect(page.locator('.lens-image-thumb')).toHaveCount(10);
+});
+test('Lens discards late AI results, skips removed queued images and saves only matching originals',async({page})=>{
+  await openFelix(page,'add');
+  await page.evaluate(()=>{
+    window.scanCalls=[];window.scanResolvers=[];window.scanInFlight=0;window.scanPeak=0;
+    AI=async(prompt,opts)=>{
+      window.scanCalls.push(prompt);window.scanInFlight++;window.scanPeak=Math.max(window.scanPeak,window.scanInFlight);
+      return new Promise(resolve=>window.scanResolvers.push(name=>{window.scanInFlight--;resolve({text:JSON.stringify([{shop:name+'店',name,price:'30',qty:'2'}])})}));
+    };
+    show('add');
+  });
+  const files=Array.from({length:4},(_,i)=>{const p=new PNG({width:8,height:8});p.data.fill(255);p.data[0]=i;return {name:i+'.png',mimeType:'image/png',buffer:PNG.sync.write(p)}});
+  await page.locator('#bsrc').setInputFiles(files.slice(0,3));
   await expect(page.locator('.lens-image-thumb')).toHaveCount(3);
-  await page.getByRole('button',{name:'画像2を削除'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.scanCalls.length)).toBe(1);
+  await page.getByRole('button',{name:'画像1を削除'}).click();
+  await page.getByRole('button',{name:'画像1を削除'}).click();
+  await page.locator('#bsrc').setInputFiles(files.slice(3));
   await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
-  await expect(page.getByRole('button',{name:'画像2を削除'})).toBeEnabled();
+  await page.evaluate(()=>window.scanResolvers.shift()('削除済み'));
+  await expect.poll(()=>page.evaluate(()=>window.scanCalls.length)).toBe(2);
+  await page.evaluate(()=>window.scanResolvers.shift()('商品C'));
+  await expect.poll(()=>page.evaluate(()=>window.scanCalls.length)).toBe(3);
+  await page.evaluate(()=>window.scanResolvers.shift()('商品D'));
+  await expect(page.locator('#drafts .draft')).toHaveCount(2);
+  await expect(page.locator('#drafts')).not.toContainText('削除済み');
+  expect(await page.evaluate(()=>window.scanPeak)).toBe(1);
+  const originals=await page.locator('.lens-image-thumb img').evaluateAll(nodes=>nodes.map(n=>n.src));
+  expect(originals).toEqual(files.slice(2).map(f=>'data:image/png;base64,'+f.buffer.toString('base64')));
+  await page.evaluate(()=>{ACT.bSave();ACT.bSave()});
+  await expect(page).toHaveURL(/#lens$/);
+  const saved=await refundFixture(page);
+  expect(saved.purchases).toHaveLength(2);
+  for(const [i,name] of ['商品C','商品D'].entries()){
+    const record=saved.purchases.find(p=>p.name===name);
+    expect(record).toMatchObject({shop:name+'店',price:'30',qty:'2'});
+    const blob=await page.evaluate(async id=>{const b=await readSharedBlob(id);return Array.from(new Uint8Array(await b.arrayBuffer()))},record.source.felixSharedImage);
+    expect(blob).toEqual([...files[i+2].buffer]);
+  }
+});
+test('Lens pauses on AI errors without retry storms and retries only on request',async({page})=>{
+  await openFelix(page,'add');
+  await page.evaluate(()=>{window.scanCount=0;AI=async()=>{window.scanCount++;if(window.scanCount===1)throw Error('mock network error');return {text:JSON.stringify([{shop:'試験店',name:'商品'+window.scanCount,price:'10',qty:'1'}])}};show('add')});
+  const files=Array.from({length:3},(_,i)=>{const p=new PNG({width:8,height:8});p.data.fill(255);p.data[0]=i;return {name:i+'.png',mimeType:'image/png',buffer:PNG.sync.write(p)}});
+  await page.locator('#bsrc').setInputFiles(files.slice(0,2));
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
+  await expect(page.locator('#aiOut')).not.toContainText('読み取り中');
+  await page.locator('#bsrc').setInputFiles(files.slice(2));
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(3);
+  expect(await page.evaluate(()=>window.scanCount)).toBe(1);
+  await page.locator('[data-act=aiRead]').click();
+  await expect(page.locator('#drafts .draft')).toHaveCount(3);
+  expect(await page.evaluate(()=>window.scanCount)).toBe(4);
 });
