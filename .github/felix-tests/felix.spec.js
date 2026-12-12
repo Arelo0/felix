@@ -709,7 +709,7 @@ test('Squishy File keeps its compact search and filters available while scrollin
 });
 
 test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
-  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(){o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(args){window.cloudPrompt=args.prompt;o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
   let uploads=0, stored;
   await page.route('https://www.googleapis.com/upload/drive/v3/files?**',async route=>{
     uploads++; expect(route.request().headers().authorization).toBe('Bearer fake-test-token');
@@ -723,9 +723,34 @@ test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
   expect(await page.evaluate(()=>window.cloudScope)).toBe('https://www.googleapis.com/auth/drive.file');
+  expect(await page.evaluate(()=>window.cloudPrompt)).toBe('');
+  await expect(page.locator('#cloudExpiry')).toContainText('認証期限');
+  await expect(page.locator('[data-act=cloudConnect]')).toBeHidden();
+  await expect(page.locator('[data-act=cloudSwitch]')).toBeVisible();
   await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(uploads).toBe(1);
   const raw=require('node:zlib').gunzipSync(stored);const data=JSON.parse(raw.toString());expect(data.felix).toBe(4);expect(Array.isArray(data.imageTable)).toBeTruthy();expect(data.aikey).toBeUndefined();
   await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText('test.json.gz');
   await page.locator('[data-act=cloudRestore]').click();await expect(page.locator('#cloudStatus')).toContainText('サイズが一致しません');
+  await page.evaluate(()=>{const original=Date.now;Date.now=()=>original()+3601000;window.dispatchEvent(new Event('focus'))});
+  await expect(page.locator('#cloudExpiry')).toContainText('再接続');
+  await expect(page.locator('[data-act=cloudConnect]')).toBeVisible();
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(uploads).toBe(1);
+  await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
+  await page.locator('[data-act=cloudSwitch]').click();expect(await page.evaluate(()=>window.cloudPrompt)).toBe('select_account');
   await page.locator('[data-act=cloudDisconnect]').click();await expect(page.locator('#cloudStatus')).toContainText('未接続');
+  await page.reload();await expect(page.locator('#cloudLast')).toContainText('前回のクラウド保存');
+});
+
+test('desktop settings artwork stays aligned with the settings column', async ({page})=>{
+  await page.setViewportSize({width:1920,height:1080});
+  await openFelix(page,'setup');
+  const panel=page.locator('.fs-study');
+  await expect(panel).toBeVisible();
+  for(const selector of ['.fs-hero','.fs-footer']){
+    const art=page.locator(selector);
+    const column=await panel.boundingBox(), image=await art.boundingBox();
+    expect(image.width).toBeLessThanOrEqual(540);
+    expect(image.width).toBeCloseTo(column.width,0);
+    expect(image.x).toBeCloseTo(column.x,0);
+  }
 });
