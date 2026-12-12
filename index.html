@@ -800,7 +800,7 @@ function bindImageDrop(zone,accept){
 }
 /* add (translate & register) — up to 10 screenshots, linked to packages */
 let B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};
-const PROMPT_IMG=()=>fullPrompt()+'\n\n全ての画像は同じ1つのショップ（ブランド）の注文です。ショップ名が画像に写っていなくても「不明」とせず、分かる場合はそのショップ名を入れ、分からなければ空文字にしてください。'+(B.shopHint?`このショップは「${B.shopHint}」です。`:'')+'\n\n追加：各要素に "box"（その商品の小さな商品写真の位置。画像全体の左上を(0,0)、右下を(1000,1000)とした整数の [x1,y1,x2,y2]）も入れてください。\n\n重要：画像に写っている商品は1つも漏らさず全部出力してください。上から順に、価格（¥）と数量（×）がある商品の行を数え、その数と同じ件数を出力すること。画像の上端や下端で一部が切れている商品も、商品名か価格が読めれば必ず含めてください。名前が似ている商品もそれぞれ別の商品として出力してください。\n\n重要：注文詳細の画面（上部に「商家已发货」「待收货」「已完成」などの状態が出ていても、商品名・価格・数量が並んでいる画面）は普通の注文画面なので、写っている商品を全部返してください。画像が物流の追跡画面（物流信息・详细配送信息で、运单编号と配送履歴のタイムラインが中心の画面）の場合だけ、商品は返さずに [{"logistics":true}] を返してください。';
+const PROMPT_IMG=()=>fullPrompt()+'\n\nこの画像に写っているショップ名だけを使用し、分からなければ空文字にしてください。他の注文から推測しないでください。\n\n追加：各要素に "box"（その商品の小さな商品写真の位置。画像全体の左上を(0,0)、右下を(1000,1000)とした整数の [x1,y1,x2,y2]）も入れてください。\n\n重要：画像に写っている商品は1つも漏らさず全部出力してください。上から順に、価格（¥）と数量（×）がある商品の行を数え、その数と同じ件数を出力すること。画像の上端や下端で一部が切れている商品も、商品名か価格が読めれば必ず含めてください。名前が似ている商品もそれぞれ別の商品として出力してください。\n\n重要：注文詳細の画面（上部に「商家已发货」「待收货」「已完成」などの状態が出ていても、商品名・価格・数量が並んでいる画面）は普通の注文画面なので、写っている商品を全部返してください。画像が物流の追跡画面（物流信息・详细配送信息で、运单编号と配送履歴のタイムラインが中心の画面）の場合だけ、商品は返さずに [{"logistics":true}] を返してください。';
 V.add=()=>`<div class="hb-row" style="margin:8px 0"><button data-go="dict">${ic('book')}テクスチャ辞典</button><button data-go="gloss">${ic('heart')}私の用語集 <small>${G.length}語</small></button></div>
 <section class="card"><h2>① 注文画像を選ぶ（10枚まで）</h2><div class="g2"><div><label for="bpkid">パケットID</label><input id="bpkid" value="${esc(B.pkid)}" placeholder="例：773455085193401" inputmode="text" autocomplete="off"></div><div><label for="bintl">追跡番号</label><input id="bintl" value="${esc(B.intl)}" placeholder="あとで入力してもOK" autocomplete="off"></div></div><small>ここに入れた番号は、読み取った全部の商品に入ります。</small><label class="pick wide">＋ 画像を追加<input type="file" accept="image/*" id="bsrc" multiple hidden></label><small>ドラッグ＆ドロップにも対応</small>${B.pics.length?`<div class="pthumbs">${B.pics.map((p,i)=>`<div class="pt lens-image-thumb"><img class="zoom" src="${p}" alt="画像${i+1}"><button type="button" class="image-remove" data-act="bDelPic" data-id="${lensImageIds()[i]}" aria-label="画像${i+1}を削除">×</button><b>${i+1}</b></div>`).join('')}</div>`:''}<small>画像は「原本」として各商品に保存されます。パケットIDを入れると「荷物の中身」にも自動で入ります。</small><p class="mute" id="aiOut" aria-live="polite">${esc(B.msg)}</p>${B.pics.length&&AI&&!B.busy?`<button class="ghost wide" data-act="aiRead">${ic('scan')}もう一度読み取る</button>`:''}${AI?'':`<div style="margin-top:8px"><p><b>自動読み取りがオフです。</b>設定 →「読み取りに使うAI」でGeminiなどを設定すると、画像を選ぶだけで読み取れます。</p><details><summary>ChatGPTでやる方法（予備）</summary>${manualHTML()}</details></div>`}</section>
 <section class="card"><h2>② 確認して保存</h2>${B.drafts.length?'':'<p class="mute">読み取った商品カードがここに並びます ♡</p>'}<div id="drafts">${B.drafts.map(draftHTML).join('')}</div>${B.drafts.length?`<button class="pri wide" data-act="bSave">確認した ${B.drafts.length} 件をまとめて保存</button>`:''}<details style="margin-top:10px"><summary>結果（JSON）を手で貼り付ける</summary><textarea id="bjson" placeholder="翻訳結果（JSON）をここに貼り付け">${esc(B.json)}</textarea><button class="wide" data-act="bPrep" style="margin-top:8px">商品を確認する ♡</button></details></section>`;
@@ -815,7 +815,7 @@ function lensStatus(){
 }
 function lensPaint(){lensStatus();if(cur==='add')show('add')}
 async function addOrderImages(files,append=false){
-  if(!files.length)return;
+  if(!files.length||B.saving)return;
   const batch=B;
   // All additions append: no destructive reset or wait for an API request.
   lensImageIds();
@@ -830,9 +830,9 @@ async function addOrderImages(files,append=false){
       let pic;try{pic=await readReceiptOriginal(f)}catch{toast('読み込めない画像がありました')}
       if(B!==batch)return;
       B.reserved--;B.loading=B.reserved>0;
-      if(pic){const id=++lensImageSeq;B.pics.push(pic);lensImageIds().push(id);(B.pending||(B.pending=[])).push(id)}
+      if(pic&&!B.pics.includes(pic)){const id=++lensImageSeq;B.pics.push(pic);lensImageIds().push(id);(B.pending||(B.pending=[])).push(id)}else if(pic)toast('同じ画像は追加済みです')
       lensPaint();
-      if(AI)void drainLensScans();
+      if(AI&&!B.scanPaused)void drainLensScans();
     }
   };
   B.decodeTail=(B.decodeTail||Promise.resolve()).then(work,work);
@@ -849,7 +849,7 @@ let removingLensImage=false;
 ACT.bDelPic=async value=>{
   const id=Number(value),batch=B;
   let index=lensImageIds().indexOf(id);
-  if(removingLensImage||index<0)return;
+  if(removingLensImage||B.saving||index<0)return;
   removingLensImage=true;
   try{
     const count=B.drafts.filter(d=>(d._src??0)===index).length;
@@ -857,14 +857,14 @@ ACT.bDelPic=async value=>{
     if(B!==batch)return;
     index=lensImageIds().indexOf(id);if(index<0)return;
     B.pics.splice(index,1);lensImageIds().splice(index,1);
-    B.pending=(B.pending||[]).filter(x=>x!==id);
+    B.pending=(B.pending||[]).filter(x=>x!==id);if(!B.pending.length)B.scanPaused=false;
     B.drafts=B.drafts.filter(d=>(d._src??0)!==index).map(d=>(d._src??0)>index?{...d,_src:d._src-1}:d);
     if(Array.isArray(B.per))B.per.splice(index,1);
     B.shopHint=B.drafts.find(d=>d.shop&&!/不明/.test(d.shop))?.shop||'';
     lensPaint();
   }finally{removingLensImage=false}
 };
-ACT.bDelD=i=>{B.drafts.splice(+i,1);show('add')};
+ACT.bDelD=i=>{if(B.saving)return;B.drafts.splice(+i,1);show('add')};
 function refundState(item){
   const read=value=>String(value??'').normalize('NFKC').replace(/\s/g,'');
   const refund=read(item.refund),order=read(item.orderStatus);
@@ -880,9 +880,9 @@ function refundState(item){
   return item.state==='到着済み'?'到着済み':'購入済み';
 }
 function toDrafts(a,src){if(!Array.isArray(a))a=[a];return a.filter(x=>x&&(x.shop||x.name)).map(x=>{const st=refundState(x);return{...clean({...x,state:st,shop:x.shop||'ショップ不明',name:x.name||x.jp||'商品',id:uid(),photo:'',source:''}),_src:src,_box:x.box}})}
-ACT.bPrep=()=>{B.json=$('bjson').value;if(B.json.includes('添付した中国語の注文画像'))return toast('それは依頼文です。ChatGPTが返した答え（[ で始まる部分）を貼ってね');try{const d=toDrafts(pandaExpress.jsonFrom(B.json.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')),0);if(!d.length)throw 0;B.drafts.push(...d);show('add')}catch(e){toast('JSON形式とショップ名・商品名を確認してね')}};
+ACT.bPrep=()=>{if(B.busy||B.loading||B.saving)return toast('処理が終わってから追加してね');B.json=$('bjson').value;if(B.json.includes('添付した中国語の注文画像'))return toast('それは依頼文です。ChatGPTが返した答え（[ で始まる部分）を貼ってね');try{const d=toDrafts(pandaExpress.jsonFrom(B.json.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')),0);if(!d.length)throw 0;B.drafts.push(...d);show('add')}catch(e){toast('JSON形式とショップ名・商品名を確認してね')}};
 async function drainLensScans(){
-  if(!AI||B.busy||!(B.pending||[]).length)return;
+  if(!AI||B.busy||B.saving||B.scanPaused||!(B.pending||[]).length)return;
   const batch=B;B.busy=true;
   let failure='';
   try{
@@ -902,13 +902,13 @@ async function drainLensScans(){
         const current=lensImageIds().indexOf(id);if(current<0)continue;
         for(const d of ds)d._src=current;
         if(!B.shopHint){const h=ds.find(d=>d.shop&&!/不明/.test(d.shop));if(h)B.shopHint=h.shop}
-        if(B.shopHint)for(const d of ds){if(!d.shop||/不明/.test(d.shop))d.shop=B.shopHint}
+        
         B.per=B.per||[];B.per[current]=ds.length;B.drafts.push(...ds);
       }catch(err){
         if(B!==batch)break;
         if(!lensImageIds().includes(id))continue;
         failure=pandaExpress.aiErr(err);
-        if(err?.busy||err?.code==='rate_limited'||err?.code==='not_granted'){B.pending.unshift(id);break}
+        B.pending.unshift(id);B.scanPaused=true;break
       }
     }
   }finally{
@@ -917,7 +917,7 @@ async function drainLensScans(){
 }
 ACT.aiRead=async()=>{
   if(!AI||!B.pics.length||B.busy||B.loading)return;
-  if(B.pending?.length){await drainLensScans();return}
+  if(B.pending?.length){B.scanPaused=false;await drainLensScans();return}
   if(B.drafts.length&&!await ask('現在の商品下書きを置き換えて、すべての画像をもう一度読み取りますか？','読み取る'))return;
   B.drafts=[];B.per=[];B.shopHint='';B.pending=[...lensImageIds()];await drainLensScans();
 };
@@ -927,7 +927,7 @@ const pkSame=(it,r)=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&(nameKey(i
 function syncPk(r){let ch=false;for(const k of PK){let i=k.items.findIndex(it=>it.lensId===r.id);if(i<0&&pandaExpress.normT(k.track)===pandaExpress.normT(r.track))i=k.items.findIndex(it=>pkSame(it,r));if(i<0)continue;if(pandaExpress.normT(k.track)!==pandaExpress.normT(r.track)){k.items.splice(i,1);ch=true}else{const it=k.items[i];it.lensId=r.id;Object.assign(it,{name:r.name,jp:r.jp,price:r.price,qty:r.qty,img:r.photo||it.img});if(r.intl&&!k.intl)k.intl=r.intl;ch=true}}if(linkToPk([r]))ch=true;return ch}
 function linkToPk(recs){let n=0;for(const r of recs){if(pandaExpress.excludedFromBox(r)||!pandaExpress.normT(r.track))continue;let k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(r.track));if(!k){k={id:uid(),track:r.track.trim(),intl:r.intl||'',carrier:'',status:'',shipped:'',items:[],shots:[],created:today()};PK.unshift(k)}if(k.items.some(it=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&nameKey(it.name)===nameKey(r.name)&&String(it.price||'')===String(r.price||''))))continue;k.items.push({name:r.name,jp:r.jp,spec:'',price:r.price,qty:r.qty,img:r.photo,lensId:r.id});n++}return n}
 function linkFromPk(k){let n=0;for(const it of k.items){const key=nameKey(it.name),key2=nameKey((it.name||'')+(it.spec||''));if(!key)continue;for(const r of L)if(!r.track&&(nameKey(r.name)===key2||nameKey(r.name)===key)){r.track=k.track;n++;if(!it.lensId)it.lensId=r.id;if(!it.img&&r.photo)it.img=r.photo}}return n}
-ACT.bSave=async()=>{if(B.busy||B.loading||(AI&&B.pending?.length))return toast('読み取りが終わってから保存してね');const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]||''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');const grouped=autoBatchOrders(next);next.splice(0,next.length,...grouped);L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL()){if(linked||pkTouched)await pandaExpress.savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));lensDetailId=null;lensLimit=60;LF={q:'',shop:'',st:''};go('lens')}};
+ACT.bSave=async()=>{if(B.saving)return;if(B.busy||B.loading||removingLensImage||(AI&&B.pending?.length))return toast('読み取りが終わってから保存してね');const batch=B;B.saving=true;try{const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]||''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');const grouped=autoBatchOrders(next);next.splice(0,next.length,...grouped);L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL()){if(linked||pkTouched)await pandaExpress.savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));lensDetailId=null;lensLimit=60;LF={q:'',shop:'',st:''};go('lens')}}finally{batch.saving=false}};
 
 /* editor */
 let ED=null;
@@ -1261,7 +1261,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797123000';
+const BUILD='1797123300';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
