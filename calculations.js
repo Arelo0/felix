@@ -3,7 +3,7 @@ const recompute=i=>{i.fee=Math.floor((+i.price||0)*(+i.feeRate||0)/100);i.profit
 
 function registerCalculators(V, AFTER, ACT, state, {
   SIZES, $, num, val, field, esc, yen, effRate, rateNote, allocatedPieces, pieceFreightText,
-  readPic, normT, boxPieceCount, toast, saveS, go, show, ask, put, formM, openM, closeM, editFreight
+  readPic, normT, boxPieceCount, toast, saveS, go, show, ask, put, formM, openM, closeM, editFreight, previewFreightProfit
 }) {
   let draft=null,calcPhoto='';
   V.calc=()=>{const s=state.studio.settings;return `<section class="card"><h2>仕入れ原価</h2><label for="mode">購入方法</label><select id="mode"><option value="single">単品購入</option><option value="set">セット購入</option></select><div class="g2 g2end"><div>${field('cost','<span id="costL">購入価格（元）</span>',state.prefill?state.prefill.cost:150)}</div><div id="countWrap">${field('count','セット個数',4)}</div></div><label for="allocation">セット内の配分方法</label><select id="allocation"><option value="equal">均等配分</option><option value="round">5元単位切り上げ（試算）</option><option value="manual">個別原価を指定</option></select><div id="manualWrap" hidden>${field('manual','個別原価（元）',40)}</div><div class="fxp" aria-live="polite"><small>1点あたりの原価（自動計算）</small><div id="unitAmount" class="big"></div><small id="unitHow" style="display:block"></small><small id="unitYen"></small></div>${field('rate','決済レート（円/元）',effRate())+rateNote()}<button class="ghost wide" data-act="applyFx" style="margin-top:8px">為替換算のレート＋手数料を反映</button><label for="shipment">中台の荷物</label><select id="shipment"><option value="">未指定・標準送料</option>${state.studio.shipments.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><div id="calcWeight"><label for="size">商品の推定重量（海外送料用）</label><select id="size">${SIZES.map((n,i)=>`<option value="${state.studio.settings.weights[i]}" ${i===2?'selected':''}>${n}（約${state.studio.settings.weights[i]}g）</option>`).join('')}</select></div>${field('kg','標準海外送料（円/kg）',s.kg)}${field('extra','その他仕入れ費（円）',0)}</section>
@@ -30,6 +30,14 @@ function registerCalculators(V, AFTER, ACT, state, {
       $('m').onclick=e=>{const b=e.target.closest('[data-keep],[data-cancel]');if(!b)return;const id=b.dataset.keep;closeM();resolve(id??null)};
     });
   }
+  async function confirmProfitPlan(name,freight,keepId){
+    const plan=previewFreightProfit(name,freight,keepId);
+    if(!plan.changes.length&&!plan.skipped.length)return plan;
+    return new Promise(resolve=>{
+      openM('<h2>送料変更による利益の見直し</h2><p>保存済みの配分情報を使って、影響のある記録だけを再計算します。</p>'+plan.changes.map(c=>'<div class="item"><div><b>'+esc(c.name)+'</b><small> '+(c.sold?'販売済み':'在庫')+'</small><p>利益 '+yen(c.before)+' → '+yen(c.after)+'</p><small>海外送料 '+yen(c.oldFreight)+' → '+yen(c.newFreight)+'</small></div></div>').join('')+(plan.skipped.length?'<p class="mute">自動計算できない記録（手動確認）：'+plan.skipped.map(c=>esc(c.name)).join('、')+'</p>':'')+'<button class="pri wide" data-profit="apply" '+(!plan.changes.length?'disabled':'')+'>利益も一括修正する ♡</button><button class="ghost wide" data-profit="keep">送料のみ更新する</button><button class="ghost wide" data-profit="cancel">やめる</button>');
+      $('m').onclick=e=>{const b=e.target.closest('[data-profit]');if(!b||b.disabled)return;const v=b.dataset.profit;closeM();resolve(v==='apply'?plan:v==='keep'?null:false)};
+    });
+  }
   async function saveFreight(name,freight,preferred){
     const matches=state.studio.shipments.filter(x=>normT(x.name)===normT(name));
     let keep=preferred==null?matches[0]:matches.find(x=>String(x.id)===String(preferred));
@@ -38,10 +46,12 @@ function registerCalculators(V, AFTER, ACT, state, {
       keep=matches.find(x=>String(x.id)===id);
       if(!keep)return false;
       if(!await ask('選んだ送料 '+feeText(keep)+' を残して重複を整理しますか？','整理する'))return false;
-      await editFreight(name,null,keep.id,matches.map(x=>x.id));return true;
+      const plan=await confirmProfitPlan(name,null,keep.id);if(plan===false)return false;
+      await editFreight(name,null,keep.id,matches.map(x=>x.id),plan);return true;
     }
     if(keep&&freight&&!await ask('この箱は送料登録済みです ♡\\n現在：'+feeText(keep)+'\\n変更後：'+feeText(freight)+'\\n既存の送料を更新しますか？','更新する'))return false;
-    await editFreight(name,freight,keep?.id,matches.map(x=>x.id));return true;
+    const plan=await confirmProfitPlan(name,freight,keep?.id);if(plan===false)return false;
+    await editFreight(name,freight,keep?.id,matches.map(x=>x.id),plan);return true;
   }
   ACT.addShip=async()=>{
     if(shipBusy)return;shipBusy=true;
