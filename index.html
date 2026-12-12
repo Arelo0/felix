@@ -211,8 +211,8 @@ html.paper-ledger .paper-inner .chart{border-bottom:1px dashed #e2c9c0}
 html.paper-ledger .paper-inner .empty{color:#9a8279}
 
 /* ---- Photo Atelier：背景色のみ紙のクリーム色 ---- */
-html.photo-studio,html.photo-studio body{background:#f9e7d0}
-html.photo-studio body{background:linear-gradient(180deg,#fbefdf,#f8e5cd)}
+html.photo-studio,html.photo-studio body{background:#fff5f3}
+html.photo-studio main{background:linear-gradient(180deg,#fbefdf,#f8e5cd)}
 
 @font-face{font-family:"Felix Caveat";src:url(caveat-regular.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap}
 html.paper-ledger .paper-title-text{
@@ -1145,7 +1145,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797057600';
+const BUILD='1797057900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
