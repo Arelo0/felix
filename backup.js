@@ -247,7 +247,7 @@ function createFelixBackup({
     cloudStatus('Google Driveへ保存中…');
     const r=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});const f=await r.json();
     if(!f.id||Number(f.size)!==blob.size)throw Error('保存サイズを確認できませんでした。Driveを確認してください');
-    await put('cloudBackupLastV1',new Date().toISOString()).catch(()=>{});cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
+    const savedAt=new Date().toISOString();await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
   backupActions.cloudHistory=(_,btn)=>cloudRun(btn,async()=>{
     cloudStatus('履歴を取得中…');const q=new URLSearchParams({q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",fields:'nextPageToken,files(id,name,size,createdTime)',orderBy:'createdTime desc',pageSize:'100'});const r=await cloudFetch(cloudBase+'?'+q);const result=await r.json();cloudFiles=new Map((result.files||[]).map(f=>[f.id,f]));const el=$('cloudList');if(el){el.replaceChildren();for(const f of cloudFiles.values()){const row=document.createElement('div');row.className='fxp';const label=document.createElement('small');label.textContent=f.name+' · '+storageFmt(Number(f.size)||0);const button=document.createElement('button');button.className='wide ghost';button.textContent='検査して復元';button.dataset.act='cloudRestore';button.dataset.id=f.id;row.append(label,button);el.append(row)}}cloudStatus(cloudFiles.size?'最新 '+cloudFiles.size+' 件を表示':'バックアップはありません');
@@ -257,5 +257,5 @@ function createFelixBackup({
   });
 
   return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,
-    isBusy: () => backupBusy};
+    isBusy: () => backupBusy || cloudBusy};
 }
