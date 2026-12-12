@@ -901,3 +901,25 @@ test('freight profit preview corrects only affected lines after approval',async(
   expect(saved.studio.items[0]).toMatchObject({cost:671,profit:3029,freight:171,lines:[{shipment:'fee-a',freight:14400/84}]});
   expect(saved.studio.items[1]).toEqual(unrelated);
 });
+
+test('Lens removes one screenshot without disturbing the other original and draft',async({page})=>{
+  await openFelix(page,'add');
+  const sample=new PNG({width:8,height:8});sample.data.fill(255);
+  const bytes=PNG.sync.write(sample);
+  await page.locator('#bsrc').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:bytes},{name:'b.png',mimeType:'image/png',buffer:bytes}]);
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
+  const paste=page.locator('#bjson');await paste.locator('xpath=..').locator('summary').click();
+  await paste.fill(JSON.stringify([{shop:'試験店',name:'商品A',qty:'1'}]));
+  await page.locator('[data-act=bPrep]').click();
+  await page.locator('#drafts textarea').fill('編集済み');
+  await page.getByRole('button',{name:'画像2を削除'}).click();
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(1);
+  await expect(page.locator('#drafts textarea')).toHaveValue('編集済み');
+  await page.getByRole('button',{name:'画像1を削除'}).click();
+  await page.locator('#m [data-v="0"]').click();
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(1);
+  await page.getByRole('button',{name:'画像1を削除'}).click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('.lens-image-thumb')).toHaveCount(0);
+  await expect(page.locator('#drafts .draft')).toHaveCount(0);
+});
