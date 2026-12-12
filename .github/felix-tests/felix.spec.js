@@ -515,7 +515,7 @@ test('My Settings keeps its frames and storage status visible across open and cl
   await page.setViewportSize({ width: 390, height: 844 });
   await openFelix(page, 'setup');
   const panels = page.locator('.fs-details');
-  await expect(panels).toHaveCount(4);
+  await expect(panels).toHaveCount(5);
   const hero = await page.locator('.fs-hero').boundingBox();
   expect(hero.x).toBe(0);
   expect(hero.width).toBe(390);
@@ -706,4 +706,26 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await page.locator('[data-act=lensMode]').click();
   await expect(page.locator('#lshop')).toHaveValue('すみれ工房');
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+});
+
+test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(){o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
+  let uploads=0, stored;
+  await page.route('https://www.googleapis.com/upload/drive/v3/files?**',async route=>{
+    uploads++; expect(route.request().headers().authorization).toBe('Bearer fake-test-token');
+    const body=route.request().postDataBuffer();const boundary=route.request().headers()['content-type'].split('boundary=')[1];const marker=Buffer.from('\r\n\r\n');const first=body.indexOf(marker);const second=body.indexOf(marker,first+4);stored=body.subarray(second+4,body.lastIndexOf(Buffer.from('\r\n--'+boundary+'--')));
+    await route.fulfill({json:{id:'test-file',name:'test.json.gz',size:String(stored.length)}});
+  });
+  await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[{id:'test-file',name:'test.json.gz',size:String(stored.length)}]}}));
+  await page.route('https://www.googleapis.com/drive/v3/files/test-file?**',route=>route.fulfill({body:Buffer.from('bad'),contentType:'application/octet-stream'}));
+  await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(uploads).toBe(0);
+  await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
+  await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
+  expect(await page.evaluate(()=>window.cloudScope)).toBe('https://www.googleapis.com/auth/drive.file');
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(uploads).toBe(1);
+  const raw=require('node:zlib').gunzipSync(stored);const data=JSON.parse(raw.toString());expect(data.felix).toBe(4);expect(Array.isArray(data.imageTable)).toBeTruthy();expect(data.aikey).toBeUndefined();
+  await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText('test.json.gz');
+  await page.locator('[data-act=cloudRestore]').click();await expect(page.locator('#cloudStatus')).toContainText('サイズが一致しません');
+  await page.locator('[data-act=cloudDisconnect]').click();await expect(page.locator('#cloudStatus')).toContainText('未接続');
 });
