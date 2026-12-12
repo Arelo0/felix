@@ -821,25 +821,16 @@ test('box rename preserves all linked records, freight identity, opening progres
   await expect(page.locator('.grp').filter({hasText:next})).toContainText('追跡番号の変更履歴');
 });
 
-test('order screenshot drops append and retain manually edited drafts',async({page})=>{
+test('Lens temporarily uses the original image picker without drag and drop',async({page})=>{
   await openFelix(page,'add');
+  const input=page.locator('#bsrc');
+  await expect(input).toBeAttached();
+  await expect(page.locator('label:has(#bsrc)')).not.toHaveClass(/image-drop-zone/);
   const sample=new PNG({width:8,height:8});sample.data.fill(255);
-  const bytes=[...PNG.sync.write(sample)];
-  const drop=()=>page.locator('label:has(#bsrc)').evaluate((el,bytes)=>{
-    const dataTransfer=new DataTransfer();
-    dataTransfer.items.add(new File([new Uint8Array(bytes)],'order.png',{type:'image/png'}));
-    const e=new DragEvent('dragover',{dataTransfer,bubbles:true,cancelable:true});el.dispatchEvent(e);
-    el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));return e.defaultPrevented;
-  },bytes);
-  expect(await drop()).toBe(true);
+  const buffer=PNG.sync.write(sample);
+  await input.setInputFiles({name:'order.png',mimeType:'image/png',buffer});
   await expect(page.locator('.pthumbs .pt')).toHaveCount(1);
-  const paste=page.locator('#bjson');await paste.locator('xpath=..').locator('summary').click();
-  await paste.fill(JSON.stringify([{shop:'試験店',name:'商品A',qty:'1'}]));
-  await page.locator('[data-act=bPrep]').click();
-  await page.locator('#drafts textarea').fill('編集済み');
-  expect(await drop()).toBe(true);
-  await expect(page.locator('.pthumbs .pt')).toHaveCount(2);
-  await expect(page.locator('#drafts textarea')).toHaveValue('編集済み');
+  await expect(page.locator('[data-act=bDelPic]')).toHaveCount(0);
 });
 test('other scan screens expose file drop targets',async({page})=>{
   for(const [route,selector] of [['pkg','.manifest-scan'],['pkgadd','label:has(#pbf)'],['photoSale','label:has(#receiptFile)']]){
@@ -902,24 +893,27 @@ test('freight profit preview corrects only affected lines after approval',async(
   expect(saved.studio.items[1]).toEqual(unrelated);
 });
 
-test('Lens removes one screenshot without disturbing the other original and draft',async({page})=>{
-  await openFelix(page,'add');
-  const sample=new PNG({width:8,height:8});sample.data.fill(255);
-  const bytes=PNG.sync.write(sample);
-  await page.locator('#bsrc').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:bytes},{name:'b.png',mimeType:'image/png',buffer:bytes}]);
-  await expect(page.locator('.lens-image-thumb')).toHaveCount(2);
-  const paste=page.locator('#bjson');await paste.locator('xpath=..').locator('summary').click();
-  await paste.fill(JSON.stringify([{shop:'試験店',name:'商品A',qty:'1'}]));
-  await page.locator('[data-act=bPrep]').click();
-  await page.locator('#drafts textarea').fill('編集済み');
-  await page.getByRole('button',{name:'画像2を削除'}).click();
-  await expect(page.locator('.lens-image-thumb')).toHaveCount(1);
-  await expect(page.locator('#drafts textarea')).toHaveValue('編集済み');
-  await page.getByRole('button',{name:'画像1を削除'}).click();
-  await page.locator('#m [data-v="0"]').click();
-  await expect(page.locator('.lens-image-thumb')).toHaveCount(1);
-  await page.getByRole('button',{name:'画像1を削除'}).click();
-  await page.locator('#m [data-v="1"]').click();
-  await expect(page.locator('.lens-image-thumb')).toHaveCount(0);
-  await expect(page.locator('#drafts .draft')).toHaveCount(0);
+test('Cloud Journal saves in a verified folder, retains history and blocks inaccessible destinations',async({page})=>{
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(){o.callback({access_token:'fake-test-token',expires_in:3600})}}}}}};`}));
+  let allowed=true,uploads=0,stored;
+  const id='TEST_FOLDER_123';
+  await page.route('https://www.googleapis.com/drive/v3/files/'+id+'?**',route=>allowed?route.fulfill({json:{id,name:'Felix test folder',mimeType:'application/vnd.google-apps.folder',trashed:false,capabilities:{canAddChildren:true}}}):route.fulfill({status:404}));
+  await page.route('https://www.googleapis.com/upload/drive/v3/files?**',async route=>{
+    uploads++;
+    const body=route.request().postDataBuffer(),boundary=route.request().headers()['content-type'].split('boundary=')[1],marker=Buffer.from('\r\n\r\n');
+    const first=body.indexOf(marker),second=body.indexOf(marker,first+4),end=body.indexOf(Buffer.from('\r\n--'+boundary),first+4);
+    const meta=JSON.parse(body.subarray(first+4,end).toString());expect(meta.parents).toEqual([id]);
+    stored=body.subarray(second+4,body.lastIndexOf(Buffer.from('\r\n--'+boundary+'--')));
+    await route.fulfill({json:{id:'backup-new',parents:[id],size:String(stored.length)}});
+  });
+  await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[{id:'backup-old',name:'old.json.gz',size:'12'},{id:'backup-new',name:'new.json.gz',size:String(stored?.length||0)}]}}));
+  await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+  await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
+  await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
+  await page.locator('[data-act=cloudFolder]').click();await page.locator('#cloudFolderInput').fill('https://drive.google.com/drive/folders/'+id);await page.locator('#cloudFolderUse').click();
+  await expect(page.locator('#cloudFolderName')).toContainText('Felix test folder');
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(uploads).toBe(1);
+  await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText('old.json.gz');
+  allowed=false;await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('404');expect(uploads).toBe(1);
+  await page.reload();await expect(page.locator('#cloudFolderName')).toContainText('Felix test folder');
 });
