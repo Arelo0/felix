@@ -773,3 +773,21 @@ test.describe('wide touch Photo Atelier',()=>{
     await expect(page.locator('#cv')).toBeVisible();
   });
 });
+
+test.describe('compact bottom navigation on broad touch screens',()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:420,height:740}});
+  test('navigation remains consistent across pages and preserves phone layout',async({page})=>{
+    for(const route of ['home','photo','lens','setup']){
+      await openFelix(page,route);
+      const nav=page.locator('#nav');
+      await expect(nav).toBeVisible();
+      expect(await nav.evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom))).toBeLessThanOrEqual(18);
+      expect(await nav.locator('button').first().evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      expect(await nav.evaluate(e=>e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(741);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await openFelix(page,'photo');
+    await expect(page.locator('#cv')).toBeVisible();
+    await expect(page.locator('#nav')).toBeVisible();
+  });
+});

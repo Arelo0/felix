@@ -211,8 +211,8 @@ html.paper-ledger .paper-inner .chart{border-bottom:1px dashed #e2c9c0}
 html.paper-ledger .paper-inner .empty{color:#9a8279}
 
 /* ---- Photo Atelier：背景色のみ紙のクリーム色 ---- */
-html.photo-studio,html.photo-studio body{background:#f9e7d0}
-html.photo-studio body{background:linear-gradient(180deg,#fbefdf,#f8e5cd)}
+html.photo-studio,html.photo-studio body{background:#fff5f3}
+html.photo-studio main{background:linear-gradient(180deg,#fbefdf,#f8e5cd)}
 
 @font-face{font-family:"Felix Caveat";src:url(caveat-regular.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap}
 html.paper-ledger .paper-title-text{
@@ -348,6 +348,12 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 <style>
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:#fffaf6f0;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex-direction:column;background:transparent;font-size:11px;padding:4px 8px;gap:2px;color:#a3807a;min-width:60px}nav button.on{background:#f9dde6;color:#9c536a}
+/* Compact bottom navigation on broad touch screens; retain a small gesture buffer. */
+@media (pointer:coarse) and (min-width: 360px) and (max-width: 1100px) and (min-aspect-ratio: 11/20) and (orientation:portrait){
+ html #nav,html.photo-studio #nav{padding-bottom:calc(6px + min(env(safe-area-inset-bottom,0px), 12px))}
+ html:not(.photo-studio):not(.lens-journal-page):not(.fs-settings-page) main{padding-bottom:calc(100px + min(env(safe-area-inset-bottom,0px), 12px))}
+}
+
 #m{position:fixed;inset:0;z-index:50;background:#4a2f2c66;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #mbox{background:var(--card);border-radius:24px;padding:18px;width:100%;max-width:560px;max-height:88dvh;overflow:auto;margin-bottom:env(safe-area-inset-bottom)}
 .updb{position:fixed;inset-inline:0;margin-inline:auto;width:max-content;bottom:calc(140px + env(safe-area-inset-bottom));z-index:9999;background:#d7769a;color:#fff;border:0;padding:10px 18px;border-radius:20px;font-size:14px;font-weight:700;box-shadow:0 4px 14px #d7769a60;max-width:92vw}
@@ -1139,7 +1145,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797056700';
+const BUILD='1797057900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
