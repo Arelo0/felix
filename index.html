@@ -386,6 +386,22 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 .numtap{cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:10px;padding:2px 12px;min-width:56px;text-align:center;font-weight:700!important;color:var(--ink)!important}
 .pkopen{margin-top:10px;background:#fdeef3}.pbig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pbig figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;font-size:14px}.pbig img,.pbig .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px}.pbig figcaption{margin-bottom:6px;line-height:1.35}
 #pout img{width:100%;border-radius:10px;-webkit-touch-callout:default}
+
+/* Wider touch displays: use the available viewport, not the normal phone column. Keep OS safe areas intact. */
+@media (pointer:coarse) and (min-width: 500px) and (max-width: 1100px) and (min-aspect-ratio: 3/5){
+ .photo-studio main{max-width:none;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));padding-top:max(4px,env(safe-area-inset-top))}
+ .photo-studio #topbar.with-banner{padding-inline:24px}
+ .photo-studio #nav{width:100%;padding:3px max(4px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+ .photo-studio #nav button{padding-block:2px;min-height:44px}
+ .photo-studio #view{gap:4px}
+}
+@media (pointer:coarse) and (min-width: 650px) and (max-width: 1100px) and (min-aspect-ratio: 4/5){
+ .photo-studio #view{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .photo-studio .psticky{align-self:start;min-width:0;max-height:100%;overflow:auto}
+ .photo-studio #cv{max-height:min(65dvh,calc(100dvh - 210px))}
+ .photo-studio #drawerSlot{height:100%;min-width:0}
+ .photo-studio #photoDrawer[data-open=true]{left:0;top:0}
+}
 </style>
 
 <script src="photo-frames.js?v=pencil1"></script>
@@ -1123,7 +1139,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797050000';
+const BUILD='1797056700';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

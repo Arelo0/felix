@@ -754,3 +754,22 @@ test('desktop settings artwork stays aligned with the settings column', async ({
     expect(image.x).toBeCloseTo(column.x,0);
   }
 });
+
+test.describe('wide touch Photo Atelier',()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:760,height:900}});
+  test('uses available width and retains a visible canvas, controls and navigation',async({page})=>{
+    await openFelix(page,'photo');
+    await expect(page.locator('#cv')).toBeVisible();
+    const main=await page.locator('main').boundingBox(),view=await page.locator('#view').boundingBox(),canvas=await page.locator('#cv').boundingBox(),drawer=await page.locator('#drawerSlot').boundingBox(),nav=await page.locator('#nav').boundingBox();
+    expect(main.width).toBeGreaterThan(740);
+    expect(drawer.x).toBeGreaterThan(canvas.x+canvas.width-1);
+    expect(drawer.y+drawer.height).toBeLessThanOrEqual(nav.y+1);
+    expect(view.width).toBeGreaterThan(720);
+    expect(nav.width).toBeGreaterThan(740);
+    expect(canvas.width).toBeGreaterThan(100);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(760);
+    await page.setViewportSize({width:390,height:844});
+    await expect.poll(()=>page.locator('#view').evaluate(e=>getComputedStyle(e).display)).toBe('flex');
+    await expect(page.locator('#cv')).toBeVisible();
+  });
+});
