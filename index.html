@@ -266,6 +266,30 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 @keyframes lensHeartThird{0%{visibility:hidden}50%,100%{visibility:visible}}
 @keyframes lensHeartFourth{0%{visibility:hidden}75%,100%{visibility:visible}}
 @media(prefers-reduced-motion:reduce){.lens-heart-suffix>span{animation:none!important;visibility:visible}}
+</style><style id="felix-wide-touch-css">
+/* Expand the application, not the OS-reserved display areas. Keep desktop and narrow portrait layouts unchanged. */
+@media (any-pointer:coarse) and (min-width:500px) and (min-aspect-ratio:3/5) {
+ html body main,html.felix-home-page main,html.photo-studio main {
+  width:100%;max-width:none;
+  padding-left:max(14px,env(safe-area-inset-left));
+  padding-right:max(14px,env(safe-area-inset-right));
+ }
+ html.felix-home-page main {padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ html.felix-home-page .hero h1 img {width:100%;max-width:600px;height:auto;margin-inline:auto}
+ html.felix-home-page .home-storybook .hero-box .hero-act {aspect-ratio:auto;min-height:100px;padding:12px 6%}
+ html.felix-home-page .home-storybook .hero-box {max-width:620px;margin-inline:auto}
+ html.felix-home-page .home-storybook .home-shortcuts .tile {max-height:144px}
+ html.felix-home-page .home-storybook .home-motto {aspect-ratio:auto;min-height:90px;background-size:auto 100%}
+ html.fs-settings-page .fs-study {width:100%;max-width:none}
+ html.fs-settings-page .fs-hero,html.fs-settings-page .fs-footer {width:100%;max-width:540px;margin-inline:auto}
+ html.paper-lens .paper-top,html.paper-ledger .paper-top {aspect-ratio:auto;height:clamp(38px,7.65vw,54px);flex:none}
+ html.paper-ledger .paper-bottom {aspect-ratio:auto;height:clamp(95px,25.53vw,150px)}
+ html.photo-studio main {padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+ html:not(.photo-studio) #nav {padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+ html:not(.photo-studio):not(.felix-home-page) .hero h1 {width:100%;margin-inline:0}
+ #mbox {max-width:none}
+ #m {padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+}
 </style></head><body>
 <main>
 <style>
@@ -1178,7 +1202,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797210000';
+const BUILD='1797290400';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
