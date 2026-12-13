@@ -454,7 +454,20 @@ function placePhotoTools(){
  if(!tabs)return;
  if(sideTools.matches)$('drawerSlot').prepend(tabs);
  else document.querySelector('#view .psticky').append(tabs);
+ revealPhotoTab();
 }
+function revealPhotoTab(){
+ const tabs=document.querySelector('#view .ptabs');
+ if(!tabs)return;
+ // Keep the current tool visible after moving the strip without scrolling the page.
+ const active=tabs.querySelector('.on');
+ if(active){
+  const bar=tabs.getBoundingClientRect(),item=active.getBoundingClientRect();
+  if(item.left<bar.left)tabs.scrollLeft+=item.left-bar.left;
+  else if(item.right>bar.right)tabs.scrollLeft+=item.right-bar.right;
+ }
+}
+window.addEventListener('resize',revealPhotoTab);
 sideTools.addEventListener('change',()=>{placePhotoTools();setDrawerExpanded(false)});
 function bindPhotoDrawer(){
  placePhotoTools();
