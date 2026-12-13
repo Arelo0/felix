@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Felix">
-<meta name="theme-color" content="#fff3f3">
+<meta name="theme-color" content="#fff5f3">
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
 <title>Felix ♡</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -289,6 +289,17 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
  html:not(.photo-studio):not(.felix-home-page) .hero h1 {width:100%;margin-inline:0}
  #mbox {max-width:none}
  #m {padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+}
+/* Standalone/fullscreen: paint the web viewport and keep controls inside reported safe areas.
+   Do not request deprecated black-translucent status bar styling. */
+@media (display-mode:standalone), (display-mode:fullscreen) {
+ html {background-color:#fff5f3;color-scheme:light}
+ html body {width:100%;background-color:#fff5f3}
+ html body main {padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+ html.felix-home-page body main {padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ html.photo-studio body main {padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+ html body #nav,html.photo-studio body #nav {background-color:#fffaf6;padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+ html:not(.photo-studio):not(.lens-journal-page):not(.fs-settings-page) body main {padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 }
 </style></head><body>
 <main>
@@ -1202,7 +1213,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797290400';
+const BUILD='1797290700';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
