@@ -460,15 +460,15 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 }
 @media (pointer:coarse) and (min-width: 650px) and (max-width: 1100px) and (min-aspect-ratio: 4/5){
  .photo-studio #view{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
- /* Reserve both tool rows and the save controls before fitting the preview. */
- .photo-studio .psticky{display:grid;grid-template-rows:minmax(0,1fr) auto auto;min-height:0;min-width:0;align-self:stretch}
- .photo-studio #cvw{width:100%;height:100%;min-height:0;display:grid;place-items:center;grid-template:100% / 100%}
- .photo-studio #cv{max-height:100%}
- .photo-studio .ptabs{flex-wrap:wrap;gap:4px;margin-top:6px;padding:0;overflow:visible}
- .photo-studio .ptabs button{flex:1 0 calc(20% - 4px);padding:4px 1px;font-size:clamp(12px,1.6vw,14px)}
- .photo-studio .ptabs button:nth-child(-n+4){flex-basis:calc(25% - 4px)}
+ .photo-studio .psticky{align-self:start;min-width:0;max-height:100%;overflow:auto}
+ .photo-studio #cv{max-height:min(65dvh,calc(100dvh - 210px))}
  .photo-studio #drawerSlot{height:100%;min-width:0}
  .photo-studio #photoDrawer[data-open=true]{left:0;top:0}
+ .photo-studio #drawerSlot:has(> .ptabs){display:flex;flex-direction:column;gap:5px}
+ #drawerSlot > .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:4px;margin:0;padding:0}
+ #drawerSlot > .ptabs button{padding:3px 1px;font-size:13px}
+ #drawerSlot > .ptabs + #photoDrawer{position:relative;flex:1;min-height:0;inset:0}
+ #drawerSlot > .ptabs + #photoDrawer #photoDrawerToggle{display:none}
 }
 </style>
 
@@ -477,7 +477,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1797129900"></script>
 <script src="calculations.js?v=1797118800"></script>
 <script src="panda-express.js?v=1797118800"></script>
-<script src="photo-atelier.js?v=1797030322"></script>
+<script src="photo-atelier.js?v=1797291200"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -1233,7 +1233,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797291100';
+const BUILD='1797291200';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
