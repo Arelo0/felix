@@ -275,11 +275,8 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
   padding-right:max(14px,env(safe-area-inset-right));
  }
  html.felix-home-page main {padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
- html.felix-home-page .hero h1 img {width:100%;max-width:600px;height:auto;margin-inline:auto}
- html.felix-home-page .home-storybook .hero-box .hero-act {aspect-ratio:auto;min-height:100px;padding:12px 6%}
- html.felix-home-page .home-storybook .hero-box {max-width:620px;margin-inline:auto}
- html.felix-home-page .home-storybook .home-shortcuts .tile {max-height:144px}
- html.felix-home-page .home-storybook .home-motto {aspect-ratio:auto;min-height:90px;background-size:auto 100%}
+ /* Keep the original paper width while allowing swipes in the side margins. */
+ html.felix-home-page :is(#hero,#view) {max-width:600px;margin-inline:auto}
  html.fs-settings-page .fs-study {width:100%;max-width:none}
  html.fs-settings-page .fs-hero,html.fs-settings-page .fs-footer {width:100%;max-width:540px;margin-inline:auto}
  html.paper-lens .paper-top,html.paper-ledger .paper-top {aspect-ratio:auto;height:clamp(38px,7.65vw,54px);flex:none}
@@ -1231,7 +1228,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797290900';
+const BUILD='1797291000';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
