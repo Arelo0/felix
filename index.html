@@ -322,6 +322,21 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
  html.photo-studio body main {padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
  html body #nav,html.photo-studio body #nav {background-color:#fffaf6;padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
 }
+/* Match the home artwork on wide landscape touch screens. Leave the editor split intact. */
+@media (any-pointer:coarse) and (min-width:600px) and (orientation:landscape) {
+ html:not(.photo-studio):not(.felix-home-page) body main {
+  padding-left:env(safe-area-inset-left,0px);
+  padding-right:env(safe-area-inset-right,0px);
+ }
+ html:not(.photo-studio):not(.felix-home-page) :is(#topbar,#view) {
+  width:100%;max-width:600px;margin-inline:auto;
+ }
+ /* The paper edges extend 14px beyond the content on each side. */
+ html.paper-lens #view {padding-inline:14px}
+ html.paper-lens .paper-top {height:auto;aspect-ratio:940/72}
+ html.paper-ledger .paper-bottom {height:auto;aspect-ratio:940/240}
+ html.fs-settings-page :is(.fs-hero,.fs-footer) {max-width:100%}
+}
 </style></head><body>
 <main>
 <style>
@@ -1240,7 +1255,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797291300';
+const BUILD='1797292200';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
