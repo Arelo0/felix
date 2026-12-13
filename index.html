@@ -305,6 +305,13 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
   position:relative;flex:none;
  }
 }
+/* Anchor the wide home page like the editor. Only main scrolls. */
+@media (any-pointer:coarse) and (min-width:500px) and (orientation:landscape) {
+ html.felix-home-page body {position:fixed;inset:0 0 auto;overscroll-behavior:none}
+ html.felix-home-page body main {overscroll-behavior-y:none;padding-top:0}
+ /* Let only the decorative header extend into the top inset. */
+ html.felix-home-page #hero {min-height:calc(env(safe-area-inset-top,0px) + 56px)}
+}
 /* Standalone/fullscreen: paint the web viewport and keep controls inside reported safe areas.
    Do not request deprecated black-translucent status bar styling. */
 @media (display-mode:standalone), (display-mode:fullscreen) {
@@ -465,8 +472,8 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
  .photo-studio #drawerSlot{height:100%;min-width:0}
  .photo-studio #photoDrawer[data-open=true]{left:0;top:0}
  .photo-studio #drawerSlot:has(> .ptabs){display:flex;flex-direction:column;gap:5px}
- #drawerSlot > .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:4px;margin:0;padding:0}
- #drawerSlot > .ptabs button{padding:3px 1px;font-size:13px}
+ #drawerSlot > .ptabs{flex:none;flex-wrap:nowrap;width:100%;margin:0;overscroll-behavior-x:contain}
+ #drawerSlot > .ptabs button{white-space:nowrap}
  #drawerSlot > .ptabs + #photoDrawer{position:relative;flex:1;min-height:0;inset:0}
  #drawerSlot > .ptabs + #photoDrawer #photoDrawerToggle{display:none}
 }
@@ -477,7 +484,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1797129900"></script>
 <script src="calculations.js?v=1797118800"></script>
 <script src="panda-express.js?v=1797118800"></script>
-<script src="photo-atelier.js?v=1797291200"></script>
+<script src="photo-atelier.js?v=1797291300"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -1233,7 +1240,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797291200';
+const BUILD='1797291300';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
