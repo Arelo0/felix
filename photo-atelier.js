@@ -411,6 +411,7 @@ V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="
 <section class="card" data-tab="stamps" ${PT==='stamps'?'':'hidden'}><div id="stampGroup" role="group" aria-label="スタンプのシリーズ">${stampSeries.map(([name],i)=>`<button type="button" data-series="${i}" aria-pressed="${i===stampGroup}">${esc(name)}</button>`).join('')}</div><div id="stampTools"></div><div id="stampGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;"></div></section><section class="card" data-tab="num" ${PT==='num'?'':'hidden'}><h2>番号</h2><label class="inl"><input type="checkbox" data-p="nums" ${P.nums?'checked':''}> 左上に番号をつける</label><div class="g2"><div><label for="p_start">開始番号</label><input type="number" id="p_start" data-p="start" min="0" max="999" value="${P.start}" inputmode="numeric"></div><div><label for="p_nstyle">スタイル</label><select id="p_nstyle" data-p="nstyle"><option value="cute" ${P.nstyle==='cute'?'selected':''}>手書き風・二重縁</option><option value="circle" ${P.nstyle==='circle'?'selected':''}>まる</option><option value="plain" ${P.nstyle==='plain'?'selected':''}>シンプル</option></select></div></div><label>番号の色</label>${swatch('ncol',NCOLS)}${rng('nsize','番号の大きさ',8,34,1)}</section>
 <section class="card" data-tab="frames" ${PT==='frames'?'':'hidden'}><div id="photoFrames" role="group" aria-label="写真フレーム">${Object.entries(PhotoFrames.choices).map(([id,name])=>`<button type="button" data-act="photoFrame" aria-label="${name}" data-id="${id}" aria-pressed="${P.frame===id}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div></section><section class="card" data-tab="des" ${PT==='des'?'':'hidden'}><h2>間隔・デザイン</h2>${rng('gap','写真同士の間隔',0,6,.5)}${rng('outer','外側の余白',0,8,.5)}${rng('round','写真の角丸',0,50,1)}<label>背景色</label>${swatch('bg',BGS)}<div class="g2"><div><label for="p_fit">写真の収め方</label><select id="p_fit" data-p="fit"><option value="cover" ${P.fit==='cover'?'selected':''}>枠いっぱい</option><option value="contain" ${P.fit==='contain'?'selected':''}>全体を残す</option></select></div><div><label for="p_size">出力サイズ</label><select id="p_size" data-p="size">${[1200,1600,2000,800].map(s=>`<option ${+P.size===s?'selected':''}>${s}</option>`).join('')}</select></div></div><label for="p_logo">ショップ名・ロゴ（任意）</label><input id="p_logo" data-p="logo" maxlength="40" value="${esc(P.logo)}" placeholder="ショップ名"><label for="p_fmt">形式</label><select id="p_fmt" data-p="fmt"><option value="image/jpeg" ${P.fmt==='image/jpeg'?'selected':''}>JPEG</option><option value="image/png" ${P.fmt==='image/png'?'selected':''}>PNG</option></select><button class="ghost wide" data-act="pReset" style="margin-top:12px">デザインを初期設定に戻す</button></section></div></div></div>`;
 function setDrawerExpanded(open,visibleHeight=0){
+ if(sideTools.matches)open=false;
  const drawer=$('photoDrawer'),toggle=$('photoDrawerToggle');
  if(!drawer)return;
  const view=$('view').getBoundingClientRect(),slot=$('drawerSlot').getBoundingClientRect();
@@ -446,13 +447,24 @@ document.addEventListener('focusout',e=>{
   if(appState.page==='photo'&&document.activeElement?.id!=='xtext')window.scrollTo(0,0);
  });
 });
+// Move the existing buttons so selection and handlers survive rotation.
+const sideTools=matchMedia('(pointer:coarse) and (min-width:650px) and (max-width:1100px) and (min-height:480px) and (orientation:landscape)');
+function placePhotoTools(){
+ const tabs=document.querySelector('#view .ptabs');
+ if(!tabs)return;
+ if(sideTools.matches)$('drawerSlot').prepend(tabs);
+ else document.querySelector('#view .psticky').append(tabs);
+}
+sideTools.addEventListener('change',()=>{placePhotoTools();setDrawerExpanded(false)});
 function bindPhotoDrawer(){
+ placePhotoTools();
  const drawer=$('photoDrawer'),panel=$('photoSettings'),handle=$('photoDrawerToggle');
  const opened=()=>drawer.dataset.open==='true';
  handle.onclick=()=>setDrawerExpanded(!opened());
  let start=null,consumed=false;
  drawer.addEventListener('touchstart',e=>{
   start=null;consumed=false;
+  if(sideTools.matches)return;
   if(e.touches.length!==1||e.target.closest('input,textarea,select'))return;
   const finger=e.touches[0];
   start={x:finger.clientX,y:finger.clientY,atTop:panel.scrollTop<=1,handle:handle.contains(e.target)};
@@ -469,7 +481,7 @@ function bindPhotoDrawer(){
   }
  },{passive:false});
  drawer.addEventListener('wheel',e=>{
-  if(!opened()&&e.deltaY>3&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.ctrlKey){
+  if(!sideTools.matches&&!opened()&&e.deltaY>3&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.ctrlKey){
    e.preventDefault();setDrawerExpanded(true);
   }
  },{passive:false});
