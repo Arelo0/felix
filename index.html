@@ -603,18 +603,9 @@ const saveG=async()=>{try{await put('gloss',G);return true}catch(e){toast('保�
 const saveL=async()=>{try{await put('lens',L);return true}catch(e){toast('保存できませんでした。容量を確認してね');return false}};
 
 /* ---------- data ---------- */
-const listingDefaults=[{"name": "商品タイトル", "text": "uu 的捏 スクイーズ 捏捏 squishy", "category": 0}, {"name": "商品説明文", "text": "小云日記\n\n- テクスチャ: チーズ泥 1.0\n- 付属品: タグ、ステッカー\n\n中国公式にて購入 *.+\n\nプチプチに包み、水濡れ防止をし\nゆうパケットポストまたは mini にて発送予定です。\n\n\nおまとめ購入も大歓迎です :)\nおまとめ割引については「投稿」に詳細を記載しておりますので、ぜひご覧ください。", "category": 0}, {"name": "投稿用の説明文", "text": "Damianao\n\n①〜⑤の中で、欲しいもの・気になるものがある方いらっしゃいましたら、番号をコメントしてください✎〰︎.\nご希望がありましたら専用出品いたします☺︎\n\n各 円\n\nすべてタグ、ステッカー付きです ､♡/", "category": 0}, {"name": "本日発送予定", "text": "この度はご購入いただきありがとうございます☺︎\n\nお品物は本日発送予定ですので、今しばらくお待ちくださいませ₊˚⊹ お取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送準備中", "text": "この度はご購入いただきありがとうございます☺︎\n\n早速、発送準備を進めてまいります♡\n発送まで今しばらくお待ちくださいませ₊˚⊹\nお取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送手続き完了", "text": "お待たせいたしました☺︎\n先ほど発送手続きが完了いたしました♡\n商品ご到着まで少しお時間をいただきますが、\n引き続きよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}, {"name": "ポスト投函", "text": "お待たせいたしました☺︎\n先ほどポストへ投函いたしました₊˚⊹\nお届けまで今しばらくお待ちいただけますと幸いです。引き続き、どうぞよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}];
-const retiredLetters=[{name:'梱包のお願い',text:'各ショップの箱のまま梱包してください。箱を潰さないよう丁寧に梱包をお願いします。おまけなどの付属品も必ず忘れずに同梱してください。無理な圧縮は不要です。大きすぎるダンボール使用や過剰な緩衝材のみ調整お願いします。'},{name:'海外決済の説明',text:'宝贝，不好意思～这是跨境支付，我这边可能没办法直接转账😭 可以在应用里付款吗？'}];
 const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
 const SIZES=['極小','小','中','大','特大','超特大'];
-function savedLetters(x){
- const notes=Array.isArray(x.templates)?x.templates:[];
- const kept=x.emptyPaymentRemoved?notes:notes.filter(t=>
-   !(t?.name==='海外決済の説明'&&(t.category==null||t.category===0)&&typeof t.text==='string'&&!t.text.trim()));
- if(x.retiredLettersRemoved)return kept;
- return kept.filter(t=>t?.category!=null||!retiredLetters.some(r=>r.name===t?.name&&r.text===t.text));
-}
-function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,emptyPaymentRemoved:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...savedLetters(x)],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
+function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,emptyPaymentRemoved:true,templates:Array.isArray(x.templates)?x.templates:[],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','キャンセル'];
 function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(!STATES.includes(p.state))p.state='購入済み';if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;return p}
@@ -1428,7 +1419,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797300800';
+const BUILD='1797300900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
