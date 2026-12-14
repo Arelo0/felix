@@ -219,16 +219,22 @@ function createFelixBackup({
   // Google Drive: user-initiated OAuth, short-lived token held only in memory.
   const cloudClientId='838871443449-sprasaharar33l4jjqtnjoi8ba7d0ipj.apps.googleusercontent.com';
   let cloudToken='',cloudUntil=0,cloudBusy=false,cloudClient=null,cloudFiles=new Map(),cloudEver=false,cloudPending=false,cloudTimer=0,cloudLoadPromise=null;
+  let cloudHistoryNext = '';
+  function clearCloudHistory(){
+    cloudFiles.clear();
+    cloudHistoryNext = '';
+    $('cloudList')?.replaceChildren();
+  }
   function cloudStatus(message){const el=$('cloudStatus');if(el)el.textContent=message}
   function cloudValid(){return !!cloudToken&&Date.now()<cloudUntil}
   function cloudPaint(){
-    if(cloudToken&&!cloudValid()){cloudToken='';cloudFiles.clear();$('cloudList')?.replaceChildren();cloudStatus('認証期限切れ。Googleに再接続してください')}
+    if(cloudToken&&!cloudValid()){cloudToken='';clearCloudHistory();cloudStatus('認証期限切れ。Googleに再接続してください')}
     const connected=cloudValid(),expiry=$('cloudExpiry'),connect=document.querySelector('[data-act=cloudConnect]'),disconnect=document.querySelector('[data-act=cloudDisconnect]'),switcher=document.querySelector('[data-act=cloudSwitch]');
     if(expiry){expiry.textContent=connected?'認証期限：'+new Date(cloudUntil).toLocaleString('ja-JP')+'（残り '+Math.ceil((cloudUntil-Date.now())/60000)+'分）':cloudEver?'再接続が必要です':'未接続';}
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
     if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
     if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
-    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
+    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
   }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
@@ -249,7 +255,7 @@ function createFelixBackup({
       cloudClient=google.accounts.oauth2.initTokenClient({client_id:cloudClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{
         if(r.error||!r.access_token){fail('接続できませんでした。もう一度試してください');return}
         const seconds=Number(r.expires_in);if(!Number.isFinite(seconds)||seconds<=0){fail('認証期限を確認できませんでした');return}
-        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;cloudFiles.clear();$('cloudList')?.replaceChildren();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');
+        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;clearCloudHistory();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');
       },error_callback:()=>fail('認証画面が閉じられたか、開けませんでした')});
       cloudClient.requestAccessToken({prompt:force?'select_account':''});
     }catch(e){fail('接続できませんでした')}
@@ -259,7 +265,7 @@ function createFelixBackup({
   function cloudReady(){if(!cloudValid()){cloudPaint();throw Error('Googleに接続し直してください（再接続後に保存・履歴を押してください）')}}
   async function cloudFetch(url,options={}){
     cloudReady();const r=await fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+cloudToken},cache:'no-store'});
-    if(r.status===401){cloudToken='';cloudUntil=0;cloudFiles.clear();$('cloudList')?.replaceChildren();cloudPaint();throw Error('認証期限切れ。再接続してください')}
+    if(r.status===401){cloudToken='';cloudUntil=0;clearCloudHistory();cloudPaint();throw Error('認証期限切れ。再接続してください')}
     if(!r.ok)throw Error('Google Drive通信エラー ('+r.status+')');return r;
   }
   const cloudBase='https://www.googleapis.com/drive/v3/files';
@@ -325,7 +331,7 @@ function createFelixBackup({
   });
 
   async function cloudRun(btn,fn){if(cloudBusy||backupBusy||cloudPending)return;cloudBusy=true;cloudPaint();if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false;cloudPaint()}}
-  backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);cloudFiles.clear();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続');const el=$('cloudList');if(el)el.replaceChildren()};
+  backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);clearCloudHistory();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続')};
   backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
     const folder=await readCloudFolder();if(folder)await verifyCloudFolder(folder.id);
     cloudStatus('バックアップを作成中…');let blob;backupBusy=true;
@@ -339,9 +345,51 @@ function createFelixBackup({
     if(!f.id||Number(f.size)!==blob.size||(folder&&!f.parents?.includes(folder.id)))throw Error('保存サイズを確認できませんでした。Driveを確認してください');
     const savedAt=new Date().toISOString();await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
-  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,async()=>{
-    cloudStatus('履歴を取得中…');const q=new URLSearchParams({q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",fields:'nextPageToken,files(id,name,size,createdTime)',orderBy:'createdTime desc',pageSize:'100'});const r=await cloudFetch(cloudBase+'?'+q);const result=await r.json();cloudFiles=new Map((result.files||[]).map(f=>[f.id,f]));const el=$('cloudList');if(el){el.replaceChildren();for(const f of cloudFiles.values()){const row=document.createElement('div');row.className='fxp';const label=document.createElement('small');label.textContent=f.name+' · '+storageFmt(Number(f.size)||0);const button=document.createElement('button');button.className='wide ghost';button.textContent='検査して復元';button.dataset.act='cloudRestore';button.dataset.id=f.id;row.append(label,button);el.append(row)}}cloudStatus(cloudFiles.size?'最新 '+cloudFiles.size+' 件を表示':'バックアップはありません');
-  });
+  function renderCloudHistory(){
+    const list = $('cloudList');
+    if(!list)return;
+    list.replaceChildren();
+    for(const file of cloudFiles.values()){
+      const row = document.createElement('div');
+      row.className = 'fxp';
+      const label = document.createElement('small');
+      label.textContent = file.name+' · '+storageFmt(Number(file.size)||0);
+      const restore = document.createElement('button');
+      restore.className = 'wide ghost';
+      restore.textContent = '検査して復元';
+      restore.dataset.act = 'cloudRestore';
+      restore.dataset.id = file.id;
+      row.append(label,restore);
+      list.append(row);
+    }
+    if(cloudHistoryNext){
+      const more = document.createElement('button');
+      more.className = 'wide ghost';
+      more.textContent = '以前のバックアップを見る';
+      more.dataset.act = 'cloudHistoryMore';
+      list.append(more);
+    }
+  }
+  async function loadCloudHistory(pageSize,pageToken=''){
+    cloudStatus('履歴を取得中…');
+    const query = new URLSearchParams({
+      q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",
+      fields:'nextPageToken,files(id,name,size,createdTime)',
+      orderBy:'createdTime desc',
+      pageSize:String(pageSize)
+    });
+    if(pageToken)query.set('pageToken',pageToken);
+    const result = await (await cloudFetch(cloudBase+'?'+query)).json();
+    if(!pageToken)cloudFiles.clear();
+    for(const file of result.files||[])cloudFiles.set(file.id,file);
+    cloudHistoryNext = result.nextPageToken||'';
+    renderCloudHistory();
+    cloudStatus(cloudFiles.size||cloudHistoryNext?'最新 '+cloudFiles.size+' 件を表示':'バックアップはありません');
+  }
+  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(3));
+  backupActions.cloudHistoryMore=(_,btn)=>{
+    if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
+  };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
     const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const report=await inspectBackupFile(blob);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}await restore(await readBackupFile(blob));cloudStatus('復元処理終了。画面の通知を確認してください');
   });
