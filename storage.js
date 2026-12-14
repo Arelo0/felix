@@ -34,6 +34,98 @@ function createFelixStorage(device) {
    const urls=new Map();for(const h of ids)urls.set(h,await backupDataURL(await readSharedBlob(h)));
    return sharedWalk(v,x=>lazyImageId(x)?urls.get(lazyImageId(x)):x);
   }
+  // Rebuildable thumbnails. Only gallery/list nodes use them. No backup references.
+  const thumbPrefix='lensThumbV1:', thumbTotal=thumbPrefix+'bytes', thumbCap=32*1024*1024;
+  const thumbRange=()=>IDBKeyRange.bound(thumbPrefix,thumbPrefix+'\uffff');
+  let roomCheck,epoch=0;
+  function clearThumbnails(){
+   epoch++;
+   return new Promise((resolve,reject)=>{
+    const tx=device.idb.transaction('kv','readwrite');
+    tx.objectStore('kv').delete(thumbRange());
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+   });
+  }
+  async function canCache(extra=0){
+   if(!roomCheck)roomCheck=(async()=>{
+    const estimate=await navigator.storage?.estimate?.();
+    return estimate ? estimate.quota-estimate.usage : 0;
+   })().catch(()=>false).finally(()=>roomCheck=null);
+   return (await roomCheck)>128*1024*1024+extra;
+  }
+  async function cacheThumb(id,blob,generation){
+   if(!await canCache(blob.size)||generation!==epoch)return;
+   const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
+   const key=thumbPrefix+id,source=kv.getKey(sharedImageKey(id)),old=kv.getKey(key),size=kv.get(thumbTotal);
+   size.onsuccess=()=>{
+    const total=(size.result||0)+blob.size;
+    if(source.result&&!old.result&&total<=thumbCap){
+     kv.put(blob,key);kv.put(total,thumbTotal);
+    }
+   };
+
+  }
+  function dropThumbs(kv,ids){
+   if(!ids.length)return;
+   let removed=0;
+   for(const h of ids){
+    const key=thumbPrefix+h,q=kv.get(key);
+    q.onsuccess=()=>{if(q.result instanceof Blob){removed+=q.result.size;kv.delete(key)}};
+   }
+   const q=kv.get(thumbTotal);
+   q.onsuccess=()=>{if(removed)kv.put(Math.max(0,(q.result||0)-removed),thumbTotal)};
+  }
+  const jobs=[],pending=new Map();
+  let running=0;
+  function pump(){
+   while(running<2&&jobs.length){
+    // Newly visible tiles should not queue behind overscan rows after a jump.
+    const index=jobs.findIndex(j=>j.nodes.some(img=>{
+     if(!img.isConnected)return false;
+     const outer=img.closest('.lens-scroll')?.getBoundingClientRect();
+     const area=img.getBoundingClientRect();
+     return outer&&area.bottom>outer.top&&area.top<outer.bottom;
+    }));
+    const [job]=jobs.splice(Math.max(index,0),1);
+    if(job.background!==epoch&&!job.nodes.some(img=>img.isConnected&&lazyNodes.get(img)?.id===job.id)){
+     pending.delete(job.id);job.resolve(null);continue;
+    }
+    running++;
+    makeThumb(job.id).then(job.resolve,job.reject).finally(()=>{
+     running--;pending.delete(job.id);pump();
+    });
+   }
+  }
+  async function makeThumb(id){
+   const generation=epoch,original=await readSharedBlob(id);
+   if(!['image/jpeg','image/png','image/webp'].includes(original.type)||original.size<65536||!window.createImageBitmap)return original;
+   let pic;
+   try{
+    pic=await createImageBitmap(original);
+    const scale=320/Math.max(pic.width,pic.height);
+    if(scale>=1)return original;
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(pic.width*scale));cv.height=Math.max(1,Math.round(pic.height*scale));
+    cv.getContext('2d').drawImage(pic,0,0,cv.width,cv.height);
+    pic.close();pic=null;
+    const blob=await new Promise(resolve=>cv.toBlob(resolve,original.type==='image/jpeg'?'image/jpeg':'image/webp',0.8));
+    cv.width=cv.height=1;
+    if(!blob||blob.size>=original.size)return original;
+    cacheThumb(id,blob,generation).catch(()=>{});
+    return blob;
+   }catch{return original}finally{pic?.close()}
+  }
+  async function listImage(id,img,generation=epoch){
+   const cached=await get(thumbPrefix+id).catch(()=>null);
+   if(cached instanceof Blob)return cached;
+   if(!img&&generation!==epoch)return null;
+   if(!pending.has(id)){
+    const job={id,nodes:[]};
+    job.promise=new Promise((resolve,reject)=>Object.assign(job,{resolve,reject}));
+    pending.set(id,job);jobs.push(job);
+   }
+   const job=pending.get(id);if(img)job.nodes.push(img);else job.background=generation;pump();return job.promise;
+  }
   const lazyNodes=new Map();
   let lazyObserver=null;
   function releaseLazyNode(img){
@@ -45,7 +137,9 @@ function createFelixStorage(device) {
    if(state.loading||state.url||lazyNodes.get(img)!==state)return;
    state.loading=true;
    try{
-    const blob=await readSharedBlob(state.id);
+    const list=img.closest('#lcards');
+    const blob=list?await listImage(state.id,img):await readSharedBlob(state.id);
+    if(!blob)return;
     if(!img.isConnected||lazyNodes.get(img)!==state||img.getAttribute('src')!==state.token)return;
     state.url=URL.createObjectURL(blob);img.src=state.url;
     img.removeAttribute('data-felix-loading');img.removeAttribute('data-felix-error');
@@ -93,15 +187,52 @@ function createFelixStorage(device) {
    }
    return {packed,images};
   }
+  // Registration only. Start after commit, outside the product transaction.
+  function warmList(ids){
+   const generation=epoch;
+   async function next(){
+    if(!ids.length||generation!==epoch||!await canCache())return;
+    if((await get(thumbTotal)||0)>=thumbCap||generation!==epoch)return;
+    const id=ids.shift();
+    try{await listImage(id,null,generation)}catch{}
+    if(ids.length)schedule();
+   }
+   function schedule(){
+    const run=()=>next().catch(()=>{});
+    if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:500});
+    else setTimeout(run,30);
+   }
+   if(ids.length)schedule();
+  }
+  async function saveProducts(rows,changed){
+   if(!device.idb)return put('lens',rows);
+   const picked=new Set(changed);
+   const targets=[];
+   rows.forEach((row,i)=>{
+    if(picked.has(row)){
+     const key=row.photo?'photo':'source';
+     targets.push({row,i,key,original:row[key]});
+    }
+   });
+   const stored=await sharedWrite([['lens',rows]],[],true);
+   const ids=new Set();
+   for(const {row,i,key,original} of targets){
+    const ref=stored[i]?.[key];
+    if(!sharedRef(ref)||row[key]!==original)continue;
+    row[key]=lazyImageToken(ref.felixSharedImage);
+    ids.add(ref.felixSharedImage);
+   }
+   warmList([...ids]);
+  }
   let sharedWriteQueue=Promise.resolve();
-  function sharedWrite(entries,removals=[]){
+  function sharedWrite(entries,removals=[],returnLens=false){
    // Capture values before queued asynchronous hashing, so edits cannot change an in-flight snapshot.
    const captured=entries.map(([k,v])=>[k,sharedRoots.has(k)?structuredClone(v):v]);
    const task=sharedWriteQueue.then(async()=>{
     const {packed,images}=await sharedPack(captured);
     return new Promise((resolve,reject)=>{
      const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
-     tx.oncomplete=()=>resolve();tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
+     tx.oncomplete=()=>resolve(returnLens?packed[0][1]:undefined);tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
      const changed=packed.some(([k])=>sharedRoots.has(k));
      const commit=old=>{
       try{
@@ -113,7 +244,11 @@ function createFelixStorage(device) {
        if(changed)for(const h of after)if(!before.has(h)&&!images.has(h)){const req=kv.getKey(sharedImageKey(h));req.onsuccess=()=>{if(req.result===undefined)tx.abort()}}
        for(const [k,v] of packed)kv.put(v,k);
        for(const k of removals)kv.delete(k);
-       if(changed)for(const h of before)if(!after.has(h))kv.delete(sharedImageKey(h));
+       if(changed){
+        const gone=[...before].filter(h=>!after.has(h));
+        for(const h of gone)kv.delete(sharedImageKey(h));
+        dropThumbs(kv,gone);
+       }
       }catch{tx.abort()}
      };
      if(!changed){commit(new Map());return}
@@ -144,10 +279,10 @@ function createFelixStorage(device) {
   const backupDataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
 
   return {
-    openDB, get, put, sharedWrite, migrateSharedImages,
+    openDB, get, put, saveProducts, sharedWrite, migrateSharedImages,
     sharedRoots, sharedImagePattern, sharedRef, storedShared,
     lazyImageId, readSharedBlob, materializeShared, startLazyImages, backupDataURL,
     waitForSharedWrites: () => sharedWriteQueue,
-    lazyNodeToken: node => lazyNodes.get(node)?.token
+    clearThumbnails, lazyNodeToken: node => lazyNodes.get(node)?.token
   };
 }

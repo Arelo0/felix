@@ -580,7 +580,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 </style>
 
 <script src="photo-frames.js?v=pencil1"></script>
-<script src="storage.js?v=1797305500"></script>
+<script src="storage.js?v=1797305600"></script>
 <script src="backup-zip.js?v=1797305500"></script>
 <script src="backup.js?v=1797305500"></script>
 <script src="calculations.js?v=1797298600"></script>
@@ -611,14 +611,14 @@ async function copy(s){try{await navigator.clipboard.writeText(s);toast('コピ�
 
 let idb=null;
 const {
-  openDB, get, put, sharedWrite, migrateSharedImages,
+  openDB, get, put, saveProducts, sharedWrite, migrateSharedImages,
   sharedRoots, sharedImagePattern, sharedRef, storedShared,
   lazyImageId, readSharedBlob, materializeShared, startLazyImages, backupDataURL,
-  waitForSharedWrites, lazyNodeToken
+  waitForSharedWrites, lazyNodeToken, clearThumbnails
 }=createFelixStorage({get idb(){return idb},toBlob:d2b});
 const saveS=async()=>{try{await put('studio',S);return true}catch(e){toast('保存できませんでした。設定からバックアップしてね');return false}};
 const saveG=async()=>{try{await put('gloss',G);return true}catch(e){toast('保存できませんでした');return false}};
-const saveL=async()=>{try{await put('lens',L);return true}catch(e){toast('保存できませんでした。容量を確認してね');return false}};
+const saveL=async changed=>{try{if(changed)await saveProducts(L,changed);else await put('lens',L);return true}catch(e){toast('保存できませんでした。容量を確認してね');return false}};
 
 /* ---------- data ---------- */
 const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
@@ -1024,7 +1024,7 @@ const pkSame=(it,r)=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&(nameKey(i
 function syncPk(r){let ch=false;for(const k of PK){let i=k.items.findIndex(it=>it.lensId===r.id);if(i<0&&pandaExpress.normT(k.track)===pandaExpress.normT(r.track))i=k.items.findIndex(it=>pkSame(it,r));if(i<0)continue;if(pandaExpress.normT(k.track)!==pandaExpress.normT(r.track)){k.items.splice(i,1);ch=true}else{const it=k.items[i];it.lensId=r.id;Object.assign(it,{name:r.name,jp:r.jp,price:r.price,qty:r.qty,img:r.photo||it.img});if(r.intl&&!k.intl)k.intl=r.intl;ch=true}}if(linkToPk([r]))ch=true;return ch}
 function linkToPk(recs){let n=0;for(const r of recs){if(pandaExpress.excludedFromBox(r)||!pandaExpress.normT(r.track))continue;let k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(r.track));if(!k){k={id:uid(),track:r.track.trim(),intl:r.intl||'',carrier:'',status:'',shipped:'',items:[],shots:[],created:today()};PK.unshift(k)}if(k.items.some(it=>it.lensId===r.id||(!it.lensId&&nameKey(it.name)&&nameKey(it.name)===nameKey(r.name)&&String(it.price||'')===String(r.price||''))))continue;k.items.push({name:r.name,jp:r.jp,spec:'',price:r.price,qty:r.qty,img:r.photo,lensId:r.id});n++}return n}
 function linkFromPk(k){let n=0;for(const it of k.items){const key=nameKey(it.name),key2=nameKey((it.name||'')+(it.spec||''));if(!key)continue;for(const r of L)if(!r.track&&(nameKey(r.name)===key2||nameKey(r.name)===key)){r.track=k.track;n++;if(!it.lensId)it.lensId=r.id;if(!it.img&&r.photo)it.img=r.photo}}return n}
-ACT.bSave=async()=>{const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]||''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');const grouped=autoBatchOrders(next);next.splice(0,next.length,...grouped);L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL()){if(linked||pkTouched)await pandaExpress.savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));lensDetailId=null;lensLimit=60;LF={q:'',shop:'',st:''};go('lens')}};
+ACT.bSave=async()=>{const seen=new Set(L.map(sig)),next=[];for(const p of B.drafts){const s=sig(p);if(seen.has(s))continue;seen.add(s);const{_src,_box,...rec}=p;next.push(clean({...rec,track:B.pkid.trim()||rec.track||'',intl:B.intl.trim()||rec.intl||'',source:B.pics[_src||0]||''}))}const skip=B.drafts.length-next.length;if(skip&&!await ask(skip+'件はすでに同じ内容が登録済みなので除外します。続けますか？','続ける'))return;if(!next.length)return toast('新しい商品はありません');const grouped=autoBatchOrders(next);next.splice(0,next.length,...grouped);L=[...next,...L];const linked=linkToPk(next);let pkTouched=false;if(B.pkid.trim()&&B.intl.trim()){const k=PK.find(x=>pandaExpress.normT(x.track)===pandaExpress.normT(B.pkid));if(k&&k.intl!==B.intl.trim()){k.intl=B.intl.trim();pkTouched=true}}if(await saveL(next)){if(linked||pkTouched)await pandaExpress.savePK();B={pics:[],json:'',drafts:[],busy:false,msg:'',pkid:'',intl:''};toast(next.length+'件保存しました ♡'+(linked?` 荷物の中身にも${linked}件追加`:''));lensDetailId=null;lensLimit=60;LF={q:'',shop:'',st:''};go('lens')}};
 
 /* editor */
 let ED=null;
@@ -1034,7 +1034,7 @@ V.edit=()=>{if(!ED)ED=clean({date:today()}),ED._new=true;const f=(k,l,t='text')=
 <label>商品写真</label>${ED.photo?`<img class="prev zoom" src="${ED.photo}" alt="商品写真">`:''}<div class="row"><label class="pick" style="margin:0">写真を選ぶ<input type="file" accept="image/*" id="e_photo" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eCrop">原本から切り抜く</button>`:''}${ED.photo?`<button type="button" class="ghost" data-act="eClr" data-id="photo">解除</button>`:''}</div>
 <label>注文スクリーンショット（原本）</label>${ED.source?`<img class="prev zoom" src="${ED.source}" alt="原本">`:''}<div class="row"><label class="pick" style="margin:0">原本を選ぶ<input type="file" accept="image/*" id="e_source" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eClr" data-id="source">解除</button>`:''}</div>
 <div class="row" style="margin-top:16px"><button type="button" class="ghost" data-go="lens">戻る</button><button class="pri">♡ 商品を保存</button></div></form>`};
-AFTER.edit=()=>{const f=$('ef');f.oninput=f.onchange=e=>{const k=e.target.dataset.k;if(k&&ED)ED[k]=e.target.value};$('e_photo').onchange=async e=>{try{ED.photo=await readPic(e.target.files[0],1200,.94);show('edit')}catch(_){toast('画像を読み込めませんでした')}};$('e_source').onchange=async e=>{try{ED.source=await readReceiptOriginal(e.target.files[0]);show('edit')}catch(_){toast('画像を読み込めませんでした')}};f.onsubmit=async e=>{e.preventDefault();if(!ED.shop.trim()||!ED.name.trim())return toast('ショップ名と商品名を入力してね');const p=clean(ED),isNew=ED._new||!L.some(x=>x.id===p.id);L=isNew?[p,...L]:L.map(x=>x.id===p.id?p:x);if(await saveL()){const pk=syncPk(p);if(pk)await pandaExpress.savePK();ED=null;toast(pk&&pandaExpress.normT(p.track)?'保存しました ♡ 荷物の中身にも入れました':'保存しました ♡');go('lens')}}};
+AFTER.edit=()=>{const f=$('ef');f.oninput=f.onchange=e=>{const k=e.target.dataset.k;if(k&&ED)ED[k]=e.target.value};$('e_photo').onchange=async e=>{try{ED.photo=await readPic(e.target.files[0],1200,.94);show('edit')}catch(_){toast('画像を読み込めませんでした')}};$('e_source').onchange=async e=>{try{ED.source=await readReceiptOriginal(e.target.files[0]);show('edit')}catch(_){toast('画像を読み込めませんでした')}};f.onsubmit=async e=>{e.preventDefault();if(!ED.shop.trim()||!ED.name.trim())return toast('ショップ名と商品名を入力してね');const p=clean(ED),isNew=ED._new||!L.some(x=>x.id===p.id);L=isNew?[p,...L]:L.map(x=>x.id===p.id?p:x);if(await saveL([p])){const pk=syncPk(p);if(pk)await pandaExpress.savePK();ED=null;toast(pk&&pandaExpress.normT(p.track)?'保存しました ♡ 荷物の中身にも入れました':'保存しました ♡');go('lens')}}};
 ACT.eCrop=async()=>{const c=await cropFrom(ED.source);if(c){ED.photo=c;show('edit')}};
 ACT.eClr=k=>{ED[k]='';show('edit')};
 
@@ -1405,13 +1405,17 @@ async function storageScan(){
  return {...stats,saved,duplicates,missing,total:stats.totals.reduce((a,b)=>a+b,0)};
 }
 const storageFmt=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
+ACT.clearThumbs=async()=>{
+ if(!await ask('一覧用のサムネイルだけを削除します。元画像は残り、次に一覧を開くと再生成されます。','削除する'))return;
+ try{await clearThumbnails();toast('サムネイルを削除しました');$('storageAnalysis').textContent=''}catch{toast('削除できませんでした')}
+};
 ACT.storageScan=async(_,button)=>{
  const panel=$('storageAnalysis');if(!panel||!button||button.disabled)return;button.disabled=true;panel.textContent='保存容量を確認中…';
  try{
-  const stats=await storageScan();let estimate=null;try{estimate=await navigator.storage?.estimate?.()}catch{}
+  const thumbs=await get('lensThumbV1:bytes')||0;const stats=await storageScan();let estimate=null;try{estimate=await navigator.storage?.estimate?.()}catch{}
   if(!panel.isConnected)return;
   const labels=['購入・荷物の共通画像','購入・在庫・売上記録','荷物・配送記録','My Projects（画像を含む）','設定・フォント・その他'],colors=['#d99bad','#dfbf9c','#b8a6d3','#a5bbad','#d1c7bf'];
-  panel.innerHTML='<small>Felixの保存データ（概算）</small><div class="big">'+storageFmt(stats.total)+'</div><div role="img" aria-label="保存データの内訳" style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--line);margin:10px 0">'+stats.totals.map((n,i)=>'<span style="width:'+(stats.total?n/stats.total*100:0)+'%;background:'+colors[i]+'"></span>').join('')+'</div>'+labels.map((name,i)=>'<div class="row" style="align-items:center;gap:6px;margin:7px 0"><span style="width:10px;height:10px;flex:none;border-radius:3px;background:'+colors[i]+'"></span><small style="flex:1">'+name+'</small><b style="font-size:13px">'+storageFmt(stats.totals[i])+'</b></div>').join('')+'<div class="fxp" style="margin-top:12px"><small>共通画像の保存数 '+stats.imageCount+'枚 · 重複を省いた参照 '+stats.duplicates+'件</small><br><small>重複排除による節約容量（元画像のバイト数換算）</small><div class="big">'+storageFmt(stats.saved)+'</div></div>'+(estimate&&Number.isFinite(estimate.usage)?'<p class="mute" style="font-size:12px">ブラウザ報告のサイト使用量：約 '+storageFmt(estimate.usage)+(Number.isFinite(estimate.quota)?' / 推定上限 '+storageFmt(estimate.quota):'')+'</p>':'')+(stats.missing?'<p class="danger">確認できない画像参照が '+stats.missing+'件あります。データは変更していません。</p>':'')+'<small>内訳は保存値の概算です。データベースの管理領域やキャッシュ、端末外のバックアップは含みません。画像の節約量にはBase64変換による差は含めません。</small>';
+  panel.innerHTML='<p class="mute">一覧用サムネイル '+storageFmt(thumbs)+' / 32 MiB（その他に含む）</p><button class="wide ghost" data-act="clearThumbs">サムネイルだけ削除</button><small>Felixの保存データ（概算）</small><div class="big">'+storageFmt(stats.total)+'</div><div role="img" aria-label="保存データの内訳" style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--line);margin:10px 0">'+stats.totals.map((n,i)=>'<span style="width:'+(stats.total?n/stats.total*100:0)+'%;background:'+colors[i]+'"></span>').join('')+'</div>'+labels.map((name,i)=>'<div class="row" style="align-items:center;gap:6px;margin:7px 0"><span style="width:10px;height:10px;flex:none;border-radius:3px;background:'+colors[i]+'"></span><small style="flex:1">'+name+'</small><b style="font-size:13px">'+storageFmt(stats.totals[i])+'</b></div>').join('')+'<div class="fxp" style="margin-top:12px"><small>共通画像の保存数 '+stats.imageCount+'枚 · 重複を省いた参照 '+stats.duplicates+'件</small><br><small>重複排除による節約容量（元画像のバイト数換算）</small><div class="big">'+storageFmt(stats.saved)+'</div></div>'+(estimate&&Number.isFinite(estimate.usage)?'<p class="mute" style="font-size:12px">ブラウザ報告のサイト使用量：約 '+storageFmt(estimate.usage)+(Number.isFinite(estimate.quota)?' / 推定上限 '+storageFmt(estimate.quota):'')+'</p>':'')+(stats.missing?'<p class="danger">確認できない画像参照が '+stats.missing+'件あります。データは変更していません。</p>':'')+'<small>内訳は保存値の概算です。データベースの管理領域やキャッシュ、端末外のバックアップは含みません。画像の節約量にはBase64変換による差は含めません。</small>';
  }catch{if(panel.isConnected)panel.textContent='容量を確認できませんでした。もう一度お試しください。'}finally{button.disabled=false}
 };
 
@@ -1456,7 +1460,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797305500';
+const BUILD='1797305600';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
