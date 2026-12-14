@@ -338,6 +338,10 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
  html.fs-settings-page :is(.fs-hero,.fs-footer) {max-width:100%}
 }
 </style><style>
+/* The paper artwork still contains the old bag handle under the sales chart. */
+.home-storybook .home-shortcuts .tile[data-go="stats"]::before{
+ background-image:radial-gradient(ellipse 19% 16% at 51% 22%,#fbebd5 0%,#fcecd6 62%,transparent 100%),var(--tile-art);
+}
 .letterTabs{display:flex;overflow-x:auto;gap:6px;padding:6px 0;scrollbar-width:none}
 .letterTabs button{flex:none;white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
 @media(max-width:360px){.card.letterCard{padding-inline:10px}.letterCard .letterHead .letterTitle{font-size:14px;gap:3px}}
@@ -1388,7 +1392,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797300200';
+const BUILD='1797300300';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
