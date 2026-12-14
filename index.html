@@ -622,7 +622,7 @@ async function loadStudio() {
  }));
  if (!remove.includes(true)) return fixS(stored);
  const cleaned = {...stored, templates: stored.templates.filter((_, index) => !remove[index])};
- await put('studio', cleaned);
+ try { await put('studio', cleaned); } catch (error) { console.warn('Could not save retired template cleanup', error); }
  return fixS(cleaned);
 }
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
