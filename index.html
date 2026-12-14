@@ -578,7 +578,7 @@ const today=()=>new Date().toLocaleDateString('sv-SE');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const isImg=s=>typeof s==='string'&&(s.startsWith('data:image/')||!!lazyImageId(s));
 const ICONS={home:'<path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/>',calc:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M9 11h.1M15 11h.1M9 15h.1M15 15h.1M9 19h.1M15 19h.1"/>',bag:'<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',box:'<path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/>',truck:'<path d="M2 5h12v12H2zM14 9h4l4 4v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',chart:'<path d="M3 20v-5M9 20v-8M15 20v-11M21 20V4"/>',chat:'<path d="M3 3h14v11H8l-5 4zM18 8h4v13l-5-4h-5"/>',gear:'<circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',store:'<path d="M4 9l1.5-5h13L20 9M4 9h16v1a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 10zM5 12.5V20h14v-7.5M10 20v-5h4v5"/>',book:'<path d="M12 6C10 4.5 7 4 4 4.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14C17 4 14 4.5 12 6zM12 6v14"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/>',photo:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',yen:'<path d="M6 3l6 8 6-8M12 11v10M7 13h10M7 17h10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'};
-ICONS.letter='<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7M3 18l6-7m12 7-6-7"/>';
+ICONS.letter='<g transform="translate(0 24) scale(1 -1)" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2.7Q1.85 1.85 2.7 2L11.7 3.8 21.7 13.8 21.6 18.2 18 21.6 13.6 21.9 3.7 11.9Z M3.7 11.9Q5.7 5.6 11.7 3.8 M13.6 21.9 14 17.5 17.6 14 21.7 13.8 M14 17.5 5.5 8.9 M17.6 14 9 5.4"/><path d="M2 2 6.3 2.9Q3.7 3 2.8 6.4Z" fill="currentColor" stroke="none"/><ellipse cx="17.8" cy="17.85" rx="2.15" ry="1.16" transform="rotate(-43 17.8 17.85)" fill="currentColor" stroke="none"/></g>';
 const ic=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 const d2b=d=>{const [h,b]=d.split(','),bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.slice(5,h.indexOf(';'))})};
 let framed=false;try{framed=window.top!==window}catch(e){framed=true}
@@ -1428,7 +1428,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797300700';
+const BUILD='1797300800';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
