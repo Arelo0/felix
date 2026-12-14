@@ -386,7 +386,7 @@ function createFelixBackup({
     renderCloudHistory();
     cloudStatus(cloudFiles.size||cloudHistoryNext?'最新 '+cloudFiles.size+' 件を表示':'バックアップはありません');
   }
-  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(1));
+  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(3));
   backupActions.cloudHistoryMore=(_,btn)=>{
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
   };
