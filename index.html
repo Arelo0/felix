@@ -350,6 +350,14 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 .letterScroll::-webkit-scrollbar{display:none;width:0}
 .letterScroll{scrollbar-width:none;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px}
 .paper-chapter.letterPage{min-width:0}
+.letterPage .paper-body::before {
+ content:""; position:absolute; inset:0; pointer-events:none;
+ background:radial-gradient(ellipse 60% 22% at 8% 68%,#f4c3af44,transparent), radial-gradient(ellipse 64% 24% at 90% 34%,#ffdbab44,transparent),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='580' height='980' preserveAspectRatio='none'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.034 .084' numOctaves='5'/%3E%3CfeColorMatrix values='.04 0 0 0 .958 .085 0 0 0 .877 .115 0 0 0 .785 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+ -webkit-mask-image:linear-gradient(90deg,transparent 2%,black 3%,black 97%,transparent 98%);
+ mask-image:linear-gradient(90deg,transparent 2%,black 3%,black 97%,transparent 98%);
+}
+.letterPage .letterScroll {position:relative}
+
 .letterPage .paper-top,.letterPage .paper-head{flex:none}
 .floralHeader .paper-top{background:none;mask:none;-webkit-mask:none;pointer-events:none}
 .floralHeader .paper-top::before{
@@ -1439,7 +1447,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797301100';
+const BUILD='1797301200';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
