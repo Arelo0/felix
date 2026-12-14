@@ -580,7 +580,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 </style>
 
 <script src="photo-frames.js?v=pencil1"></script>
-<script src="storage.js?v=1797305600"></script>
+<script src="storage.js?v=1797309600"></script>
 <script src="backup-zip.js?v=1797305500"></script>
 <script src="backup.js?v=1797305500"></script>
 <script src="calculations.js?v=1797298600"></script>
@@ -1415,7 +1415,7 @@ ACT.storageScan=async(_,button)=>{
   const thumbs=await get('lensThumbV1:bytes')||0;const stats=await storageScan();let estimate=null;try{estimate=await navigator.storage?.estimate?.()}catch{}
   if(!panel.isConnected)return;
   const labels=['購入・荷物の共通画像','購入・在庫・売上記録','荷物・配送記録','My Projects（画像を含む）','設定・フォント・その他'],colors=['#d99bad','#dfbf9c','#b8a6d3','#a5bbad','#d1c7bf'];
-  panel.innerHTML='<p class="mute">一覧用サムネイル '+storageFmt(thumbs)+' / 32 MiB（その他に含む）</p><button class="wide ghost" data-act="clearThumbs">サムネイルだけ削除</button><small>Felixの保存データ（概算）</small><div class="big">'+storageFmt(stats.total)+'</div><div role="img" aria-label="保存データの内訳" style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--line);margin:10px 0">'+stats.totals.map((n,i)=>'<span style="width:'+(stats.total?n/stats.total*100:0)+'%;background:'+colors[i]+'"></span>').join('')+'</div>'+labels.map((name,i)=>'<div class="row" style="align-items:center;gap:6px;margin:7px 0"><span style="width:10px;height:10px;flex:none;border-radius:3px;background:'+colors[i]+'"></span><small style="flex:1">'+name+'</small><b style="font-size:13px">'+storageFmt(stats.totals[i])+'</b></div>').join('')+'<div class="fxp" style="margin-top:12px"><small>共通画像の保存数 '+stats.imageCount+'枚 · 重複を省いた参照 '+stats.duplicates+'件</small><br><small>重複排除による節約容量（元画像のバイト数換算）</small><div class="big">'+storageFmt(stats.saved)+'</div></div>'+(estimate&&Number.isFinite(estimate.usage)?'<p class="mute" style="font-size:12px">ブラウザ報告のサイト使用量：約 '+storageFmt(estimate.usage)+(Number.isFinite(estimate.quota)?' / 推定上限 '+storageFmt(estimate.quota):'')+'</p>':'')+(stats.missing?'<p class="danger">確認できない画像参照が '+stats.missing+'件あります。データは変更していません。</p>':'')+'<small>内訳は保存値の概算です。データベースの管理領域やキャッシュ、端末外のバックアップは含みません。画像の節約量にはBase64変換による差は含めません。</small>';
+  panel.innerHTML='<p class="mute">一覧用サムネイル '+storageFmt(thumbs)+' / 32 MiB（その他に含む）</p><p class="mute">上限を超えそうなときは、長く見ていないサムネイルから入れ替えます。元画像は残ります。</p><button class="wide ghost" data-act="clearThumbs">サムネイルだけ削除</button><small>Felixの保存データ（概算）</small><div class="big">'+storageFmt(stats.total)+'</div><div role="img" aria-label="保存データの内訳" style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--line);margin:10px 0">'+stats.totals.map((n,i)=>'<span style="width:'+(stats.total?n/stats.total*100:0)+'%;background:'+colors[i]+'"></span>').join('')+'</div>'+labels.map((name,i)=>'<div class="row" style="align-items:center;gap:6px;margin:7px 0"><span style="width:10px;height:10px;flex:none;border-radius:3px;background:'+colors[i]+'"></span><small style="flex:1">'+name+'</small><b style="font-size:13px">'+storageFmt(stats.totals[i])+'</b></div>').join('')+'<div class="fxp" style="margin-top:12px"><small>共通画像の保存数 '+stats.imageCount+'枚 · 重複を省いた参照 '+stats.duplicates+'件</small><br><small>重複排除による節約容量（元画像のバイト数換算）</small><div class="big">'+storageFmt(stats.saved)+'</div></div>'+(estimate&&Number.isFinite(estimate.usage)?'<p class="mute" style="font-size:12px">ブラウザ報告のサイト使用量：約 '+storageFmt(estimate.usage)+(Number.isFinite(estimate.quota)?' / 推定上限 '+storageFmt(estimate.quota):'')+'</p>':'')+(stats.missing?'<p class="danger">確認できない画像参照が '+stats.missing+'件あります。データは変更していません。</p>':'')+'<small>内訳は保存値の概算です。データベースの管理領域やキャッシュ、端末外のバックアップは含みません。画像の節約量にはBase64変換による差は含めません。</small>';
  }catch{if(panel.isConnected)panel.textContent='容量を確認できませんでした。もう一度お試しください。'}finally{button.disabled=false}
 };
 
@@ -1460,7 +1460,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797305600';
+const BUILD='1797309600';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

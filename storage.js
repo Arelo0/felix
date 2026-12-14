@@ -43,6 +43,7 @@ function createFelixStorage(device) {
    return new Promise((resolve,reject)=>{
     const tx=device.idb.transaction('kv','readwrite');
     tx.objectStore('kv').delete(thumbRange());
+    tx.objectStore('kv').delete(orderKey);
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
    });
   }
@@ -53,20 +54,65 @@ function createFelixStorage(device) {
    })().catch(()=>false).finally(()=>roomCheck=null);
    return (await roomCheck)>128*1024*1024+extra;
   }
+  // Oldest first. Pre-upgrade thumbnails have no history until displayed.
+  const orderKey='lensThumbOrderV1';
+  const validThumbId=h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h);
+  function updateOrder(kv,remove,append=[]){
+   const q=kv.get(orderKey);
+   q.onsuccess=()=>{
+    const prior=Array.isArray(q.result)?q.result:[];
+    const next=prior.filter(h=>!remove.has(h));
+    if(append.length||next.length!==prior.length)kv.put(next.concat(append),orderKey);
+   };
+  }
+  function touchThumbs(ids){
+   if(!device.idb||!ids.length)return;
+   try{
+    const kv=device.idb.transaction('kv','readwrite').objectStore('kv');
+    const seen=new Set(ids),hits=[];
+    for(const h of seen){
+     const q=kv.getKey(thumbPrefix+h);
+     q.onsuccess=()=>{if(q.result)hits.push(h)};
+    }
+    updateOrder(kv,seen,hits);
+   }catch{} // A failed cache update must not block rendering.
+  }
   async function cacheThumb(id,blob,generation){
-   if(!await canCache(blob.size)||generation!==epoch)return;
+   if(!validThumbId(id)||blob.size>thumbCap||!await canCache(blob.size)||generation!==epoch)return;
    const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
    const key=thumbPrefix+id,source=kv.getKey(sharedImageKey(id)),old=kv.getKey(key),size=kv.get(thumbTotal);
    size.onsuccess=()=>{
-    const total=(size.result||0)+blob.size;
-    if(source.result&&!old.result&&total<=thumbCap){
-     kv.put(blob,key);kv.put(total,thumbTotal);
+    if(!source.result||old.result||generation!==epoch)return;
+    let total=(size.result||0)+blob.size;
+    const removed=new Set([id]);
+    function save(){
+     kv.put(blob,key);kv.put(total,thumbTotal);updateOrder(kv,removed,[id]);
     }
+    if(total<=thumbCap){save();return}
+    // Resolve only the keys at capacity, then fetch just the victims.
+    const keys=kv.getAllKeys(thumbRange()),order=kv.get(orderKey);
+    order.onsuccess=()=>{
+     const known=new Set(Array.isArray(order.result)?order.result.filter(validThumbId):[]);
+     const legacy=keys.result.map(k=>k.slice(thumbPrefix.length)).filter(h=>validThumbId(h)&&!known.has(h));
+     const candidates=[...legacy,...known];
+     let i=0;
+     function evict(){
+      if(total<=thumbCap){save();return}
+      if(i===candidates.length){tx.abort();return}
+      const victim=candidates[i++],k=thumbPrefix+victim,q=kv.get(k);
+      q.onsuccess=()=>{
+       removed.add(victim);
+       if(q.result instanceof Blob){total-=q.result.size;kv.delete(k)}
+       evict();
+      };
+     }
+     evict();
+    };
    };
-
   }
   function dropThumbs(kv,ids){
    if(!ids.length)return;
+   updateOrder(kv,new Set(ids));
    let removed=0;
    for(const h of ids){
     const key=thumbPrefix+h,q=kv.get(key);
@@ -127,10 +173,10 @@ function createFelixStorage(device) {
    const job=pending.get(id);if(img)job.nodes.push(img);else job.background=generation;pump();return job.promise;
   }
   const lazyNodes=new Map();
-  let lazyObserver=null;
+  let lazyObserver=null,viewObserver=null;
   function releaseLazyNode(img){
    const state=lazyNodes.get(img);if(!state)return;
-   lazyObserver?.unobserve(img);lazyNodes.delete(img);
+   viewObserver?.unobserve(img);lazyObserver?.unobserve(img);lazyNodes.delete(img);
    if(state.url)URL.revokeObjectURL(state.url);
   }
   async function loadLazyNode(img,state){
@@ -142,6 +188,9 @@ function createFelixStorage(device) {
     if(!blob)return;
     if(!img.isConnected||lazyNodes.get(img)!==state||img.getAttribute('src')!==state.token)return;
     state.url=URL.createObjectURL(blob);img.src=state.url;
+    if(list||img.closest('.lens-detail')){
+     if(viewObserver)viewObserver.observe(img);else touchThumbs([state.id]);
+    }
     img.removeAttribute('data-felix-loading');img.removeAttribute('data-felix-error');
    }catch{
     if(lazyNodes.get(img)===state){img.removeAttribute('data-felix-loading');img.setAttribute('data-felix-error','');img.title='画像を読み込めません。再表示すると再試行します。'}
@@ -157,6 +206,11 @@ function createFelixStorage(device) {
    if(img.closest('.lens-virtual')){img.loading='eager';loadLazyNode(img,state)}else if(lazyObserver)lazyObserver.observe(img);else loadLazyNode(img,state);
   }
   function startLazyImages(){
+   // Keep actual screen visits distinct from the gallery's offscreen preload.
+   if(typeof IntersectionObserver==='function')viewObserver=new IntersectionObserver(entries=>{
+    touchThumbs(entries.filter(e=>e.isIntersecting&&e.intersectionRatio>0)
+     .map(e=>lazyNodes.get(e.target)?.id).filter(validThumbId));
+   },{threshold:[0,0.01]});
    if(typeof IntersectionObserver==='function')lazyObserver=new IntersectionObserver(entries=>{
     for(const entry of entries)if(entry.isIntersecting){const state=lazyNodes.get(entry.target);if(state)loadLazyNode(entry.target,state)}
    },{rootMargin:'800px'});
@@ -192,7 +246,7 @@ function createFelixStorage(device) {
    const generation=epoch;
    async function next(){
     if(!ids.length||generation!==epoch||!await canCache())return;
-    if((await get(thumbTotal)||0)>=thumbCap||generation!==epoch)return;
+    if(generation!==epoch)return;
     const id=ids.shift();
     try{await listImage(id,null,generation)}catch{}
     if(ids.length)schedule();
