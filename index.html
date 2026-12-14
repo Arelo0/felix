@@ -345,7 +345,8 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 .letterTabs{display:flex;flex:none;overflow-x:auto;gap:5px;padding:2px 14px 6px;scrollbar-width:none}
 .letterTabs button{flex:none;white-space:nowrap;padding:5px 9px;font-size:13px;min-height:34px;border:1px solid #e4c4b5;border-radius:9px;background:#fff8eb;color:#785750;box-shadow:none}
 .letterTabs button[aria-pressed=true]{background:#f6dde0;border-color:#ce999d;color:#854556}
-.letterScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px}
+.letterScroll::-webkit-scrollbar{display:none;width:0}
+.letterScroll{scrollbar-width:none;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px}
 .paper-chapter.letterPage{min-width:0}
 .letterPage .paper-top,.letterPage .paper-head{flex:none}
 .floralHeader .paper-top{background:none;mask:none;-webkit-mask:none;pointer-events:none}
