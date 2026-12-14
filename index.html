@@ -393,6 +393,22 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 .photo-studio.text-keyboard #nav{display:none}
 .photo-studio.text-keyboard #photoDrawer{top:min(var(--sheet-top,0px),calc(100% - min(165px,48dvh)));transition:none}
 #photoSettings{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding:4px}
+#photoSettings{container:photo-panel / size}
+#photoSettings > .card[data-tab="ph"]{padding:5px 10px 10px}
+.photo-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:6px}
+.photo-actions .row{grid-column:1/-1;flex-wrap:nowrap}
+.photo-actions :is(.pick,button){margin:0;padding:4px 2px;min-height:38px;font-size:14px;line-height:1.25}
+.photo-actions .pick{font-size:15px}
+@container photo-panel (max-height:90px){
+ .photo-actions{gap:3px}
+ .photo-actions :is(.pick,button){min-height:32px;font-size:13px}
+ #photoSettings > .card[data-tab="ph"]{padding-top:2px}
+}
+@container photo-panel (max-height:70px){
+ .photo-actions{grid-template-columns:1.1fr 1fr 1fr}
+ .photo-actions .row:not(:has(button)){grid-column:auto}
+ .photo-actions :is(.pick,button){font-size:12px;min-height:38px}
+}
 #photoSettings .card{margin:0 0 6px}
 #photoSettings > .card[data-tab]{border-color:transparent;box-shadow:none}
 #photoSettings [data-tab="frames"]{padding:6px}#photoFrames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#photoFrames button{display:block;position:relative;min-width:0;padding:0;aspect-ratio:2/3;border:0;border-radius:8px;overflow:hidden;background:#f3eeed}#photoFrames button[aria-pressed=true]::after{content:"";position:absolute;inset:0;border:3px solid var(--berry);border-radius:inherit;pointer-events:none}#photoFrames canvas{display:block;width:100%;height:100%;object-fit:contain}
@@ -499,7 +515,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1797129900"></script>
 <script src="calculations.js?v=1797118800"></script>
 <script src="panda-express.js?v=1797118800"></script>
-<script src="photo-atelier.js?v=1797292700"></script>
+<script src="photo-atelier.js?v=1797293600"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -1255,7 +1271,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797292700';
+const BUILD='1797293600';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

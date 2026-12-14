@@ -403,7 +403,7 @@ V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="
  <button type="button" id="pRedo" data-act="pRedo" aria-label="やり直す" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></svg></button>
  </div><button class="pri" id="pSave" data-act="pSave" style="flex:none;min-height:40px">保存 ♡</button></div><div class="ptabs"><button data-act="pTab" data-id="ph" class="${PT==='ph'?'on':''}">写真</button><button data-act="pTab" data-id="lay" class="${PT==='lay'?'on':''}">レイアウト</button><button data-act="pTab" data-id="des" class="${PT==='des'?'on':''}">デザイン</button><button data-act="pTab" data-id="adj" class="${PT==='adj'?'on':''}">フィルター</button><button data-act="pTab" data-id="num" class="${PT==='num'?'on':''}">番号</button><button data-act="pTab" data-id="tx" class="${PT==='tx'?'on':''}">文字</button><button data-act="pTab" data-id="stamps" class="${PT==='stamps'?'on':''}">スタンプ</button><button data-act="pTab" data-id="frames" class="${PT==='frames'?'on':''}">フレーム</button><button data-act="pTab" data-id="erase" class="${PT==='erase'?'on':''}">消しゴム</button></div></section>
 <div id="drawerSlot"><div id="photoDrawer"><button type="button" id="photoDrawerToggle" aria-expanded="false" aria-controls="photoSettings" aria-label="設定欄を広げる"></button><div id="photoSettings" role="region" aria-label="写真の編集設定"><div id="pout" class="card" hidden><p class="mute">うまく保存できない時は、下の画像を長押し →「"写真"に保存」</p><img id="poutimg" alt="完成したコラージュ"></div>
-<section class="card" data-tab="ph" ${PT==='ph'?'':'hidden'}><div class="row"><label class="pick" style="margin:0">＋ 写真を追加<input type="file" id="pfiles" accept="image/*" multiple hidden></label>${PH.length?`<button class="ghost" style="flex:0 0 auto" data-act="pClear">全部外す</button>`:''}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px"><button class="wide ghost" data-act="projects" style="padding:8px 3px;font-size:14px">My Projects ♡</button><button class="wide ghost" data-act="presets" style="padding:8px 3px;font-size:14px">My Presets ♡</button></div><div class="pthumbs" id="pthumbs"></div><small>最大12枚。← で順番を入れ替え、× で外します。</small><div id="psel" class="fxp"></div><small>タップ：写真を選ぶ（回転・サイズ・入れ替え）／ ドラッグ：位置調整 ／ 長押し→ドラッグ：入れ替え ／ 2本指：拡大縮小 ／ 空き枠タップ：写真を追加</small></section>
+<section class="card" data-tab="ph" ${PT==='ph'?'':'hidden'}><div class="photo-actions"><div class="row"><label class="pick"><span id="photoImportStatus" role="status">＋ 写真を追加</span><input type="file" id="pfiles" accept="image/*" multiple hidden></label>${PH.length?'<button class="ghost" style="flex:0 0 auto" data-act="pClear">全部外す</button>':''}</div><button class="wide ghost" data-act="projects">My Projects ♡</button><button class="wide ghost" data-act="presets">My Presets ♡</button></div><div class="pthumbs" id="pthumbs"></div><small>最大12枚。← で順番を入れ替え、× で外します。</small><div id="psel" class="fxp"></div><small>タップ：写真を選ぶ（回転・サイズ・入れ替え）／ ドラッグ：位置調整 ／ 長押し→ドラッグ：入れ替え ／ 2本指：拡大縮小 ／ 空き枠タップ：写真を追加</small></section>
 <section class="card" data-tab="lay" ${PT==='lay'?'':'hidden'}><h2>比率</h2><div class="chips" id="pratio">${RATIOS.map(r=>{const[a,b]=r.split(':').map(Number),k=22/Math.max(a,b);return `<button class="chip ${P.ratio===r?'on':''}" data-act="pRatio" data-id="${r}"><i style="width:${Math.round(a*k)}px;height:${Math.round(b*k)}px"></i>${r}</button>`}).join('')}</div><div class="row"><h2 style="margin:10px 0 0">レイアウト</h2><select id="p_cells" data-p="cells" style="flex:0 0 auto;width:auto" aria-label="枠の数"><option value="auto">枠：写真の枚数</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${String(P.cells)===String(i+1)?'selected':''}>枠：${i+1}</option>`).join('')}</select></div><div class="tg" id="ptg"></div></section>
 <section class="card" data-tab="adj" ${PT==='adj'?'':'hidden'}><h2>フィルター</h2><div id="lookShelf" style="display:flex;overflow-x:auto;gap:6px">${photoLooks.map(([name],i)=>`<button class="chip" data-act="photoLook" data-id="${i}" style="display:grid;flex:none;justify-items:center"><canvas width="80" height="52" style="width:66px;border-radius:7px"></canvas>${name}</button>`).join('')}</div>${rng('mix','フィルターの強さ',0,100,1)}<h2>写真の調整</h2><small>iPhoneの写真編集のように、全部の写真にまとめて反映されます</small>${rng('exp','露出',-100,100,1,'')}${rng('bri','明るさ',-100,100,1,'')}${rng('con','コントラスト',-100,100,1,'')}${rng('hil','ハイライト',-100,100,1,'')}${rng('sha','シャドウ',-100,100,1,'')}${rng('sat','彩度',-100,100,1,'')}${rng('warm','暖かみ',-100,100,1,'')}<button class="ghost wide" data-act="adjReset" style="margin-top:12px">調整をリセット</button></section>
 <section class="card" data-tab="erase" ${PT==='erase'?'':'hidden'}><h2>消しゴム</h2><small>上の写真をタップすると補修画面が開きます。そこで消したい部分をなぞって「適用」を押してください。</small><div id="eraseList" class="pthumbs"></div></section>
@@ -615,7 +615,7 @@ AFTER.photo=()=>{
  if(PT==='stamps')paintStampShelf();restoreFonts();loadFonts();$('pfiles').onchange=async e=>{await addPhotos(e.target.files);e.target.value=''};const sec=$('view');sec.oninput=sec.onchange=e=>{const t=e.target,k=t.dataset.p;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='range'||k==='start'||k==='size')v=Number(v);P[k]=v;if(t.type==='range')$('pv_'+k).textContent=v+(t.dataset.u||'');if(e.type==='input')recordPhotoEdit(t);else{recordPhotoEdit(t);photoHistory.group=null}if(ADJ.includes(k)||k==='mix'){adjLut=null;clearTimeout(adjT);adjT=setTimeout(draw,80);savePT();return}if(k==='cells'){paintTpl()}if(k==='start')paintThumbs();if(t.type==='color')t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.style.background&&b.dataset.id===k+'|'+v.toLowerCase()));draw();savePT()};sec.addEventListener('input',e=>{if(e.target.matches('#szr,#xs,#xr'))recordPhotoEdit(e.target)});
  sec.addEventListener('change',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
  sec.addEventListener('focusout',e=>{if(photoHistory.group===e.target)photoHistory.group=null});
- bindPhotoDrop();bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
+ syncPhotoImport();bindPhotoDrop();bindCanvas();paintPhoto();if(!photoHistory.current)photoHistory.current=capturePhotoEdit();photoHistoryButtons()};
 function bindPhotoDrop(){
  const preview=$('cv').closest('.psticky');
  preview.ondragover=e=>{
@@ -642,17 +642,54 @@ function bindPhotoDrop(){
   void addPhotos(files);
  };
 }
+// Decode at most two originals at once. Commit once in picker order for undo.
+let pendingImport=null;
+function syncPhotoImport(){
+ const job=pendingImport?.session===photoHistory.session?pendingImport:null;
+ const status=$('photoImportStatus');
+ if(!status)return;
+ status.textContent=job?'読み込み中 '+job.done+'/'+job.total:'＋ 写真を追加';
+ $('pfiles').disabled=!!job;
+}
 async function addPhotos(files){
- const session=photoHistory.session,added=[];
- for(const file of [...files].slice(0,12-PH.length)){
-  const url=URL.createObjectURL(file),im=new Image();
-  try{im.src=url;await im.decode();added.push({url,im,z:1,x:0,y:0,rot:0});await new Promise(resolve=>requestAnimationFrame(()=>resolve()))}
-  catch{URL.revokeObjectURL(url);toast('読み込めない写真がありました')}
+ const session=photoHistory.session;
+ if(pendingImport?.session===session)return toast('写真を読み込んでいます');
+ const batch=Array.from(files).slice(0,12-PH.length);
+ if(!batch.length)return toast('最大12枚までです');
+ const job=pendingImport={session,done:0,total:batch.length};
+ syncPhotoImport();
+ const results=[];
+ let next=0,failed=false;
+ async function decodeNext(){
+  while(session===photoHistory.session&&next<batch.length){
+   const i=next++;
+   let url;
+   try{
+    url=URL.createObjectURL(batch[i]);
+    const im=new Image();
+    im.src=url;
+    await im.decode();
+    results[i]={url,im,z:1,x:0,y:0,rot:0};
+   }catch{
+    if(url)URL.revokeObjectURL(url);
+    failed=true;
+   }
+   job.done++;
+   if(pendingImport===job)syncPhotoImport();
+  }
  }
- const accepted=session===photoHistory.session?added.splice(0,12-PH.length):[];
- for(const photo of added)URL.revokeObjectURL(photo.url);
- if(accepted.length){PH.push(...accepted);paintPhoto();recordPhotoEdit()}
- if(files.length>12)toast('最大12枚までです');
+ try{
+  await Promise.all([decodeNext(),decodeNext()]);
+  const added=results.filter(Boolean);
+  const accepted=session===photoHistory.session?added.splice(0,12-PH.length):[];
+  for(const photo of added)URL.revokeObjectURL(photo.url);
+  if(session!==photoHistory.session)return;
+  if(accepted.length){PH.push(...accepted);paintPhoto();recordPhotoEdit()}
+  if(failed)toast('読み込めない写真がありました');
+  else if(files.length>batch.length)toast('最大12枚までです');
+ }finally{
+  if(pendingImport===job){pendingImport=null;syncPhotoImport()}
+ }
 }
 ACT.pDel=i=>{SEL=null;PH.splice(+i,1);paintPhoto()};
 ACT.pLeft=i=>{i=+i;SEL=null;[PH[i-1],PH[i]]=[PH[i],PH[i-1]];paintPhoto()};
