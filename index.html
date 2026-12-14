@@ -199,7 +199,7 @@ html.lens-journal-page, .lens-journal-page body { height: 100%; overflow: hidden
 html.paper-ledger .paper-inner{padding-top:2px}
 html.paper-ledger .paper-inner>.card,html.paper-ledger .paper-inner>section.card{position:relative;background:rgba(255,252,246,.78);border:1px solid #ecd9cf;border-radius:18px;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 4px 14px rgba(170,120,110,.08);margin:0 0 12px}
 html.paper-ledger .paper-inner .card h2{display:flex;align-items:center;gap:6px;color:#8c5f63;letter-spacing:.04em;padding-bottom:7px;margin-bottom:10px;border-bottom:1px dashed #e2c9c0}
-html.paper-ledger .paper-inner .card h2::before{content:"";flex:0 0 26px;height:19px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M3 17C9 14 15 9 24 3' fill='none' stroke='%239aa886' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M9 13.6c-.6-3 .9-5.2 3.2-6-.1 2.8-1.2 4.7-3.2 6Zm4.6-3.5c.2-3 2.2-4.8 4.6-5.1-.6 2.6-2.1 4.3-4.6 5.1Zm-1.4 1.6c2.8-.9 5.2-.1 6.3 1.9-2.7.5-4.8-.1-6.3-1.9Zm5.4-4.2c2.6-1.2 5-.8 6.3 1-2.6.8-4.7.5-6.3-1Z' fill='%23b5c19f'/%3E%3Ccircle cx='24.5' cy='3' r='1.9' fill='%23e9b3bd'/%3E%3C/svg%3E") center/contain no-repeat}
+html.paper-ledger .paper-inner .card h2::before,.letterHead .letterTitle::before{content:"";flex:0 0 26px;height:19px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M3 17C9 14 15 9 24 3' fill='none' stroke='%239aa886' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M9 13.6c-.6-3 .9-5.2 3.2-6-.1 2.8-1.2 4.7-3.2 6Zm4.6-3.5c.2-3 2.2-4.8 4.6-5.1-.6 2.6-2.1 4.3-4.6 5.1Zm-1.4 1.6c2.8-.9 5.2-.1 6.3 1.9-2.7.5-4.8-.1-6.3-1.9Zm5.4-4.2c2.6-1.2 5-.8 6.3 1-2.6.8-4.7.5-6.3-1Z' fill='%23b5c19f'/%3E%3Ccircle cx='24.5' cy='3' r='1.9' fill='%23e9b3bd'/%3E%3C/svg%3E") center/contain no-repeat}
 html.paper-ledger .paper-inner label{color:#86695f}
 html.paper-ledger .paper-inner input,html.paper-ledger .paper-inner select{background-color:#fffdf8;border-color:#e8d6cc}
 html.paper-ledger .paper-inner .fxp{background:linear-gradient(180deg,#f3f2e3,#eceedd);border:1px solid #dbe0c8;border-radius:14px}
@@ -340,11 +340,13 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 </style><style>
 .letterTabs{display:flex;overflow-x:auto;gap:6px;padding:6px 0;scrollbar-width:none}
 .letterTabs button{flex:none;white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
+@media(max-width:360px){.card.letterCard{padding-inline:10px}.letterCard .letterHead .letterTitle{font-size:14px;gap:3px}}
 .letterHead{display:flex;align-items:center;border-bottom:1px dashed #e7c7bc;margin-bottom:12px}
-.letterHead .letterTitle{font-size:16px;font-weight:bold;text-align:left;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex:1;overflow-wrap:anywhere;color:#a34e68}
+.letterHead :is([data-act="tUndo"],[data-act="tRedo"]) .i{width:16px;height:16px;stroke-width:1.7}
+.letterHead .letterTitle{display:flex;align-items:center;justify-content:flex-start;gap:5px;font-size:16px;font-weight:bold;text-align:left;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex:1;overflow-wrap:anywhere;color:#a34e68}
 .letterHead button:not(.letterTitle){background:transparent;color:#996c55;border:0;box-shadow:none;width:44px;height:44px;padding:11px}
 .letterHead button:last-child{color:#ae4868;background:#f8e4ea}
-.letterHead button:disabled{opacity:.35}textarea.letterBody{display:block;min-height:30px;resize:none;overflow:hidden;border:0;border-radius:0;padding:0;background:transparent;font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.letterHead button:disabled{opacity:.35}textarea.letterBody{display:block;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:400;letter-spacing:normal;min-height:30px;resize:none;overflow:hidden;border:0;border-radius:0;padding:0;background:transparent;font-size:17px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 #letterText{min-height:32dvh;font-size:16px;line-height:1.6}
 </style></head><body>
 <main>
@@ -568,10 +570,15 @@ const saveL=async()=>{try{await put('lens',L);return true}catch(e){toast('保存
 
 /* ---------- data ---------- */
 const listingDefaults=[{"name": "商品タイトル", "text": "uu 的捏 スクイーズ 捏捏 squishy", "category": 0}, {"name": "商品説明文", "text": "小云日記\n\n- テクスチャ: チーズ泥 1.0\n- 付属品: タグ、ステッカー\n\n中国公式にて購入 *.+\n\nプチプチに包み、水濡れ防止をし\nゆうパケットポストまたは mini にて発送予定です。\n\n\nおまとめ購入も大歓迎です :)\nおまとめ割引については「投稿」に詳細を記載しておりますので、ぜひご覧ください。", "category": 0}, {"name": "投稿用の説明文", "text": "Damianao\n\n①〜⑤の中で、欲しいもの・気になるものがある方いらっしゃいましたら、番号をコメントしてください✎〰︎.\nご希望がありましたら専用出品いたします☺︎\n\n各 円\n\nすべてタグ、ステッカー付きです ､♡/", "category": 0}, {"name": "本日発送予定", "text": "この度はご購入いただきありがとうございます☺︎\n\nお品物は本日発送予定ですので、今しばらくお待ちくださいませ₊˚⊹ お取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送準備中", "text": "この度はご購入いただきありがとうございます☺︎\n\n早速、発送準備を進めてまいります♡\n発送まで今しばらくお待ちくださいませ₊˚⊹\nお取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送手続き完了", "text": "お待たせいたしました☺︎\n先ほど発送手続きが完了いたしました♡\n商品ご到着まで少しお時間をいただきますが、\n引き続きよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}, {"name": "ポスト投函", "text": "お待たせいたしました☺︎\n先ほどポストへ投函いたしました₊˚⊹\nお届けまで今しばらくお待ちいただけますと幸いです。引き続き、どうぞよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}];
-const TPL0=[{name:'梱包のお願い',text:'各ショップの箱のまま梱包してください。箱を潰さないよう丁寧に梱包をお願いします。おまけなどの付属品も必ず忘れずに同梱してください。無理な圧縮は不要です。大きすぎるダンボール使用や過剰な緩衝材のみ調整お願いします。'},{name:'海外決済の説明',text:'宝贝，不好意思～这是跨境支付，我这边可能没办法直接转账😭 可以在应用里付款吗？'}];
+const retiredLetters=[{name:'梱包のお願い',text:'各ショップの箱のまま梱包してください。箱を潰さないよう丁寧に梱包をお願いします。おまけなどの付属品も必ず忘れずに同梱してください。無理な圧縮は不要です。大きすぎるダンボール使用や過剰な緩衝材のみ調整お願いします。'},{name:'海外決済の説明',text:'宝贝，不好意思～这是跨境支付，我这边可能没办法直接转账😭 可以在应用里付款吗？'}];
 const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
 const SIZES=['極小','小','中','大','特大','超特大'];
-function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...(Array.isArray(x.templates)?x.templates:TPL0.map(t=>({...t})))],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
+function savedLetters(x){
+ const notes=Array.isArray(x.templates)?x.templates:[];
+ if(x.retiredLettersRemoved)return notes;
+ return notes.filter(t=>t?.category!=null||!retiredLetters.some(r=>r.name===t?.name&&r.text===t.text));
+}
+function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...savedLetters(x)],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','キャンセル'];
 function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(!STATES.includes(p.state))p.state='購入済み';if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;return p}
@@ -1192,7 +1199,7 @@ ICONS.letterUndo='<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>';
 ICONS.letterRedo='<path d="m15 4 6 6-6 6M21 10H10a7 7 0 0 0-7 7v2"/>';
 ICONS.letterCopy='<rect x="9" y="8" width="12" height="14" rx="2"/><path d="M4 16V4h11"/>';
 V.tpl=()=>`<div class="letterTabs">${letterCategories.map((name,i)=>`<button class="${i===letterCategory?'pri':'ghost'}" aria-pressed="${i===letterCategory}" data-act="letterTab" data-id="${i}">${name}</button>`).join('')}</div>
-${S.templates.map((t,i)=>([1,2].includes(t.category)?t.category:0)===letterCategory?`<section class="card">
+${S.templates.map((t,i)=>([1,2].includes(t.category)?t.category:0)===letterCategory?`<section class="card letterCard">
 <div class="letterHead"><button class="letterTitle notr" data-act="tEdit" data-id="${i}" aria-label="${esc(t.name)}のタイトル変更・削除">${esc(t.name)}</button>
 <button data-act="tUndo" aria-label="${esc(t.name)}を元に戻す">${ic('letterUndo')}</button>
 <button data-act="tRedo" aria-label="${esc(t.name)}をやり直す">${ic('letterRedo')}</button>
@@ -1378,7 +1385,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797298800';
+const BUILD='1797299900';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
