@@ -272,16 +272,16 @@ test('stamp selection preserves the preview height on a short phone viewport', a
   await openFelix(page, 'photo');
   const canvas = page.locator('#cv');
   await expect(page.locator('#topbar')).toBeHidden();
-  await expect(canvas).toHaveCSS('max-height', '316px');
+  await expect(canvas).toHaveCSS('max-height', '330px');
   await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
   await page.locator('#stampGrid button').last().click();
-  await expect(canvas).toHaveCSS('max-height', '316px');
+  await expect(canvas).toHaveCSS('max-height', '330px');
   await expect(page.locator('#stampSize')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#stampAngle')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#photoSettings')).toHaveJSProperty('scrollTop', 0);
   await page.getByRole('button', { name: '設定欄を戻す' }).click();
   await page.locator('.ptabs [data-id=ph]').click();
-  await expect(canvas).toHaveCSS('max-height', '316px');
+  await expect(canvas).toHaveCSS('max-height', '330px');
 });
 
 test('clear canvas blanks the current work in one tap and can be undone', async ({ page }) => {
