@@ -427,7 +427,7 @@ textarea.letterBody:focus{outline:none}
 html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-behavior:none}
 .photo-studio body{height:100dvh;min-height:0;display:flex;flex-direction:column}
 .photo-studio main{flex:1;min-height:0;width:100%;margin:0 auto;display:flex;flex-direction:column;padding-bottom:4px}
-.photo-studio #topbar,.photo-studio nav{flex:none}
+.photo-studio nav{flex:none}
 .photo-studio nav{position:relative}
 .photo-studio #view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:clip}
 .photo-studio .psticky{position:relative;flex:none;margin:0;z-index:1}
@@ -546,9 +546,11 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 .pkopen{margin-top:10px;background:#fdeef3}.pbig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pbig figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;font-size:14px}.pbig img,.pbig .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px}.pbig figcaption{margin-bottom:6px;line-height:1.35}
 #pout img{width:100%;border-radius:10px;-webkit-touch-callout:default}
 
+@media (min-width:650px) and (min-height:700px) and (pointer:fine){
+ .photo-studio #cv{max-height:calc(40dvh + 70px)}
+}
 /* Single-column portrait editor: reserve space for actions, tabs and the collapsed sheet. */
 @media (orientation:portrait) and (max-width:649px), (orientation:portrait) and (max-aspect-ratio:799/1000) {
- .photo-studio #topbar{display:none}
  .photo-studio #view{container-type:size}
  .photo-studio .psticky{padding:7px 6px}
  .photo-studio #pSave{padding:4px 10px;font-size:14px;min-height:36px!important}
@@ -560,7 +562,6 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 /* Wider touch displays: use the available viewport, not the normal phone column. Keep OS safe areas intact. */
 @media (pointer:coarse) and (min-width: 500px) and (max-width: 1100px) and (min-aspect-ratio: 3/5){
  .photo-studio main{max-width:none;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));padding-top:max(4px,env(safe-area-inset-top))}
- .photo-studio #topbar.with-banner{padding-inline:24px}
  .photo-studio #nav{width:100%;padding-top:3px;padding-inline-end:max(4px,env(safe-area-inset-right));padding-inline-start:max(4px,env(safe-area-inset-left))}
  .photo-studio #nav button{padding-block:2px;min-height:44px}
  .photo-studio #view{gap:4px}
@@ -701,12 +702,12 @@ $('lbx').onclick=()=>{$('lb').hidden=true;$('lbimg').removeAttribute('src')};$('
 
 /* ---------- routing ---------- */
 const V={},AFTER={},ACT={};
-const PAGE_BANNERS={photo:'Photo Atelier',setup:'My Settings',stats:'Sales Journal',calc:'Profit Calculator',ship:'Shipping Costs',fx:'Currency Converter'};
+const PAGE_BANNERS={setup:'My Settings',stats:'Sales Journal',calc:'Profit Calculator',ship:'Shipping Costs',fx:'Currency Converter'};
 const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品・資料館',studios:'スタジオ一覧',dict:'テクスチャ辞典',gloss:'私の用語集',pkg:'Panda Express',unbox:'開封チェック',pkgview:'荷物の中身',pkgadd:'微店から荷物を追加',add:'画像から翻訳・登録',edit:'商品を登録',calc:'利益計算',stock:'在庫管理',ship:'海外送料',stats:'売上・利益',photoSale:'写真から売上を記録',tpl:'定型文',fx:'為替換算',photo:'写真スタジオ',setup:'設定・バックアップ'};
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'home',photoSale:'home',tpl:'tpl',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='tpl'||(v==='lens'&&!byId(lensDetailId)));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
+function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='tpl'||(v==='lens'&&!byId(lensDetailId)));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='photo'||v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function resetPageScroll(){
  document.querySelector('main').scrollTop=0;
@@ -1460,7 +1461,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797309600';
+const BUILD='1797320100';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
