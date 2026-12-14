@@ -642,22 +642,25 @@ function bindPhotoDrop(){
   void addPhotos(files);
  };
 }
-// Optional, in-memory diagnostics. Do not collect names, image bytes or EXIF.
-const timeImports=new URLSearchParams(location.search).get('photoTiming')==='1';
-function showImportTimes(report){
- if(appState.page!=='photo'||!$('m').hidden||report.session!==photoHistory.session||pendingImport)return;
- const seconds=ms=>ms==null?'—':(ms/1000).toFixed(2);
- const rows=report.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.type)} · ${r.mb} MB<br>${r.size||'失敗'}</td><td>${seconds(r.start)}</td><td>${seconds(r.load)}</td><td>${seconds(r.ready)}</td></tr>`).join('');
- openM(`<h2>写真の読み込み時間</h2>
- <p>ファイル受け取りから画像の準備まで <b>${seconds(report.ready)}秒</b><br>プレビューの描画処理 <b>${seconds(report.paint)}秒</b></p>
- <div style="overflow:auto"><table style="width:100%;font-size:12px;text-align:left;font-variant-numeric:tabular-nums">
- <thead><tr><th>順</th><th>受取形式・画像</th><th>開始</th><th>読込</th><th>展開</th></tr></thead>
- <tbody>${rows}</tbody></table></div>
- <p class="mute">受け取り時点を0秒とした経過秒数です。読込はload通知、展開はdecode完了。最大2枚ずつ同時に処理します。写真の選択中や受け取り前の待ち時間は含みません。</p>
- <button id="closePhotoTimes" class="pri wide">閉じる</button>`);
- $('closePhotoTimes').onclick=closeM;
+// Canvas can draw a loaded JPEG directly. Keep the original for export and
+// let previewPhotoSource handle the preview without a separate decode() barrier.
+async function loadPickedPhoto(file,url){
+ const im=new Image();
+ if(file.type==='image/jpeg'){
+  await new Promise((resolve,reject)=>{
+   im.onload=resolve;
+   im.onerror=reject;
+   im.src=url;
+  });
+  im.onload=im.onerror=null;
+  if(!im.naturalWidth||!im.naturalHeight)throw new Error('Empty JPEG');
+ }else{
+  im.src=url;
+  await im.decode();
+ }
+ return im;
 }
-// Decode at most two originals at once. Commit once in picker order for undo.
+// Load at most two originals at once. Commit once in picker order for undo.
 let pendingImport=null;
 function syncPhotoImport(){
  const job=pendingImport?.session===photoHistory.session?pendingImport:null;
@@ -667,7 +670,6 @@ function syncPhotoImport(){
  $('pfiles').disabled=!!job;
 }
 async function addPhotos(files){
- const report=timeImports?{origin:performance.now(),session:photoHistory.session,rows:[]}:null;
  const session=photoHistory.session;
  if(pendingImport?.session===session)return toast('写真を読み込んでいます');
  const batch=Array.from(files).slice(0,12-PH.length);
@@ -676,22 +678,13 @@ async function addPhotos(files){
  syncPhotoImport();
  const results=[];
  let next=0,failed=false;
- async function decodeNext(){
+ async function loadNext(){
   while(session===photoHistory.session&&next<batch.length){
    const i=next++;
-   const timing=report?(report.rows[i]={start:performance.now()-report.origin,
-    type:batch[i].type.replace(/^image\//,'').toUpperCase()||'不明',mb:(batch[i].size/1e6).toFixed(1)}):null;
    let url;
    try{
     url=URL.createObjectURL(batch[i]);
-    const im=new Image();
-    if(timing)im.addEventListener('load',()=>{timing.load=performance.now()-report.origin},{once:true});
-    im.src=url;
-    await im.decode();
-    if(timing){
-     timing.ready=performance.now()-report.origin;
-     timing.size=im.naturalWidth+'×'+im.naturalHeight;
-    }
+    const im=await loadPickedPhoto(batch[i],url);
     results[i]={url,im,z:1,x:0,y:0,rot:0};
    }catch{
     if(url)URL.revokeObjectURL(url);
@@ -702,17 +695,12 @@ async function addPhotos(files){
   }
  }
  try{
-  await Promise.all([decodeNext(),decodeNext()]);
+  await Promise.all([loadNext(),loadNext()]);
   const added=results.filter(Boolean);
   const accepted=session===photoHistory.session?added.splice(0,12-PH.length):[];
   for(const photo of added)URL.revokeObjectURL(photo.url);
   if(session!==photoHistory.session)return;
-  if(report)report.ready=performance.now()-report.origin;
   if(accepted.length){PH.push(...accepted);paintPhoto();recordPhotoEdit()}
-  if(report){
-   report.paint=performance.now()-report.origin-report.ready;
-   requestAnimationFrame(()=>requestAnimationFrame(()=>showImportTimes(report)));
-  }
   if(failed)toast('読み込めない写真がありました');
   else if(files.length>batch.length)toast('最大12枚までです');
  }finally{
