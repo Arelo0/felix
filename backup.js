@@ -1,7 +1,7 @@
 /* Portable backup export, inspection and restore. */
 function createFelixBackup({
   $, put, get, toast, ask, today, esc, saveFile, openM, closeM,
-  d2b, storageFmt, materializeShared, backupDataURL, projectExport, sharedWrite,
+  d2b, storageFmt, materializeShared, backupDataURL, lazyImageId, readSharedBlob, projectExport, sharedWrite,
   captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
 }) {
@@ -11,10 +11,62 @@ function createFelixBackup({
     return 'Felix_'+parts.year+'-'+parts.month+'-'+parts.day+'_'+parts.hour+'-'+parts.minute+'-'+parts.second+(compressed?'.json.gz':'.json');
   }
 
+  const zipMedia=new WeakMap();
+  function zipProgress(label,id='backupCompressionStatus'){
+    return (i,n)=>{if(i===n||i%10===0){const el=$(id);if(el)el.textContent=label+' '+i+' / '+n+' 枚'}};
+  }
+  async function zipExport(progress){
+    const snapshot=await backupSnapshot(false);
+    return FelixZip.pack(snapshot,key=>{
+      const h=lazyImageId(key);
+      if(h)return readSharedBlob(h);
+      if(!key.startsWith('data:image/'))throw Error('画像の参照が不正です');
+      return d2b(key);
+    },progress);
+  }
+  backupActions.bkZip=async(_,btn)=>{
+    if(backupBusy||cloudBusy)return;
+    backupBusy=true;btn.disabled=true;
+    const status=$('backupCompressionStatus');
+    status.textContent='ZIPを準備中…';
+    try{
+      const blob=await zipExport(zipProgress('画像を保存中'));
+      const name=backupName().replace('.json','.zip');
+      if(!await saveFile(name,blob)){showBackupDownload(name,blob);status.textContent='ダウンロードしてください';return}
+      await recordBackupExport();
+      status.textContent='ZIP作成完了 ♡ '+storageFmt(blob.size);
+    }catch(e){status.textContent='ZIPを作成できませんでした。'+e.message}
+    finally{backupBusy=false;btn.disabled=false}
+  };
+  async function zipRead(file){
+    const {data,images}=await FelixZip.unpack(file,zipProgress('ZIPを検査中'));
+    const used=new Set(),media=new Map();
+    async function decode(v,shared){
+      if(typeof v==='string'&&v.startsWith('data:,felix-shared-'))throw Error('invalid token');
+      if(!v||typeof v!=='object')return v;
+      if(Object.hasOwn(v,'felixSharedImage'))throw Error('invalid reference');
+      if(Object.hasOwn(v,'felixImage')){
+        const i=v.felixImage;
+        if(Object.keys(v).length!==1||!Number.isInteger(i)||!images[i])throw Error('invalid index');
+        const {h,blob}=images[i];used.add(i);
+        if(!shared)return backupDataURL(blob);
+        media.set('sharedImageV1:'+h,blob);
+        return 'data:,felix-shared-'+h;
+      }
+      for(const k of Object.keys(v))v[k]=await decode(v[k],shared);
+      return v;
+    }
+    for(const k of Object.keys(data))data[k]=await decode(data[k],['studio','lens','pkgs'].includes(k));
+    if(used.size!==images.length)throw Error('unused images');
+    zipMedia.set(data,media);
+    if(inspectBackupStructure(data).errors.length)throw Error('ZIPの記録に異常があります');
+    return data;
+  }
   function backupIsGzip(bytes){return bytes.length>=2&&bytes[0]===31&&bytes[1]===139}
   async function readBackupFile(file){
    if(!file)throw Error('ファイルが選択されていません');
    const header=new Uint8Array(await file.slice(0,2).arrayBuffer());
+   if(header[0]===80&&header[1]===75)return zipRead(file);
    if(!backupIsGzip(header))return JSON.parse(await file.text());
    if(typeof DecompressionStream!=='function')throw Error('このブラウザは圧縮バックアップの読み込みに対応していません。通常版を使用してください');
    const reader=file.stream().pipeThrough(new DecompressionStream('gzip')).getReader(),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];
@@ -79,11 +131,11 @@ function createFelixBackup({
     const fonts=array(x.fonts,'fonts'),seen=new Set();fonts.forEach((f,i)=>{if(!obj(f)||!/^FelixFont[a-f0-9]{32}$/i.test(f.key)||seen.has(f.key)||typeof f.name!=='string'||typeof f.data!=='string'||!/^data:application\/octet-stream;base64,[A-Za-z0-9+/]+={0,2}$/.test(f.data))error('fonts['+i+']','フォント形式が不正');else{seen.add(f.key);fontRows.push({key:f.key,data:f.data,path:'fonts['+i+']'})}});
    }else warnings.push({path:'felix',reason:'旧形式：写真編集・フォント等の完全検査は対象外'});
    walk(x,'backup');table.forEach((v,i)=>addImage(v,'imageTable['+i+']'));
-   counts.images=images.size;return {errors,warnings,images,counts,fontRows,version};
+   counts.images=images.size+(zipMedia.get(x)?.size||0);return {errors,warnings,images,counts,fontRows,version};
   }
-  async function inspectBackupFile(file){
+  async function inspectBackupFile(file,parsed){
    let result;
-   try{result=inspectBackupStructure(await readBackupFile(file))}catch{return {version:'unknown',counts:{},errors:[{path:'JSON',reason:'ファイルを解析できません'}],warnings:[]}}
+   try{result=inspectBackupStructure(parsed||await readBackupFile(file))}catch{return {version:'unknown',counts:{},errors:[{path:'JSON',reason:'ファイルを解析できません'}],warnings:[]}}
    for(const [data,where] of result.images){
     let url;try{url=URL.createObjectURL(d2b(data));const im=new Image();im.src=url;await im.decode();if(!im.naturalWidth)throw Error('image')}catch{result.errors.push({path:where.path,reason:'画像を展開できません'})}finally{if(url)URL.revokeObjectURL(url)}
    }
@@ -104,9 +156,9 @@ function createFelixBackup({
 
   /* Full portable backup: explicit allowlist, no credentials. */
   let backupBusy=false;
-  async function bkText(){
+  async function backupSnapshot(inline){
    const captured=JSON.parse(JSON.stringify(captureBackup()));
-   const snapshot=await materializeShared(captured);
+   const snapshot=inline?await materializeShared(captured):captured;
    const photos=currentPhotos().map(async ({url,z,x,y,rot})=>{
     const response=await fetch(url);if(!response.ok)throw Error('photo');
     return {z,x,y,rot,url:await backupDataURL(await response.blob())};
@@ -117,6 +169,10 @@ function createFelixBackup({
     const bytes=await get('studioFont:'+row.key);if(!(bytes instanceof ArrayBuffer))throw Error('font');
     snapshot.fonts.push({key:row.key,name:row.name,data:await backupDataURL(new Blob([bytes],{type:'application/octet-stream'}))});
    }
+   return snapshot;
+  }
+  async function bkText(){
+   const snapshot=await backupSnapshot(true);
    const imageTable=[],imageIds=new Map();const encode=v=>{if(typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)){if(!imageIds.has(v)){imageIds.set(v,imageTable.length);imageTable.push(v)}return {felixImage:imageIds.get(v)}}if(Array.isArray(v))return v.map(encode);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]));return v};const packed=encode(snapshot);packed.felix=4;packed.imageTable=imageTable;return JSON.stringify(packed);
   }
   function showBackupDownload(name,blob){
@@ -159,7 +215,7 @@ function createFelixBackup({
      if(!obj(f)||!/^FelixFont[a-f0-9]{32}$/i.test(f.key)||seen.has(f.key)||typeof f.name!=='string'||!/^data:application\/octet-stream;base64,/.test(f.data))throw Error('font');
      seen.add(f.key);const bytes=await d2b(f.data).arrayBuffer(),face=new FontFace(f.key,bytes);await face.load();faces.push({key:f.key,name:f.name,bytes,face});
     }
-    await applyFullBackup(x,settings,photos,faces);
+    await applyFullBackup(x,settings,photos,faces,zipMedia.get(x));return true;
    }catch(e){for(const p of photos)if(!currentPhotos().includes(p))URL.revokeObjectURL(p.url);toast('復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
   }
   function showBackupCopy(data){
@@ -339,14 +395,33 @@ function createFelixBackup({
   backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);clearCloudHistory();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続')};
   backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
     const folder=await readCloudFolder();if(folder)await verifyCloudFolder(folder.id);
-    cloudStatus('バックアップを作成中…');let blob;backupBusy=true;
-    try{blob=new Blob([await bkText()],{type:'application/json'});if(typeof CompressionStream==='function')blob=await makeCompressedBackup(blob)}finally{backupBusy=false}
-    const compressed=blob.type!=='application/json',mime=compressed?'application/gzip':'application/json';
-    const name=backupName(compressed);
-    const boundary='felix_'+crypto.randomUUID();const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
-    const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
-    cloudStatus('Google Driveへ保存中…');
-    const r=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,parents',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});const f=await r.json();
+    cloudStatus('ZIPを準備中…');
+    const blob=await zipExport(zipProgress('画像を保存中','cloudStatus'));
+    const name=backupName().replace('.json','.zip'),mime=blob.type;
+    const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
+    const session=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,parents',{
+      method:'POST',headers:{'Content-Type':'application/json','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)
+    });
+    const target=session.headers.get('Location');
+    if(!target||new URL(target).origin!=='https://www.googleapis.com')throw Error('保存先を確認できません');
+    let f=null;
+    for(let start=0;start<blob.size;){
+      const end=Math.min(start+8*1024*1024,blob.size);
+      cloudReady();
+      cloudStatus('Google Driveへ保存中… '+Math.floor(100*start/blob.size)+'%');
+      const r=await fetch(target,{method:'PUT',redirect:'error',headers:{
+        Authorization:'Bearer '+cloudToken,'Content-Type':mime,'Content-Range':'bytes '+start+'-'+(end-1)+'/'+blob.size
+      },body:blob.slice(start,end,mime)});
+      if(r.status===308){
+        const match=/^bytes=0-(\d+)$/.exec(r.headers.get('Range')||'');
+        if(!match||Number(match[1])+1!==end)throw Error('転送位置を確認できません');
+        start=end;
+      }else{
+        if(!r.ok||end!==blob.size)throw Error('転送に失敗しました ('+r.status+')');
+        f=await r.json();break;
+      }
+    }
+    if(!f)throw Error('保存結果を確認できません');
     if(!f.id||Number(f.size)!==blob.size||(folder&&!f.parents?.includes(folder.id)))throw Error('保存サイズを確認できませんでした。Driveを確認してください');
     const savedAt=new Date().toISOString();await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
@@ -386,7 +461,7 @@ function createFelixBackup({
       option.name='olderBackup';
       option.value=file.id;
       const caption=document.createElement('span');
-      const name=file.name.match(/^Felix_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.json(?:\.gz)?$/);
+      const name=file.name.match(/^Felix_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.(?:json(?:\.gz)?|zip)$/);
       caption.textContent=(name?name[1].replaceAll('-','/')+' '+name.slice(2).join(':'):file.name)+' · '+storageFmt(Number(file.size)||0);
       row.append(option,caption);
       list.append(row);
@@ -449,7 +524,7 @@ function createFelixBackup({
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
   };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
-    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const report=await inspectBackupFile(blob);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}await restore(await readBackupFile(blob));cloudStatus('復元処理終了。画面の通知を確認してください');
+    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const parsed=await readBackupFile(blob);const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}await restore(parsed);cloudStatus('復元処理終了。画面の通知を確認してください');
   });
 
   return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,

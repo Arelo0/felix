@@ -80,6 +80,9 @@ function createFelixStorage(device) {
   async function sharedPack(entries){
    const images=new Map(),seen=new Map(),packed=[];
    for(const [key,value] of entries){
+    if(/^sharedImageV1:[a-f0-9]{64}$/.test(key)&&value instanceof Blob){
+     images.set(key.slice('sharedImageV1:'.length),value);continue;
+    }
     if(!sharedRoots.has(key)){packed.push([key,value]);continue}
     const strings=new Set();sharedWalk(value,v=>{if(typeof v==='string'&&sharedImagePattern.test(v))strings.add(v);return v});
     for(const url of strings)if(!seen.has(url)){
