@@ -341,10 +341,10 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 .letterTabs{display:flex;overflow-x:auto;gap:6px;padding:6px 0;scrollbar-width:none}
 .letterTabs button{flex:none;white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
 .letterHead{display:flex;align-items:center;border-bottom:1px dashed #e7c7bc;margin-bottom:12px}
-.letterHead b{flex:1;overflow-wrap:anywhere;color:#a34e68}
-.letterHead button{background:transparent;color:#996c55;border:0;box-shadow:none;width:44px;height:44px;padding:11px}
+.letterHead .letterTitle{font-size:16px;font-weight:bold;text-align:left;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex:1;overflow-wrap:anywhere;color:#a34e68}
+.letterHead button:not(.letterTitle){background:transparent;color:#996c55;border:0;box-shadow:none;width:44px;height:44px;padding:11px}
 .letterHead button:last-child{color:#ae4868;background:#f8e4ea}
-.letterBody{font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.letterHead button:disabled{opacity:.35}textarea.letterBody{display:block;min-height:30px;resize:none;overflow:hidden;border:0;border-radius:0;padding:0;background:transparent;font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
 #letterText{min-height:32dvh;font-size:16px;line-height:1.6}
 </style></head><body>
 <main>
@@ -635,7 +635,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'home',photoSale:'home',tpl:'tpl',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
+function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function resetPageScroll(){
  document.querySelector('main').scrollTop=0;
@@ -1188,38 +1188,83 @@ AFTER.stats=()=>{
 
 const letterCategories=['商品用','購入へのあいさつ','発送通知あいさつ'];
 let letterCategory=0;
-ICONS.letterEdit='<path d="M4 20l1-5L17 3l4 4L9 19zM14 6l4 4"/>';
+ICONS.letterUndo='<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>';
 ICONS.letterCopy='<rect x="9" y="8" width="12" height="14" rx="2"/><path d="M4 16V4h11"/>';
 V.tpl=()=>`<div class="letterTabs">${letterCategories.map((name,i)=>`<button class="${i===letterCategory?'pri':'ghost'}" aria-pressed="${i===letterCategory}" data-act="letterTab" data-id="${i}">${name}</button>`).join('')}</div>
 ${S.templates.map((t,i)=>([1,2].includes(t.category)?t.category:0)===letterCategory?`<section class="card">
-<div class="letterHead"><b class="notr">${esc(t.name)}</b>
-<button data-act="tEdit" data-id="${i}" aria-label="${esc(t.name)}を編集">${ic('letterEdit')}</button>
+<div class="letterHead"><button class="letterTitle notr" data-act="tEdit" data-id="${i}" aria-label="${esc(t.name)}のタイトル変更・削除">${esc(t.name)}</button>
+<button data-act="tUndo" aria-label="${esc(t.name)}を元に戻す">${ic('letterUndo')}</button>
 <button data-act="tCopy" data-id="${i}" aria-label="${esc(t.name)}をコピー">${ic('letterCopy')}</button></div>
-<div class="letterBody notr">${esc(t.text)}</div></section>`:'').join('')}
+<textarea rows="1" class="letterBody notr" data-index="${i}" aria-label="${esc(t.name)}の本文">
+${esc(t.text)}</textarea></section>`:'').join('')}
 <button class="ghost wide" data-act="tAdd">＋ 定型文を追加</button>`;
-AFTER.tpl=()=>document.querySelector('.letterTabs .pri').scrollIntoView({block:'nearest',inline:'nearest'});
+const letterUndo=new WeakMap();
+let letterTimer,letterResize;
+function flushLetters(){
+ if(!letterTimer)return;
+ clearTimeout(letterTimer);letterTimer=null;
+ return saveS();
+}
+window.addEventListener('pagehide',flushLetters);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushLetters()});
+function fitLetter(el){
+ el.style.height='0px';
+ el.style.height=el.scrollHeight+'px';
+}
+AFTER.tpl=()=>{
+ document.querySelector('.letterTabs .pri').scrollIntoView({block:'nearest',inline:'nearest'});
+ const fields=document.querySelectorAll('.letterBody');
+ const resize=()=>fields.forEach(fitLetter);
+ resize();
+ let width=$('view').clientWidth;
+ letterResize=new ResizeObserver(()=>{if(width!==$('view').clientWidth){width=$('view').clientWidth;resize()}});
+ letterResize.observe($('view'));
+ fields.forEach(el=>{
+   const t=S.templates[el.dataset.index],undo=el.closest('section').querySelector('[data-act=tUndo]');
+   const stack=letterUndo.get(t)||[];
+   letterUndo.set(t,stack);
+   undo.disabled=!stack.length;
+   let last=0;
+   el.onblur=()=>{last=0;flushLetters()};
+   el.oninput=e=>{
+     if(t.text===el.value)return;
+     const now=Date.now();
+     if(!last||now-last>1000||e.inputType==='insertFromPaste'||e.inputType==='deleteByCut'){
+       stack.push(t.text);
+       if(stack.length>30)stack.shift();
+     }
+     last=now;undo.disabled=false;t.text=el.value;
+     fitLetter(el);
+     clearTimeout(letterTimer);letterTimer=setTimeout(flushLetters,250);
+   };
+   undo.onclick=()=>{
+     if(!stack.length)return;
+     last=0;el.value=t.text=stack.pop();undo.disabled=!stack.length;
+     fitLetter(el);saveS();
+   };
+ });
+};
 ACT.letterTab=i=>{letterCategory=+i;show('tpl');resetPageScroll()};
 function editLetter(i){
  const old=S.templates[i];
- openM(`<h2>${old?'定型文を編集':'定型文を追加'}</h2>
+ openM(`<h2>${old?'タイトルを変更':'定型文を追加'}</h2>
  <label for="letterName">タイトル</label><input id="letterName" value="${esc(old?.name||'')}">
- <label for="letterText">文章</label><textarea id="letterText">${esc(old?.text||'')}</textarea>
- <button class="pri wide" id="letterDraft">保存せずにコピー</button>
+ ${old?'':'<label for="letterText">文章</label><textarea id="letterText"></textarea>'}
  <div class="row" style="margin-top:10px"><button class="ghost" id="letterCancel">閉じる</button>
  ${old?'<button class="ghost" id="letterDelete">削除</button>':''}
  <button class="pri" id="letterSave">保存</button></div>`);
  $('letterCancel').onclick=closeM;
- $('letterDraft').onclick=()=>{const text=$('letterText').value;if(text.trim())copy(text)};
  const commit=async(next,button)=>{
    const before=S.templates;if(button)button.disabled=true;S.templates=next;
    if(!await saveS()){S.templates=before;if(button)button.disabled=false;return}
    closeM();show('tpl');
  };
  $('letterSave').onclick=e=>{
-   const name=$('letterName').value.trim(),text=$('letterText').value;
-   if(!name||!text.trim())return toast('タイトルと文章を入力してね');
+   const name=$('letterName').value.trim(),text=old?old.text:$('letterText').value;
+   if(!name||(!old&&!text.trim()))return toast('タイトルと文章を入力してね');
    const next=S.templates.slice();
    next[old?i:next.length]={...old,name,text,category:letterCategory};
+   if(old&&letterUndo.has(old))letterUndo.set(next[i],letterUndo.get(old));
    commit(next,e.currentTarget);
  };
  if(old)$('letterDelete').onclick=async()=>{
