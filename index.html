@@ -337,6 +337,15 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
  html.paper-ledger .paper-bottom {height:auto;aspect-ratio:940/240}
  html.fs-settings-page :is(.fs-hero,.fs-footer) {max-width:100%}
 }
+</style><style>
+.letterTabs{display:flex;overflow-x:auto;gap:6px;padding:6px 0;scrollbar-width:none}
+.letterTabs button{flex:none;white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
+.letterHead{display:flex;align-items:center;border-bottom:1px dashed #e7c7bc;margin-bottom:12px}
+.letterHead .letterTitle{font-size:16px;font-weight:bold;text-align:left;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex:1;overflow-wrap:anywhere;color:#a34e68}
+.letterHead button:not(.letterTitle){background:transparent;color:#996c55;border:0;box-shadow:none;width:44px;height:44px;padding:11px}
+.letterHead button:last-child{color:#ae4868;background:#f8e4ea}
+.letterHead button:disabled{opacity:.35}textarea.letterBody{display:block;min-height:30px;resize:none;overflow:hidden;border:0;border-radius:0;padding:0;background:transparent;font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+#letterText{min-height:32dvh;font-size:16px;line-height:1.6}
 </style></head><body>
 <main>
 <style>
@@ -519,7 +528,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 
 <script src="photo-frames.js?v=pencil1"></script>
 <script src="storage.js?v=1796928990"></script>
-<script src="backup.js?v=1797298500"></script>
+<script src="backup.js?v=1797298800"></script>
 <script src="calculations.js?v=1797298600"></script>
 <script src="panda-express.js?v=1797118800"></script>
 <script src="photo-atelier.js?v=1797294800"></script>
@@ -533,6 +542,7 @@ const today=()=>new Date().toLocaleDateString('sv-SE');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const isImg=s=>typeof s==='string'&&(s.startsWith('data:image/')||!!lazyImageId(s));
 const ICONS={home:'<path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/>',calc:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M9 11h.1M15 11h.1M9 15h.1M15 15h.1M9 19h.1M15 19h.1"/>',bag:'<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',box:'<path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/>',truck:'<path d="M2 5h12v12H2zM14 9h4l4 4v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',chart:'<path d="M3 20v-5M9 20v-8M15 20v-11M21 20V4"/>',chat:'<path d="M3 3h14v11H8l-5 4zM18 8h4v13l-5-4h-5"/>',gear:'<circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',store:'<path d="M4 9l1.5-5h13L20 9M4 9h16v1a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 10zM5 12.5V20h14v-7.5M10 20v-5h4v5"/>',book:'<path d="M12 6C10 4.5 7 4 4 4.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14C17 4 14 4.5 12 6zM12 6v14"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/>',photo:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',yen:'<path d="M6 3l6 8 6-8M12 11v10M7 13h10M7 17h10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'};
+ICONS.letter='<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7M3 18l6-7m12 7-6-7"/>';
 const ic=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 const d2b=d=>{const [h,b]=d.split(','),bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.slice(5,h.indexOf(';'))})};
 let framed=false;try{framed=window.top!==window}catch(e){framed=true}
@@ -557,10 +567,11 @@ const saveG=async()=>{try{await put('gloss',G);return true}catch(e){toast('保�
 const saveL=async()=>{try{await put('lens',L);return true}catch(e){toast('保存できませんでした。容量を確認してね');return false}};
 
 /* ---------- data ---------- */
+const listingDefaults=[{"name": "商品タイトル", "text": "uu 的捏 スクイーズ 捏捏 squishy", "category": 0}, {"name": "商品説明文", "text": "小云日記\n\n- テクスチャ: チーズ泥 1.0\n- 付属品: タグ、ステッカー\n\n中国公式にて購入 *.+\n\nプチプチに包み、水濡れ防止をし\nゆうパケットポストまたは mini にて発送予定です。\n\n\nおまとめ購入も大歓迎です :)\nおまとめ割引については「投稿」に詳細を記載しておりますので、ぜひご覧ください。", "category": 0}, {"name": "投稿用の説明文", "text": "Damianao\n\n①〜⑤の中で、欲しいもの・気になるものがある方いらっしゃいましたら、番号をコメントしてください✎〰︎.\nご希望がありましたら専用出品いたします☺︎\n\n各 円\n\nすべてタグ、ステッカー付きです ､♡/", "category": 0}, {"name": "本日発送予定", "text": "この度はご購入いただきありがとうございます☺︎\n\nお品物は本日発送予定ですので、今しばらくお待ちくださいませ₊˚⊹ お取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送準備中", "text": "この度はご購入いただきありがとうございます☺︎\n\n早速、発送準備を進めてまいります♡\n発送まで今しばらくお待ちくださいませ₊˚⊹\nお取引終了まで、どうぞよろしくお願いいたします (՞ . .՞)″", "category": 1}, {"name": "発送手続き完了", "text": "お待たせいたしました☺︎\n先ほど発送手続きが完了いたしました♡\n商品ご到着まで少しお時間をいただきますが、\n引き続きよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}, {"name": "ポスト投函", "text": "お待たせいたしました☺︎\n先ほどポストへ投函いたしました₊˚⊹\nお届けまで今しばらくお待ちいただけますと幸いです。引き続き、どうぞよろしくお願いいたします ᴗ͈ˬᴗ͈ꕤ", "category": 2}];
 const TPL0=[{name:'梱包のお願い',text:'各ショップの箱のまま梱包してください。箱を潰さないよう丁寧に梱包をお願いします。おまけなどの付属品も必ず忘れずに同梱してください。無理な圧縮は不要です。大きすぎるダンボール使用や過剰な緩衝材のみ調整お願いします。'},{name:'海外決済の説明',text:'宝贝，不好意思～这是跨境支付，我这边可能没办法直接转账😭 可以在应用里付款吗？'}];
 const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
 const SIZES=['極小','小','中','大','特大','超特大'];
-function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],templates:Array.isArray(x.templates)?x.templates:TPL0.map(t=>({...t})),settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
+function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...(Array.isArray(x.templates)?x.templates:TPL0.map(t=>({...t})))],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','キャンセル'];
 function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(!STATES.includes(p.state))p.state='購入済み';if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;return p}
@@ -621,10 +632,10 @@ $('lbx').onclick=()=>{$('lb').hidden=true;$('lbimg').removeAttribute('src')};$('
 const V={},AFTER={},ACT={};
 const PAGE_BANNERS={photo:'Photo Atelier',setup:'My Settings',stats:'Sales Journal',calc:'Profit Calculator',ship:'Shipping Costs',fx:'Currency Converter'};
 const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品・資料館',studios:'スタジオ一覧',dict:'テクスチャ辞典',gloss:'私の用語集',pkg:'Panda Express',unbox:'開封チェック',pkgview:'荷物の中身',pkgadd:'微店から荷物を追加',add:'画像から翻訳・登録',edit:'商品を登録',calc:'利益計算',stock:'在庫管理',ship:'海外送料',stats:'売上・利益',photoSale:'写真から売上を記録',tpl:'定型文',fx:'為替換算',photo:'写真スタジオ',setup:'設定・バックアップ'};
-const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'stats',photoSale:'stats',tpl:'stock',fx:'stock',photo:'photo',setup:'setup'};
+const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'home',photoSale:'home',tpl:'tpl',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['stats','chart','売上・利益'],['photo','photo','写真'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
+function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function resetPageScroll(){
  document.querySelector('main').scrollTop=0;
@@ -646,7 +657,7 @@ V.home=()=>{return `
 <section class="home-storybook"><div class="search home-search lens-search"><button type="button" data-act="hFind" aria-label="検索"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg></button><input id="hq" type="search" aria-label="スタジオ名・商品名・素材で検索" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"></div>
 <div class="hero-box"><button class="hero-act" data-go="add">${ic('scan')}画像から翻訳・登録 ♡<small>スクリーンショットから商品情報を整理</small></button></div>
 <div class="sect home-count"><small>${L.length}件の記録</small></div>
-<button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile purchase-shortcut" data-go="lens">${ic('bag')}購入商品</button><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button></div>
+<button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button><button class="tile purchase-shortcut" data-go="stats">${ic('chart')}売上・利益</button></div>
 <p class="home-motto">♡ 小さな幸せ、ひとつずつ。 ♡</p></section>`};
 AFTER.home=()=>{$('hq').onkeydown=e=>{if(e.key==='Enter')ACT.hFind()}};
 ACT.hFind=()=>{lensDetailId=null;lensLimit=60;LF={q:$('hq').value,shop:'',st:''};go('lens')};
@@ -1175,11 +1186,100 @@ AFTER.stats=()=>{
   paint();
 };
 
-V.tpl=()=>`<section class="card"><button class="pri wide" data-act="tAdd">＋ 定型文を追加</button></section>${S.templates.map((t,i)=>`<section class="card"><b class="notr">${esc(t.name)}</b><p class="pre notr">${esc(t.text)}</p><div class="acts"><button class="pri" data-act="tCopy" data-id="${i}">コピー</button><button data-act="tEdit" data-id="${i}">編集</button><button class="ghost" data-act="tDel" data-id="${i}">削除</button></div></section>`).join('')}`;
-const tForm=t=>formM(t?'定型文を編集':'定型文を追加',[{id:'n',label:'タイトル',value:t?.name||''},{id:'t',label:'文章',type:'textarea',value:t?.text||''}]);
-ACT.tAdd=async()=>{const f=await tForm();if(f&&f.n.trim()&&f.t.trim()){S.templates.push({name:f.n.trim(),text:f.t});await saveS();show('tpl')}};
-ACT.tEdit=async i=>{const f=await tForm(S.templates[i]);if(f&&f.n.trim()&&f.t.trim()){S.templates[i]={name:f.n.trim(),text:f.t};await saveS();show('tpl')}};
-ACT.tDel=async i=>{if(await ask('この定型文を削除しますか？','削除する')){S.templates.splice(+i,1);await saveS();show('tpl')}};
+const letterCategories=['商品用','購入へのあいさつ','発送通知あいさつ'];
+let letterCategory=0;
+ICONS.letterUndo='<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>';
+ICONS.letterRedo='<path d="m15 4 6 6-6 6M21 10H10a7 7 0 0 0-7 7v2"/>';
+ICONS.letterCopy='<rect x="9" y="8" width="12" height="14" rx="2"/><path d="M4 16V4h11"/>';
+V.tpl=()=>`<div class="letterTabs">${letterCategories.map((name,i)=>`<button class="${i===letterCategory?'pri':'ghost'}" aria-pressed="${i===letterCategory}" data-act="letterTab" data-id="${i}">${name}</button>`).join('')}</div>
+${S.templates.map((t,i)=>([1,2].includes(t.category)?t.category:0)===letterCategory?`<section class="card">
+<div class="letterHead"><button class="letterTitle notr" data-act="tEdit" data-id="${i}" aria-label="${esc(t.name)}のタイトル変更・削除">${esc(t.name)}</button>
+<button data-act="tUndo" aria-label="${esc(t.name)}を元に戻す">${ic('letterUndo')}</button>
+<button data-act="tRedo" aria-label="${esc(t.name)}をやり直す">${ic('letterRedo')}</button>
+<button data-act="tCopy" data-id="${i}" aria-label="${esc(t.name)}をコピー">${ic('letterCopy')}</button></div>
+<textarea rows="1" class="letterBody notr" data-index="${i}" aria-label="${esc(t.name)}の本文">
+${esc(t.text)}</textarea></section>`:'').join('')}
+<button class="ghost wide" data-act="tAdd">＋ 定型文を追加</button>`;
+const letterUndo=new WeakMap();
+let letterTimer,letterResize;
+function flushLetters(){
+ if(!letterTimer)return;
+ clearTimeout(letterTimer);letterTimer=null;
+ return saveS();
+}
+window.addEventListener('pagehide',flushLetters);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushLetters()});
+function fitLetter(el){
+ el.style.height='0px';
+ el.style.height=el.scrollHeight+'px';
+}
+AFTER.tpl=()=>{
+ document.querySelector('.letterTabs .pri').scrollIntoView({block:'nearest',inline:'nearest'});
+ const fields=document.querySelectorAll('.letterBody');
+ const resize=()=>fields.forEach(fitLetter);
+ resize();
+ let width=$('view').clientWidth;
+ letterResize=new ResizeObserver(()=>{if(width!==$('view').clientWidth){width=$('view').clientWidth;resize()}});
+ letterResize.observe($('view'));
+ fields.forEach(el=>{
+   const t=S.templates[el.dataset.index],undo=el.closest('section').querySelector('[data-act=tUndo]');
+   const redo=el.closest('section').querySelector('[data-act=tRedo]');
+   const {stack,forward}=letterUndo.get(t)||{stack:[],forward:[]};
+   letterUndo.set(t,{stack,forward});
+   redo.disabled=!forward.length;
+   undo.disabled=!stack.length;
+   let last=0;
+   el.onblur=()=>{last=0;flushLetters()};
+   el.oninput=e=>{
+     if(t.text===el.value)return;
+     const now=Date.now();
+     if(!last||now-last>1000||e.inputType==='insertFromPaste'||e.inputType==='deleteByCut'){
+       stack.push(t.text);
+       if(stack.length>30)stack.shift();
+     }
+     forward.length=0;redo.disabled=true;last=now;undo.disabled=false;t.text=el.value;
+     fitLetter(el);
+     clearTimeout(letterTimer);letterTimer=setTimeout(flushLetters,250);
+   };
+   function step(from,to){
+     if(!from.length)return;
+     last=0;to.push(t.text);el.value=t.text=from.pop();
+     undo.disabled=!stack.length;redo.disabled=!forward.length;
+     fitLetter(el);saveS();
+   }
+   undo.onclick=()=>step(stack,forward);
+   redo.onclick=()=>step(forward,stack);
+ });
+};
+ACT.letterTab=i=>{letterCategory=+i;show('tpl');resetPageScroll()};
+function editLetter(i){
+ const old=S.templates[i];
+ openM(`<h2>${old?'タイトルを変更':'定型文を追加'}</h2>
+ <label for="letterName">タイトル</label><input id="letterName" value="${esc(old?.name||'')}">
+ ${old?'':'<label for="letterText">文章</label><textarea id="letterText"></textarea>'}
+ <div class="row" style="margin-top:10px"><button class="ghost" id="letterCancel">閉じる</button>
+ ${old?'<button class="ghost" id="letterDelete">削除</button>':''}
+ <button class="pri" id="letterSave">保存</button></div>`);
+ $('letterCancel').onclick=closeM;
+ const commit=async(next,button)=>{
+   const before=S.templates;if(button)button.disabled=true;S.templates=next;
+   if(!await saveS()){S.templates=before;if(button)button.disabled=false;return}
+   closeM();show('tpl');
+ };
+ $('letterSave').onclick=e=>{
+   const name=$('letterName').value.trim(),text=old?old.text:$('letterText').value;
+   if(!name||(!old&&!text.trim()))return toast('タイトルと文章を入力してね');
+   const next=S.templates.slice();
+   next[old?i:next.length]={...old,name,text,category:letterCategory};
+   if(old&&letterUndo.has(old))letterUndo.set(next[i],letterUndo.get(old));
+   commit(next,e.currentTarget);
+ };
+ if(old)$('letterDelete').onclick=async()=>{
+   if(await ask('この定型文を削除しますか？','削除する'))await commit(S.templates.filter((_,j)=>j!==i));
+ };
+}
+ACT.tAdd=()=>editLetter();
+ACT.tEdit=i=>editLetter(+i);
 ACT.tCopy=i=>copy(S.templates[i].text);
 
 /* ---------- SETUP & BACKUP ---------- */
@@ -1278,7 +1378,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797298600';
+const BUILD='1797298800';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
