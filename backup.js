@@ -219,13 +219,18 @@ function createFelixBackup({
   // Google Drive: user-initiated OAuth, short-lived token held only in memory.
   const cloudClientId='838871443449-sprasaharar33l4jjqtnjoi8ba7d0ipj.apps.googleusercontent.com';
   let cloudToken='',cloudUntil=0,cloudBusy=false,cloudClient=null,cloudFiles=new Map(),cloudEver=false,cloudPending=false,cloudTimer=0,cloudLoadPromise=null;
-  let cloudHistoryNext = '';
+  let cloudHistoryNext = '', recentBackupCount = 0;
   function clearCloudHistory(){
     cloudFiles.clear();
     cloudHistoryNext = '';
+    recentBackupCount = 0;
+    if($('olderBackupList'))closeM();
     $('cloudList')?.replaceChildren();
   }
-  function cloudStatus(message){const el=$('cloudStatus');if(el)el.textContent=message}
+  function cloudStatus(message){
+    const el=$('olderBackupStatus')||$('cloudStatus');
+    if(el)el.textContent=message;
+  }
   function cloudValid(){return !!cloudToken&&Date.now()<cloudUntil}
   function cloudPaint(){
     if(cloudToken&&!cloudValid()){cloudToken='';clearCloudHistory();cloudStatus('認証期限切れ。Googleに再接続してください')}
@@ -234,7 +239,7 @@ function createFelixBackup({
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
     if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
     if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
-    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
+    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudHistoryNext],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
   }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
@@ -370,24 +375,77 @@ function createFelixBackup({
       list.append(more);
     }
   }
+  function appendOlderBackupOptions(){
+    const list=$('olderBackupList');
+    if(!list)return;
+    const older=[...cloudFiles.values()].slice(recentBackupCount);
+    for(const file of older.slice(list.childElementCount)){
+      const row=document.createElement('label');
+      const option=document.createElement('input');
+      option.type='radio';
+      option.name='olderBackup';
+      option.value=file.id;
+      const caption=document.createElement('span');
+      const name=file.name.match(/^Felix_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.json(?:\.gz)?$/);
+      caption.textContent=(name?name[1].replaceAll('-','/')+' '+name.slice(2).join(':'):file.name)+' · '+storageFmt(Number(file.size)||0);
+      row.append(option,caption);
+      list.append(row);
+    }
+    $('olderBackupNext').hidden=!cloudHistoryNext;
+  }
   async function loadCloudHistory(pageSize,pageToken=''){
     cloudStatus('履歴を取得中…');
-    const query = new URLSearchParams({
+    const query=new URLSearchParams({
       q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",
       fields:'nextPageToken,files(id,name,size,createdTime)',
       orderBy:'createdTime desc',
       pageSize:String(pageSize)
     });
     if(pageToken)query.set('pageToken',pageToken);
-    const result = await (await cloudFetch(cloudBase+'?'+query)).json();
+    const result=await (await cloudFetch(cloudBase+'?'+query)).json();
     if(!pageToken)cloudFiles.clear();
     for(const file of result.files||[])cloudFiles.set(file.id,file);
-    cloudHistoryNext = result.nextPageToken||'';
-    renderCloudHistory();
-    cloudStatus(cloudFiles.size||cloudHistoryNext?'最新 '+cloudFiles.size+' 件を表示':'バックアップはありません');
+    cloudHistoryNext=result.nextPageToken||'';
+    if(pageToken){
+      appendOlderBackupOptions();
+      if($('olderBackupStatus'))cloudStatus(cloudFiles.size-recentBackupCount+' 件を表示');
+    }else{
+      recentBackupCount=cloudFiles.size;
+      renderCloudHistory();
+      cloudStatus(recentBackupCount||cloudHistoryNext?'最新 '+recentBackupCount+' 件を表示':'バックアップはありません');
+    }
   }
   backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(3));
-  backupActions.cloudHistoryMore=(_,btn)=>{
+  backupActions.cloudHistoryMore=(_,trigger)=>{
+    if(!cloudValid()||cloudBusy||cloudPending)return;
+    openM(`<div class="older-backup-picker">
+      <h2 id="olderBackupTitle">以前のバックアップ</h2>
+      <p id="olderBackupStatus" class="mute" role="status"></p>
+      <div id="olderBackupList" role="group" aria-labelledby="olderBackupTitle"></div>
+      <button id="olderBackupNext" class="wide ghost" data-act="cloudHistoryNext">さらに古い履歴を表示</button>
+      <div class="row">
+        <button id="olderBackupClose" class="ghost">閉じる</button>
+        <button id="olderBackupRestore" class="pri" disabled>検査して復元</button>
+      </div>
+    </div>`);
+    const list=$('olderBackupList'),restore=$('olderBackupRestore'),close=$('olderBackupClose');
+    list.onchange=()=>{restore.disabled=!list.querySelector(':checked')};
+    close.onclick=()=>{closeM();trigger.focus({preventScroll:true})};
+    $('mbox').querySelector('.older-backup-picker').onkeydown=e=>{
+      if(e.key==='Escape'){e.preventDefault();close.click()}
+    };
+    restore.onclick=()=>{
+      const selected=list.querySelector(':checked');
+      if(!selected||cloudBusy||cloudPending)return;
+      closeM();
+      backupActions.cloudRestore(selected.value,trigger);
+    };
+    appendOlderBackupOptions();
+    close.focus({preventScroll:true});
+    cloudStatus(list.childElementCount+' 件を表示');
+    if(!list.childElementCount&&cloudHistoryNext)backupActions.cloudHistoryNext(null,$('olderBackupNext'));
+  };
+  backupActions.cloudHistoryNext=(_,btn)=>{
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
   };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
