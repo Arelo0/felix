@@ -576,10 +576,12 @@ const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:
 const SIZES=['極小','小','中','大','特大','超特大'];
 function savedLetters(x){
  const notes=Array.isArray(x.templates)?x.templates:[];
- if(x.retiredLettersRemoved)return notes;
- return notes.filter(t=>t?.category!=null||!retiredLetters.some(r=>r.name===t?.name&&r.text===t.text));
+ const kept=x.emptyPaymentRemoved?notes:notes.filter(t=>
+   !(t?.name==='海外決済の説明'&&(t.category==null||t.category===0)&&typeof t.text==='string'&&!t.text.trim()));
+ if(x.retiredLettersRemoved)return kept;
+ return kept.filter(t=>t?.category!=null||!retiredLetters.some(r=>r.name===t?.name&&r.text===t.text));
 }
-function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...savedLetters(x)],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
+function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,emptyPaymentRemoved:true,templates:[...(x.listingDefaultsAdded?[]:listingDefaults.map(t=>({...t}))),...savedLetters(x)],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','キャンセル'];
 function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(!STATES.includes(p.state))p.state='購入済み';if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;return p}
