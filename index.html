@@ -101,6 +101,14 @@ svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 
 /* Editing handles may extend beyond the photo into the preview card. */
 #cvw{overflow:visible}
+/* The title lives outside the canvas so exports and touch gestures stay untouched. */
+#cvw::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+ background:center / 76% auto no-repeat;opacity:0;transition:opacity .18s ease;
+ mix-blend-mode:multiply;
+}
+#cvw.atelier-empty::before{background-image:url(atelier-empty.svg);opacity:.8}
+@media(prefers-reduced-motion:reduce){#cvw::before{transition:none}}
 #th{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:3}
 #th .thb{pointer-events:auto;width:34px;height:34px;min-height:34px}
 img[data-felix-loading],img[data-felix-error]{background:#f3e9e8;min-height:24px;object-fit:contain}
@@ -576,7 +584,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup.js?v=1797298800"></script>
 <script src="calculations.js?v=1797298600"></script>
 <script src="panda-express.js?v=1797118800"></script>
-<script src="photo-atelier.js?v=1797294800"></script>
+<script src="photo-atelier.js?v=1797301400"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -1447,7 +1455,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797301300';
+const BUILD='1797301400';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
