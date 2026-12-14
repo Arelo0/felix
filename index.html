@@ -1189,11 +1189,13 @@ AFTER.stats=()=>{
 const letterCategories=['商品用','購入へのあいさつ','発送通知あいさつ'];
 let letterCategory=0;
 ICONS.letterUndo='<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>';
+ICONS.letterRedo='<path d="m15 4 6 6-6 6M21 10H10a7 7 0 0 0-7 7v2"/>';
 ICONS.letterCopy='<rect x="9" y="8" width="12" height="14" rx="2"/><path d="M4 16V4h11"/>';
 V.tpl=()=>`<div class="letterTabs">${letterCategories.map((name,i)=>`<button class="${i===letterCategory?'pri':'ghost'}" aria-pressed="${i===letterCategory}" data-act="letterTab" data-id="${i}">${name}</button>`).join('')}</div>
 ${S.templates.map((t,i)=>([1,2].includes(t.category)?t.category:0)===letterCategory?`<section class="card">
 <div class="letterHead"><button class="letterTitle notr" data-act="tEdit" data-id="${i}" aria-label="${esc(t.name)}のタイトル変更・削除">${esc(t.name)}</button>
 <button data-act="tUndo" aria-label="${esc(t.name)}を元に戻す">${ic('letterUndo')}</button>
+<button data-act="tRedo" aria-label="${esc(t.name)}をやり直す">${ic('letterRedo')}</button>
 <button data-act="tCopy" data-id="${i}" aria-label="${esc(t.name)}をコピー">${ic('letterCopy')}</button></div>
 <textarea rows="1" class="letterBody notr" data-index="${i}" aria-label="${esc(t.name)}の本文">
 ${esc(t.text)}</textarea></section>`:'').join('')}
@@ -1221,8 +1223,10 @@ AFTER.tpl=()=>{
  letterResize.observe($('view'));
  fields.forEach(el=>{
    const t=S.templates[el.dataset.index],undo=el.closest('section').querySelector('[data-act=tUndo]');
-   const stack=letterUndo.get(t)||[];
-   letterUndo.set(t,stack);
+   const redo=el.closest('section').querySelector('[data-act=tRedo]');
+   const {stack,forward}=letterUndo.get(t)||{stack:[],forward:[]};
+   letterUndo.set(t,{stack,forward});
+   redo.disabled=!forward.length;
    undo.disabled=!stack.length;
    let last=0;
    el.onblur=()=>{last=0;flushLetters()};
@@ -1233,15 +1237,18 @@ AFTER.tpl=()=>{
        stack.push(t.text);
        if(stack.length>30)stack.shift();
      }
-     last=now;undo.disabled=false;t.text=el.value;
+     forward.length=0;redo.disabled=true;last=now;undo.disabled=false;t.text=el.value;
      fitLetter(el);
      clearTimeout(letterTimer);letterTimer=setTimeout(flushLetters,250);
    };
-   undo.onclick=()=>{
-     if(!stack.length)return;
-     last=0;el.value=t.text=stack.pop();undo.disabled=!stack.length;
+   function step(from,to){
+     if(!from.length)return;
+     last=0;to.push(t.text);el.value=t.text=from.pop();
+     undo.disabled=!stack.length;redo.disabled=!forward.length;
      fitLetter(el);saveS();
-   };
+   }
+   undo.onclick=()=>step(stack,forward);
+   redo.onclick=()=>step(forward,stack);
  });
 };
 ACT.letterTab=i=>{letterCategory=+i;show('tpl');resetPageScroll()};
