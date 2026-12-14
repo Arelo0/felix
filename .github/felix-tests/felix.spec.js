@@ -646,7 +646,10 @@ test('Squishy File keeps its compact search and filters available while scrollin
   const title=toolbar.getByAltText('Squishy File');
   await expect(title).toBeVisible();
   const titleBox=await title.boundingBox();
-  await page.locator('#nav [data-go="stats"]').click();
+  await expect(page.locator('#nav button')).toHaveText(['ホーム','購入商品','写真','定型文','設定']);
+  await page.locator('#nav [data-go="home"]').click();
+  await expect(page.locator('.home-shortcuts button')).toHaveText(['利益計算','海外送料','為替換算','売上・利益']);
+  await page.locator('.home-shortcuts [data-go="stats"]').click();
   const salesPaper=page.locator('.paper-chapter > .paper-top');
   await expect(salesPaper).toBeAttached();
   expect((await salesPaper.boundingBox()).y).toBe(initial.y);
