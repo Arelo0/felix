@@ -645,8 +645,9 @@ test('Squishy File keeps its compact search and filters available while scrollin
   const toolbar=page.locator('.lens-sticky');
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
-  const title=toolbar.getByAltText('Squishy File');
+  const title=toolbar.getByRole('heading',{name:'Squishy File'});
   await expect(title).toBeVisible();
+  await expect(title).toHaveCSS('font-family',/Felix Caveat/);
   const titleBox=await title.boundingBox();
   await expect(page.locator('#nav button')).toHaveText(['ホーム','購入商品','写真','定型文','設定']);
   await page.locator('#nav [data-go="home"]').click();
@@ -657,9 +658,13 @@ test('Squishy File keeps its compact search and filters available while scrollin
   expect((await salesPaper.boundingBox()).y).toBe(initial.y);
   const salesTitle=page.locator('.paper-head .paper-title');
   await salesTitle.evaluate(image=>image.decode());
-  const salesTitleBox=await salesTitle.boundingBox();
-  expect(titleBox.width).toBeCloseTo(salesTitleBox.width);
-  expect(titleBox.height).toBeCloseTo(salesTitleBox.height);
+  await page.locator('#nav [data-go="tpl"]').click();
+  const templates=page.getByRole('heading',{name:'Templates',exact:true});
+  await expect(templates).toBeVisible();
+  const templatesBox=await templates.boundingBox();
+  expect(titleBox.width).toBeCloseTo(templatesBox.width);
+  expect(titleBox.height).toBeCloseTo(templatesBox.height);
+  await expect(templates).toHaveCSS('font-family',/Felix Caveat/);
   await page.locator('#nav [data-go="lens"]').click();
   const scroll=page.locator('.lens-scroll');
   const initialScrollBox=await scroll.boundingBox();
