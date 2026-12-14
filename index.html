@@ -342,8 +342,12 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
 .home-storybook .home-shortcuts .tile[data-go="stats"]::before{
  background-image:radial-gradient(ellipse 19% 16% at 51% 22%,#fbebd5 0%,#fcecd6 62%,transparent 100%),var(--tile-art);
 }
-.letterTabs{display:flex;overflow-x:auto;gap:6px;padding:6px 0;scrollbar-width:none}
-.letterTabs button{flex:none;white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
+.letterTabs{display:flex;flex:none;overflow-x:auto;gap:5px;padding:2px 14px 6px;scrollbar-width:none}
+.letterTabs button{flex:none;white-space:nowrap;padding:5px 9px;font-size:13px;min-height:34px;border:1px solid #e4c4b5;border-radius:9px;background:#fff8eb;color:#785750;box-shadow:none}
+.letterTabs button[aria-pressed=true]{background:#f6dde0;border-color:#ce999d;color:#854556}
+.letterScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px}
+.paper-chapter.letterPage{min-width:0}
+.letterPage .paper-top,.letterPage .paper-head{flex:none}
 @media(max-width:360px){.card.letterCard{padding-inline:10px}.letterCard .letterHead .letterTitle{font-size:14px;gap:3px}}
 .letterHead{display:flex;align-items:center;border-bottom:1px dashed #e7c7bc;margin-bottom:12px}
 .letterHead .i{width:16px;height:16px;stroke-width:1.7}
@@ -511,6 +515,12 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 .pkopen{margin-top:10px;background:#fdeef3}.pbig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pbig figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;font-size:14px}.pbig img,.pbig .thumb{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px}.pbig figcaption{margin-bottom:6px;line-height:1.35}
 #pout img{width:100%;border-radius:10px;-webkit-touch-callout:default}
 
+/* Single-column portrait editor: reserve space for actions, tabs and the collapsed sheet. */
+@media (orientation:portrait) and (max-width:649px), (orientation:portrait) and (max-aspect-ratio:799/1000) {
+ .photo-studio #topbar{display:none}
+ .photo-studio #view{container-type:size}
+ .photo-studio #cv{max-height:min(calc(40dvh + 56px),max(120px,100cqh - 243px))}
+}
 /* Wider touch displays: use the available viewport, not the normal phone column. Keep OS safe areas intact. */
 @media (pointer:coarse) and (min-width: 500px) and (max-width: 1100px) and (min-aspect-ratio: 3/5){
  .photo-studio main{max-width:none;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));padding-top:max(4px,env(safe-area-inset-top))}
@@ -649,7 +659,7 @@ const TITLES={home:'',parcelProducts:'購入商品の詳細',lens:'購入商品�
 const GROUP={home:'home',parcelProducts:'lens',lens:'lens',studios:'lens',dict:'lens',gloss:'lens',pkg:'lens',unbox:'lens',pkgview:'lens',pkgadd:'lens',add:'lens',edit:'lens',calc:'stock',stock:'stock',ship:'stock',stats:'home',photoSale:'home',tpl:'tpl',fx:'stock',photo:'photo',setup:'setup'};
 let cur='home',ready=false;
 function go(v){if(!V[v])v='home';if(location.hash!=='#'+v)location.hash=v;else show(v)}
-function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='lens'&&!byId(lensDetailId));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
+function show(v){if(cur==='tpl'){flushLetters();letterResize?.disconnect();}if(!V[v])v='home';const previousPage=cur;cur=v;if(!ready)return;if(previousPage==='photo'&&v!=='photo')photoAtelier.releasePhotoRenderCaches();stopLensVirtual();document.documentElement.classList.toggle('photo-studio',v==='photo');document.documentElement.classList.toggle('felix-home-page',v==='home');const paperT=PAPER_PAGES[v];document.documentElement.classList.toggle('paper-lens',v==='lens'||!!paperT);document.documentElement.classList.toggle('paper-ledger',!!paperT);document.documentElement.classList.toggle('lens-journal-page',v==='tpl'||(v==='lens'&&!byId(lensDetailId)));photoAtelier.syncTextViewport();$('view').oninput=$('view').onchange=null;$('hero').hidden=v!=='home';$('topbar').hidden=v==='home'||v==='setup'||v==='pkg';document.documentElement.classList.toggle('fs-settings-page',v==='setup');const banner=v!=='setup'&&Object.hasOwn(PAGE_BANNERS,v)?PAGE_BANNERS[v]:null;$('topbar').classList.toggle('with-banner',!!banner);if(banner){$('ttl').innerHTML=`<img src="title-${v}.webp?v=3" class="title-art" alt="${banner}">`;}else $('ttl').textContent=TITLES[v];$('ttl').classList.remove('panda-script-title');$('nav').innerHTML=[['home','home','ホーム'],['lens','bag','購入商品'],['photo','photo','写真'],['tpl','letter','定型文'],['setup','gear','設定']].map(([k,i,l])=>`<button data-go="${k}" class="${GROUP[v]===k?'on':''}">${ic(i)}${l}</button>`).join('');$('view').innerHTML=paperT?paperWrap(paperT,PAGE_BANNERS[v],V[v]()):V[v]();AFTER[v]?.()}
 function lensRouteId(hash=location.hash){const m=/^#lens\/(.+)$/.exec(hash);if(!m)return null;try{return decodeURIComponent(m[1])}catch{return null}}
 function resetPageScroll(){
  document.querySelector('main').scrollTop=0;
@@ -1228,7 +1238,13 @@ function fitLetter(el){
  el.style.height=el.scrollHeight+'px';
 }
 AFTER.tpl=()=>{
- document.querySelector('.letterTabs .pri').scrollIntoView({block:'nearest',inline:'nearest'});
+ const tabs=document.querySelector('.letterTabs'),chapter=tabs.closest('.paper-chapter');
+ chapter.classList.add('letterPage');
+ const inner=tabs.parentElement,scroll=document.createElement('div');
+ scroll.className='letterScroll';
+ inner.before(tabs,scroll);
+ scroll.append(inner,chapter.querySelector('.paper-bottom'));
+ tabs.querySelector('.pri').scrollIntoView({block:'nearest',inline:'nearest'});
  const fields=document.querySelectorAll('.letterBody');
  const resize=()=>fields.forEach(fitLetter);
  resize();
@@ -1392,7 +1408,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797300300';
+const BUILD='1797300400';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
