@@ -415,7 +415,7 @@ function createFelixBackup({
       cloudStatus(recentBackupCount||cloudHistoryNext?'最新 '+recentBackupCount+' 件を表示':'バックアップはありません');
     }
   }
-  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(3));
+  backupActions.cloudHistory=(_,btn)=>cloudRun(btn,()=>loadCloudHistory(1));
   backupActions.cloudHistoryMore=(_,trigger)=>{
     if(!cloudValid()||cloudBusy||cloudPending)return;
     openM(`<div class="older-backup-picker">
