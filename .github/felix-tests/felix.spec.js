@@ -31,7 +31,8 @@ test('Home is available only in the bottom menu', async ({ page }) => {
     ship: '.paper-head .paper-title',
     fx: '.paper-head .paper-title',
     stats: '.paper-head .paper-title',
-    photo: '#ttl .title-art',
+    photo: '#cv',
+    tpl: '.letterTabs',
     stock: '#ttl',
     setup: '.fs-hero',
     pkg: '.panda-delivery',
@@ -270,16 +271,17 @@ test('stamp selection preserves the preview height on a short phone viewport', a
   await page.setViewportSize({ width: 390, height: 650 });
   await openFelix(page, 'photo');
   const canvas = page.locator('#cv');
-  await expect(canvas).toHaveCSS('max-height', '260px');
+  await expect(page.locator('#topbar')).toBeHidden();
+  await expect(canvas).toHaveCSS('max-height', '316px');
   await page.getByRole('button', { name: 'スタンプ', exact: true }).click();
   await page.locator('#stampGrid button').last().click();
-  await expect(canvas).toHaveCSS('max-height', '260px');
+  await expect(canvas).toHaveCSS('max-height', '316px');
   await expect(page.locator('#stampSize')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#stampAngle')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#photoSettings')).toHaveJSProperty('scrollTop', 0);
   await page.getByRole('button', { name: '設定欄を戻す' }).click();
   await page.locator('.ptabs [data-id=ph]').click();
-  await expect(canvas).toHaveCSS('max-height', '260px');
+  await expect(canvas).toHaveCSS('max-height', '316px');
 });
 
 test('clear canvas blanks the current work in one tap and can be undone', async ({ page }) => {
