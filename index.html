@@ -297,28 +297,28 @@ html.paper-ledger .paper-text .paper-inner .card h2{font-size:17px}
  #mbox {max-width:none}
  #m {padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 }
-/* On large touch screens, scroll only main. The nav stays in its own row
-   through rotation, as it already does in the journal and photo editor. */
-@media (any-pointer:coarse) and (min-width:500px) {
+/* Split-screen panes can be narrower than 500px. Keep the navigation
+   outside the scrollable content even when the page rubber-bands. */
+@media (any-pointer:coarse), (max-width:499px) {
  html:not(.photo-studio):not(.lens-journal-page) {
   height:100%;overflow:hidden;overscroll-behavior:none;
  }
  html:not(.photo-studio):not(.lens-journal-page) body {
+  position:fixed;inset:0 0 auto;overscroll-behavior:none;
   height:100vh;height:100dvh;min-height:0;overflow:hidden;
   display:flex;flex-direction:column;
  }
  html:not(.photo-studio):not(.lens-journal-page) main {
   flex:1 1 0;min-height:0;width:100%;margin:0 auto;
-  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:0;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:none;padding-bottom:0;
  }
  html:not(.photo-studio):not(.lens-journal-page) #nav {
   position:relative;flex:none;
  }
 }
-/* Anchor the wide home page like the editor. Only main scrolls. */
+/* Wide landscape home artwork. */
 @media (any-pointer:coarse) and (min-width:500px) and (orientation:landscape) {
- html.felix-home-page body {position:fixed;inset:0 0 auto;overscroll-behavior:none}
- html.felix-home-page body main {overscroll-behavior-y:none;padding-top:0}
+ html.felix-home-page body main {padding-top:0}
  /* Let only the decorative header extend into the top inset. */
  html.felix-home-page #hero {min-height:calc(env(safe-area-inset-top,0px) + 56px)}
 }
@@ -1550,7 +1550,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797380500';
+const BUILD='1797381400';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
