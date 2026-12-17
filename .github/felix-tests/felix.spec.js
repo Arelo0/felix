@@ -718,18 +718,66 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
 });
 
+// Keep Blob bodies in the browser: Chromium network interception can omit them.
+async function mockDriveUpload(page, folderId) {
+  const session = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=fixture';
+  const upload = { starts: 0 };
+  await page.addInitScript(session => {
+    const original = window.fetch;
+    const chunks = [];
+    window.inspectUpload = async () => {
+      const zip = new Blob(chunks, {type:'application/zip'});
+      const {data, images} = await FelixZip.unpack(zip, () => {});
+      return {
+        version: data.felix, hasKey: Object.hasOwn(data, 'aikey'),
+        sizes: chunks.map(c => c.size), count: images.length,
+        photoHash: images[data.lens[0]?.photo?.felixImage]?.h
+      };
+    };
+    window.fetch = async (url, options) => {
+      if (url !== session) return original(url, options);
+      const {method, body} = options;
+      const headers = new Headers(options.headers);
+      const start = chunks.reduce((sum, c) => sum + c.size, 0);
+      const end = start + body.size;
+      const {size, parents, name} = window.driveFixture;
+      if (method !== 'PUT' || headers.get('Authorization') !== 'Bearer fake-test-token' ||
+          headers.get('Content-Type') !== 'application/zip' || !body.size || end > size ||
+          headers.get('Content-Range') !== 'bytes '+start+'-'+(end-1)+'/'+size)
+        return new Response(null, {status:400});
+      chunks.push(body);
+      if (end < size) return new Response(null, {status:308, headers:{Range:'bytes=0-'+(end-1)}});
+      return Response.json({id:'test-file', name, size:String(size), parents});
+    };
+  }, session);
+  await page.route('https://www.googleapis.com/upload/drive/v3/files?**', async route => {
+    const req = route.request(), headers = req.headers();
+    upload.starts++;
+    expect(req.method()).toBe('POST');
+    expect(new URL(req.url()).searchParams.get('uploadType')).toBe('resumable');
+    expect(headers.authorization).toBe('Bearer fake-test-token');
+    expect(headers['x-upload-content-type']).toBe('application/zip');
+    const size = Number(headers['x-upload-content-length']);
+    expect(size).toBeGreaterThan(0);
+    const meta = req.postDataJSON();
+    expect(meta.name).toMatch(/^Felix_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/);
+    expect(meta.mimeType).toBe('application/zip');
+    expect(meta.appProperties.felixBackup).toBe('1');
+    expect(meta.parents).toEqual(folderId ? [folderId] : undefined);
+    upload.file = {id:'test-file', name:meta.name, size:String(size)};
+    await page.evaluate(value => { window.driveFixture = value; }, {...meta, size});
+    await route.fulfill({status:200, headers:{Location:session, 'Access-Control-Expose-Headers':'Location'}});
+  });
+  return upload;
+}
+
 test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(args){window.cloudPrompt=args.prompt;o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
-  let uploads=0, stored;
-  await page.route('https://www.googleapis.com/upload/drive/v3/files?**',async route=>{
-    uploads++; expect(route.request().headers().authorization).toBe('Bearer fake-test-token');
-    const body=route.request().postDataBuffer();const boundary=route.request().headers()['content-type'].split('boundary=')[1];const marker=Buffer.from('\r\n\r\n');const first=body.indexOf(marker);const second=body.indexOf(marker,first+4);stored=body.subarray(second+4,body.lastIndexOf(Buffer.from('\r\n--'+boundary+'--')));
-    await route.fulfill({json:{id:'test-file',name:'test.json.gz',size:String(stored.length)}});
-  });
-  await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[{id:'test-file',name:'test.json.gz',size:String(stored.length)}]}}));
+  const upload = await mockDriveUpload(page);
+  await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[upload.file]}}));
   await page.route('https://www.googleapis.com/drive/v3/files/test-file?**',route=>route.fulfill({body:Buffer.from('bad'),contentType:'application/octet-stream'}));
   await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
-  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(uploads).toBe(0);
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(upload.starts).toBe(0);
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
   expect(await page.evaluate(()=>window.cloudScope)).toBe('https://www.googleapis.com/auth/drive.file');
@@ -737,14 +785,15 @@ test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
   await expect(page.locator('#cloudExpiry')).toContainText('認証期限');
   await expect(page.locator('[data-act=cloudConnect]')).toBeHidden();
   await expect(page.locator('[data-act=cloudSwitch]')).toBeVisible();
-  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(uploads).toBe(1);
-  const raw=require('node:zlib').gunzipSync(stored);const data=JSON.parse(raw.toString());expect(data.felix).toBe(4);expect(Array.isArray(data.imageTable)).toBeTruthy();expect(data.aikey).toBeUndefined();
-  await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText('test.json.gz');
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(upload.starts).toBe(1);
+  const result = await page.evaluate(() => window.inspectUpload());
+  expect(result).toMatchObject({version:3,hasKey:false,count:0,sizes:[Number(upload.file.size)]});
+  await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText(upload.file.name);
   await page.locator('[data-act=cloudRestore]').click();await expect(page.locator('#cloudStatus')).toContainText('サイズが一致しません');
   await page.evaluate(()=>{const original=Date.now;Date.now=()=>original()+3601000;window.dispatchEvent(new Event('focus'))});
   await expect(page.locator('#cloudExpiry')).toContainText('再接続');
   await expect(page.locator('[data-act=cloudConnect]')).toBeVisible();
-  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(uploads).toBe(1);
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(upload.starts).toBe(1);
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
   await page.locator('[data-act=cloudSwitch]').click();expect(await page.evaluate(()=>window.cloudPrompt)).toBe('select_account');
   await page.locator('[data-act=cloudDisconnect]').click();await expect(page.locator('#cloudStatus')).toContainText('未接続');
@@ -905,26 +954,34 @@ test('freight profit preview corrects only affected lines after approval',async(
 
 test('Cloud Journal saves in a verified folder, retains history and blocks inaccessible destinations',async({page})=>{
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(){o.callback({access_token:'fake-test-token',expires_in:3600})}}}}}};`}));
-  let allowed=true,uploads=0,stored;
+  let allowed=true;
+  const png = PNG.sync.write({width:1600,height:1400,data:require('node:crypto').randomBytes(1600*1400*4)});
+  const hash = require('node:crypto').createHash('sha256').update(png).digest('hex');
+  await refundFixture(page,{lens:[{id:'zip-test',name:'test',photo:'data:image/png;base64,'+png.toString('base64')}]});
   const id='TEST_FOLDER_123';
   await page.route('https://www.googleapis.com/drive/v3/files/'+id+'?**',route=>allowed?route.fulfill({json:{id,name:'Felix test folder',mimeType:'application/vnd.google-apps.folder',trashed:false,capabilities:{canAddChildren:true}}}):route.fulfill({status:404}));
-  await page.route('https://www.googleapis.com/upload/drive/v3/files?**',async route=>{
-    uploads++;
-    const body=route.request().postDataBuffer(),boundary=route.request().headers()['content-type'].split('boundary=')[1],marker=Buffer.from('\r\n\r\n');
-    const first=body.indexOf(marker),second=body.indexOf(marker,first+4),end=body.indexOf(Buffer.from('\r\n--'+boundary),first+4);
-    const meta=JSON.parse(body.subarray(first+4,end).toString());expect(meta.parents).toEqual([id]);
-    expect(meta.name).toMatch(/^Felix_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json\.gz$/);
-    stored=body.subarray(second+4,body.lastIndexOf(Buffer.from('\r\n--'+boundary+'--')));
-    await route.fulfill({json:{id:'backup-new',parents:[id],size:String(stored.length)}});
+  const upload = await mockDriveUpload(page, id);
+  await page.route('https://www.googleapis.com/drive/v3/files?**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('pageToken') === 'older')
+      return route.fulfill({json:{files:[{id:'backup-old',name:'old.json.gz',size:'12'}]}});
+    expect(params.get('pageSize')).toBe('1');
+    return route.fulfill({json:{files:[upload.file],nextPageToken:'older'}});
   });
-  await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[{id:'backup-old',name:'old.json.gz',size:'12'},{id:'backup-new',name:'new.json.gz',size:String(stored?.length||0)}]}}));
   await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
   await page.locator('[data-act=cloudFolder]').click();await page.locator('#cloudFolderInput').fill('https://drive.google.com/drive/folders/'+id);await page.locator('#cloudFolderUse').click();
   await expect(page.locator('#cloudFolderName')).toContainText('Felix test folder');
-  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(uploads).toBe(1);
-  await page.locator('[data-act=cloudHistory]').click();await expect(page.locator('#cloudList')).toContainText('old.json.gz');
-  allowed=false;await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('404');expect(uploads).toBe(1);
+  await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('保存完了');expect(upload.starts).toBe(1);
+  const result = await page.evaluate(() => window.inspectUpload());
+  const chunk = 8 * 1024 * 1024;
+  expect(result).toMatchObject({count:1,photoHash:hash,sizes:[chunk,Number(upload.file.size)-chunk]});
+  await page.locator('[data-act=cloudHistory]').click();
+  await expect(page.locator('#cloudList')).toContainText(upload.file.name);
+  await page.locator('[data-act=cloudHistoryMore]').click();
+  await expect(page.locator('#olderBackupList')).toContainText('old.json.gz');
+  await page.locator('#olderBackupClose').click();
+  allowed=false;await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('404');expect(upload.starts).toBe(1);
   await page.reload();await expect(page.locator('#cloudFolderName')).toContainText('Felix test folder');
 });
