@@ -2,7 +2,7 @@
 function createFelixBackup({
   $, put, get, toast, ask, today, esc, saveFile, openM, closeM,
   d2b, storageFmt, materializeShared, backupDataURL, lazyImageId, readSharedBlob, projectExport, sharedWrite,
-  cleanStudioTemplates, captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
+  storageEvent=()=>{}, cleanStudioTemplates, captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
 }) {
   const backupActions = {};
@@ -291,7 +291,7 @@ function createFelixBackup({
   }
   function cloudValid(){return !!cloudToken&&Date.now()<cloudUntil}
   function cloudPaint(){
-    if(cloudToken&&!cloudValid()){cloudToken='';clearCloudHistory();cloudStatus('認証期限切れ。Googleに再接続してください')}
+    if(cloudToken&&!cloudValid()){cloudToken='';clearSuggestion();clearCloudHistory();cloudStatus('認証期限切れ。Googleに再接続してください')}
     const connected=cloudValid(),expiry=$('cloudExpiry'),connect=document.querySelector('[data-act=cloudConnect]'),disconnect=document.querySelector('[data-act=cloudDisconnect]'),switcher=document.querySelector('[data-act=cloudSwitch]');
     if(expiry){expiry.textContent=connected?'認証期限：'+new Date(cloudUntil).toLocaleString('ja-JP')+'（残り '+Math.ceil((cloudUntil-Date.now())/60000)+'分）':cloudEver?'再接続が必要です':'未接続';}
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
@@ -304,7 +304,33 @@ function createFelixBackup({
     if(!cloudLoadPromise)cloudLoadPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{if(window.google?.accounts?.oauth2)resolve();else reject(Error('Google認証を読み込めません'))};script.onerror=()=>{script.remove();reject(Error('Google認証を読み込めません'))};document.head.append(script)}).catch(e=>{cloudLoadPromise=null;throw e});
     return cloudLoadPromise;
   }
-  function cloudRefresh(){readCloudFolder().then(v=>{cloudFolder=v;paintCloudFolder()}).catch(()=>{});cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
+  const emailKey='felixDriveHintV1',mirrorKey='felixDriveFolderMirrorV1';
+  function localRead(key){try{return localStorage.getItem(key)}catch{return null}}
+  function rememberHint(value){
+    try{if(value)localStorage.setItem(emailKey,value);else localStorage.removeItem(emailKey)}
+    catch{storageEvent('アドレス設定の保存失敗')}
+    paintHint();
+  }
+  function paintHint(){
+    const label=$('cloudHintLabel'),value=localRead(emailKey);
+    if(label)label.textContent=value==='off'?'アドレスの記憶はオフです。':value?'次回の接続に保存済みアドレスを使います。':'接続後、次回の入力用にアドレスをこの端末に記憶します。';
+    const button=$('cloudHintToggle');
+    if(button)button.textContent=value==='off'?'アドレスを記憶する':'記憶をオフにしてアドレスを消す';
+  }
+  async function learnHint(token){
+    if(!token||localRead(emailKey)==='off')return;
+    try{
+      const response=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+      if(!response.ok)return;
+      const email=(await response.json()).user?.emailAddress;
+      if(token===cloudToken&&localRead(emailKey)!=='off'&&typeof email==='string'&&/^[^@\s]+@[^@\s]+$/.test(email))rememberHint(email);
+    }catch{} // A failed hint lookup must not interrupt Drive.
+  }
+  backupActions.cloudHintToggle=()=>{
+    if(localRead(emailKey)==='off'){rememberHint(null);learnHint(cloudToken)}
+    else rememberHint('off');
+  };
+  function cloudRefresh(){paintHint();refreshFolder();cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
   document.addEventListener('visibilitychange',cloudPaint);
   window.addEventListener('focus',cloudPaint);
   function cloudSchedule(){clearTimeout(cloudTimer);if(cloudValid())cloudTimer=setTimeout(()=>{cloudPaint();cloudSchedule()},Math.min(30000,Math.max(1,cloudUntil-Date.now())))}
@@ -315,10 +341,12 @@ function createFelixBackup({
     cloudPending=true;cloudPaint();
     const fail=message=>{cloudPending=false;cloudPaint();cloudStatus(message)};
     try{
-      cloudClient=google.accounts.oauth2.initTokenClient({client_id:cloudClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{
+      const hint=localRead(emailKey);
+      cloudClient=google.accounts.oauth2.initTokenClient({...(!force&&hint&&hint!=='off'?{login_hint:hint}:{}),client_id:cloudClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{
         if(r.error||!r.access_token){fail('接続できませんでした。もう一度試してください');return}
         const seconds=Number(r.expires_in);if(!Number.isFinite(seconds)||seconds<=0){fail('認証期限を確認できませんでした');return}
-        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;clearCloudHistory();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');
+        if(force&&localRead(emailKey)!=='off')rememberHint(null);
+        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;clearCloudHistory();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');learnHint(cloudToken);refreshFolder();
       },error_callback:()=>fail('認証画面が閉じられたか、開けませんでした')});
       cloudClient.requestAccessToken({prompt:force?'select_account':''});
     }catch(e){fail('接続できませんでした')}
@@ -328,14 +356,111 @@ function createFelixBackup({
   function cloudReady(){if(!cloudValid()){cloudPaint();throw Error('Googleに接続し直してください（再接続後に保存・履歴を押してください）')}}
   async function cloudFetch(url,options={}){
     cloudReady();const r=await fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+cloudToken},cache:'no-store'});
-    if(r.status===401){cloudToken='';cloudUntil=0;clearCloudHistory();cloudPaint();throw Error('認証期限切れ。再接続してください')}
+    if(r.status===401){cloudToken='';cloudUntil=0;clearSuggestion();clearCloudHistory();cloudPaint();throw Error('認証期限切れ。再接続してください')}
     if(!r.ok)throw Error('Google Drive通信エラー ('+r.status+')');return r;
   }
   const cloudBase='https://www.googleapis.com/drive/v3/files';
   const folderSetting='cloudBackupFolderV1',pickerKeySetting='cloudPickerKeyV1';
   let cloudFolder=null,pickerLoadPromise=null;
-  async function readCloudFolder(){const v=await get(folderSetting);return v&&typeof v.id==='string'&&/^[A-Za-z0-9_-]+$/.test(v.id)?v:null}
-  function paintCloudFolder(){const e=$('cloudFolderName');if(e)e.textContent=cloudFolder?'保存先：'+cloudFolder.name:'保存先：マイドライブ'}
+  let folderGeneration=0,suggestion=null,mirrorFailed=false;
+  const rootChoice={root:true};
+  const validFolder=f=>f&&typeof f.id==='string'&&/^[A-Za-z0-9_-]+$/.test(f.id)&&typeof f.name==='string';
+  function mirrorFolder(value){
+    try{localStorage.setItem(mirrorKey,JSON.stringify(value));mirrorFailed=false}
+    catch{mirrorFailed=true;try{localStorage.removeItem(mirrorKey)}catch{}storageEvent('保存先の副本を書き込めません')}
+  }
+  function clearSuggestion(){
+    suggestion=null;
+    const el=$('cloudUseSuggestion');if(el){el.hidden=true;el.textContent=''}
+  }
+  async function setFolder(value){
+    ++folderGeneration;clearSuggestion();
+    try{await put(folderSetting,value||rootChoice)}
+    catch(e){storageEvent('保存先の書き込み失敗');throw Error('保存先を記録できませんでした')}
+    mirrorFolder(value||rootChoice);cloudFolder=value;paintCloudFolder();
+  }
+  async function folderReadAttempt(){
+    let timer;
+    try{return await Promise.race([get(folderSetting),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),3000)})])}
+    finally{clearTimeout(timer)}
+  }
+  async function readCloudFolder(){
+    const generation=folderGeneration;
+    let readable=false;
+    for(const delay of [0,250,750]){
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      try{
+        const value=await folderReadAttempt();
+        if(generation!==folderGeneration)throw Error();
+        if(validFolder(value)||value?.root===true){
+          mirrorFolder(value);
+          return value.root?null:value;
+        }
+        if(value!=null)throw Error();
+        if(!localRead(mirrorKey))return null;
+        readable=true;
+      }catch{if(generation!==folderGeneration)throw Error('保存先を再確認してください');storageEvent('保存先の読み込み失敗')}
+    }
+    if(generation!==folderGeneration)throw Error('保存先を再確認してください');
+    let copy;try{copy=JSON.parse(localRead(mirrorKey))}catch{}
+    if(validFolder(copy)||copy?.root===true){
+      storageEvent('保存先の副本を使用');
+      if(readable)try{await put(folderSetting,copy)}catch{storageEvent('保存先の復旧失敗')}
+      return copy.root?null:copy;
+    }
+    throw Error('保存先を読み込めません。再確認してください');
+  }
+  function paintCloudFolder(){
+    const e=$('cloudFolderName');
+    if(e)e.textContent=(cloudFolder?'保存先：'+cloudFolder.name:'保存先：マイドライブ')+(mirrorFailed?'（副本の保存に失敗）':'');
+  }
+  async function refreshFolder(){
+    const seq=++folderGeneration;clearSuggestion();
+    const e=$('cloudFolderName');if(e)e.textContent='保存先を確認中…';
+    try{
+      const value=await readCloudFolder();
+      if(seq!==folderGeneration)return;
+      cloudFolder=value;paintCloudFolder();
+      if(!value&&cloudValid()&&!localRead(mirrorKey))await findPreviousFolder(seq);
+    }catch{
+      if(seq===folderGeneration&&e)e.textContent='保存先を読み込めません。再確認してください。';
+    }
+  }
+  backupActions.cloudRetryFolder=()=>{if(!cloudBusy&&!cloudPending)return refreshFolder()};
+  async function findPreviousFolder(seq,manual=false){
+    const token=cloudToken;
+    const current=()=>seq===folderGeneration&&cloudValid()&&cloudToken===token;
+    try{
+      const q=new URLSearchParams({q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",fields:'nextPageToken,files(parents)',orderBy:'createdTime desc',pageSize:'30'});
+      const seen=new Set();
+      for(let page=0;page<3&&current();page++){
+        const data=await(await cloudFetch(cloudBase+'?'+q)).json();
+        for(const file of data.files||[]){
+          const id=file.parents?.[0];
+          if(!current()||seen.size>=6)break;
+          if(typeof id!=='string'||!/^[A-Za-z0-9_-]+$/.test(id)||seen.has(id))continue;
+          seen.add(id);
+          let folder;try{folder=await verifyCloudFolder(id)}catch{continue}
+          const el=$('cloudUseSuggestion');if(!current()||!el)return;
+          suggestion={folder,token};el.textContent='履歴の保存先「'+folder.name+'」を使う';el.hidden=false;
+          if(manual)cloudStatus('保存先の候補が見つかりました');
+          return;
+        }
+        if(!data.nextPageToken||seen.size>=6)break;
+        q.set('pageToken',data.nextPageToken);
+      }
+      if(current()&&manual)cloudStatus('利用できる候補がありません。保存先を変更から選択してください');
+    }catch{if(current()&&manual)cloudStatus('履歴を取得できませんでした')}
+  }
+  backupActions.cloudFindFolder=(_,btn)=>cloudRun(btn,async()=>{
+    clearSuggestion();cloudStatus('保存先を検索中…');await findPreviousFolder(folderGeneration,true);
+  });
+  backupActions.cloudUseFolder=(_,btn)=>cloudRun(btn,async()=>{
+    if(!suggestion||suggestion.token!==cloudToken)throw Error('候補を検索し直してください');
+    const folder=await verifyCloudFolder(suggestion.folder.id);
+    if(!await ask('今後の保存先を「'+folder.name+'」に変更しますか？','変更する'))return;
+    await setFolder(folder);cloudStatus('保存先を設定しました ♡');
+  });
   async function verifyCloudFolder(id){
     const f=await(await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?fields=id,name,mimeType,trashed,capabilities(canAddChildren)')).json();
     if(f.id!==id||f.mimeType!=='application/vnd.google-apps.folder'||f.trashed||f.capabilities?.canAddChildren!==true)throw Error('このフォルダには保存できません');
@@ -361,7 +486,7 @@ function createFelixBackup({
       $('cloudFolderCancel').onclick=()=>done(null);
     });
     if(!choice)return;
-    if(choice.root){if(!await ask('今後のバックアップをマイドライブ直下に保存しますか？','変更する'))return;await put(folderSetting,null);cloudFolder=null;paintCloudFolder();return}
+    if(choice.root){if(!await ask('今後のバックアップをマイドライブ直下に保存しますか？','変更する'))return;await setFolder(null);return}
     let id;
     if(choice.picker){
       let key=await get(pickerKeySetting);
@@ -384,19 +509,21 @@ function createFelixBackup({
         }).build();picker.setVisible(true);
       });
       if(!id)return;
-      const folder=await verifyCloudFolder(id);await put(pickerKeySetting,key);await put(folderSetting,folder);cloudFolder=folder;paintCloudFolder();cloudStatus('保存先を設定しました ♡');return;
+      const folder=await verifyCloudFolder(id);await put(pickerKeySetting,key);await setFolder(folder);cloudStatus('保存先を設定しました ♡');return;
     }else{
       try{const u=new URL(choice.url);if(u.origin!=='https://drive.google.com')throw Error();id=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]+)\/?$/)?.[1]}catch{}
       if(!id)throw Error('Google DriveのフォルダURLを確認してください');
       let folder;try{folder=await verifyCloudFolder(id)}catch{throw Error('フォルダにアクセスできません。Google Driveから選択して許可してください')}
-      await put(folderSetting,folder);cloudFolder=folder;paintCloudFolder();cloudStatus('保存先を設定しました ♡');
+      await setFolder(folder);cloudStatus('保存先を設定しました ♡');
     }
   });
 
   async function cloudRun(btn,fn){if(cloudBusy||backupBusy||cloudPending)return;cloudBusy=true;cloudPaint();if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false;cloudPaint()}}
-  backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);clearCloudHistory();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続')};
+  backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;if(localRead(emailKey)!=='off')rememberHint(null);clearSuggestion();const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);clearCloudHistory();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続')};
   backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
     const folder=await readCloudFolder();if(folder)await verifyCloudFolder(folder.id);
+    if(!folder&&!localRead(mirrorKey)&&!suggestion)await findPreviousFolder(folderGeneration);
+    if(!folder&&suggestion?.token===cloudToken)throw Error('履歴の候補を確認するか、保存先を変更してください');
     cloudStatus('ZIPを準備中…');
     const blob=await zipExport(zipProgress('画像を保存中','cloudStatus'));
     const name=backupName().replace('.json','.zip'),mime=blob.type;
