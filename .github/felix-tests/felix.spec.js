@@ -985,3 +985,139 @@ test('Cloud Journal saves in a verified folder, retains history and blocks inacc
   allowed=false;await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('404');expect(upload.starts).toBe(1);
   await page.reload();await expect(page.locator('#cloudFolderName')).toContainText('Felix test folder');
 });
+
+function receiptImage(n){
+  const png=new PNG({width:220,height:320});
+  for(let i=0;i<png.data.length;i+=4)png.data.set(((i/4)%220<52?[n*60,40,60,255]:[252,230,200,255]),i);
+  return {name:'demo-'+n+'.png',mimeType:'image/png',buffer:PNG.sync.write(png)};
+}
+async function receiptSnapshot(page){
+  return page.evaluate(()=>new Promise((resolve,reject)=>{
+    const req=indexedDB.open('FelixApp',1);
+    req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('kv'),kv=tx.objectStore('kv');
+      const draft=kv.get('receiptDraftV1'),files=kv.get('receiptFilesV1');
+      tx.oncomplete=()=>{db.close();resolve({draft:draft.result,files:files.result?.length})};
+      tx.onabort=()=>reject(tx.error);
+    };
+  }));
+}
+async function receiptDemo(page,reply){
+  await refundFixture(page,{aikey:{prov:'gemini',key:'fake-demo',model:'test'}});
+  const calls=[];
+  await page.route('https://generativelanguage.googleapis.com/**',async route=>{
+    const image=route.request().postDataJSON().contents[0].parts[1].inline_data;
+    expect(image.mime_type).toMatch(/^image\//);
+    calls.push(image.data);
+    const rows=await reply(calls.length);
+    if(rows===null)return route.abort();
+    await route.fulfill({json:{candidates:[{content:{parts:[{text:JSON.stringify(rows)}]}}]}});
+  });
+  await openFelix(page,'add');
+  await page.fill('#bpkid','DEMO123456789');
+  return calls;
+}
+const fakeRow=name=>({name,shop:'架空工房',price:12,qty:2,box:[0,0,500,500]});
+test('receipt recovery preserves completed cards and retries only unfinished originals',async({page})=>{
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  const calls=await receiptDemo(page,async n=>{
+    if(n===1)return [fakeRow('A'),fakeRow('B')];
+    if(n===2){await gate;return null}
+    return [fakeRow(n===3?'C':'D')];
+  });
+  await page.setInputFiles('#bsrc',[1,2,3].map(receiptImage));
+  await expect.poll(()=>calls.length).toBe(2);
+  await page.reload();
+  release();
+  await expect(page.locator('.draft')).toHaveCount(2);
+  await expect(page.locator('#bpkid')).toHaveValue('DEMO123456789');
+  await expect(page.locator('.pthumbs img')).toHaveCount(3);
+  expect(calls).toHaveLength(2);
+  await page.locator('.draft textarea').first().fill('ふわふわ');
+  await page.click('[data-act=retryScans]');
+  await expect(page.locator('.draft')).toHaveCount(4);
+  expect(calls).toHaveLength(4);
+  expect(calls[1]).toBe(calls[2]);
+  expect(new Set(calls).size).toBe(3);
+  await page.reload();
+  await expect(page.locator('.draft textarea').first()).toHaveValue('ふわふわ');
+  await page.click('[data-act=bSave]');
+  await expect(page).toHaveURL(/#lens$/);
+  const {purchases,packages}=await refundFixture(page);
+  expect(purchases.map(r=>r.name)).toEqual(['A','B','C','D']);
+  expect(purchases[0].source.felixSharedImage).toBeTruthy();
+  expect(purchases[0].photo.felixSharedImage).toBeTruthy();
+  expect(packages[0].items).toHaveLength(4);
+  expect(await receiptSnapshot(page)).toEqual({draft:undefined,files:undefined});
+});
+test('receipt recovery keeps failed input, discard and expiry clear originals',async({page})=>{
+  await receiptDemo(page,n=>n===1?[]:[fakeRow('再試行')]);
+  await page.setInputFiles('#bsrc',receiptImage(1));
+  await page.waitForSelector('[data-act=retryScans]');
+  await page.reload();
+  await page.click('[data-act=retryScans]');
+  await page.waitForSelector('.draft');
+  await page.click('[data-act=discardReceipt]');
+  await page.click('#m [data-v="1"]');
+  await expect(page.locator('.draft')).toHaveCount(0);
+  expect((await receiptSnapshot(page)).files).toBeUndefined();
+  await page.setInputFiles('#bsrc',receiptImage(2));
+  await page.waitForSelector('.draft');
+  const {draft}=await receiptSnapshot(page);
+  await refundFixture(page,{receiptDraftV1:{...draft,updated:Date.now()-86401000}});
+  await page.reload();await page.waitForSelector('label:has(#bsrc)');
+  expect(await receiptSnapshot(page)).toEqual({draft:undefined,files:undefined});
+});
+test('receipt recovery registration rolls back and rejects stale tabs',async({page,baseURL})=>{
+  await receiptDemo(page,()=>[fakeRow('架空')]);
+  await page.setInputFiles('#bsrc',receiptImage(1));
+  await page.waitForSelector('.draft');
+  const other=await page.context().newPage();
+  await other.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+  await openFelix(other,'add');await other.waitForSelector('.draft');
+  await page.evaluate(()=>{
+    const del=IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete=function(key){
+      const req=del.call(this,key);
+      if(key==='receiptDraftV1'){
+        IDBObjectStore.prototype.delete=del;
+        req.onsuccess=()=>this.transaction.abort();
+      }
+      return req;
+    };
+  });
+  await page.click('[data-act=bSave]');
+  await expect(page.locator('#toast')).toContainText('保存できません');
+  expect((await receiptSnapshot(page)).files).toBe(1);
+  const before=await refundFixture(page);
+  expect(before.purchases||[]).toHaveLength(0);
+  expect(before.packages||[]).toHaveLength(0);
+  await page.click('[data-act=bSave]');await expect(page).toHaveURL(/#lens$/);
+  await other.fill('#bintl','DIFFERENT');
+  await expect(other.locator('[role=alert]').first()).toContainText('別の画面');
+  expect((await refundFixture(page)).purchases).toHaveLength(1);
+  expect((await receiptSnapshot(page)).files).toBeUndefined();
+});
+
+test('receipt recovery concurrent registration and replay do not duplicate package items',async({page,baseURL})=>{
+  await receiptDemo(page,()=>[fakeRow('同時登録')]);
+  await page.setInputFiles('#bsrc',receiptImage(1));
+  await page.waitForSelector('.draft');
+  const other=await page.context().newPage();
+  await other.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+  await openFelix(other,'add');await other.waitForSelector('.draft');
+  await Promise.all([page,other].map(tab=>tab.evaluate(()=>{
+    const save=document.querySelector('[data-act=bSave]');
+    save.click();save.click();
+  })));
+  await expect.poll(async()=> (await receiptSnapshot(page)).files).toBeUndefined();
+  await page.goto('/?test-page=replay#add');
+  await page.fill('#bpkid','DEMO123456789');
+  await page.setInputFiles('#bsrc',receiptImage(1));
+  await page.click('[data-act=bSave]');
+  await expect(page.locator('#toast')).toContainText('新しい商品はありません');
+  const {purchases,packages}=await refundFixture(page);
+  expect(purchases).toHaveLength(1);
+  expect(packages[0].items).toHaveLength(1);
+});

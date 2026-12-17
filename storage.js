@@ -258,7 +258,7 @@ function createFelixStorage(device) {
    }
    if(ids.length)schedule();
   }
-  async function saveProducts(rows,changed){
+  async function saveProducts(rows,changed,options={}){
    if(!device.idb)return put('lens',rows);
    const picked=new Set(changed);
    const targets=[];
@@ -268,7 +268,7 @@ function createFelixStorage(device) {
      targets.push({row,i,key,original:row[key]});
     }
    });
-   const stored=await sharedWrite([['lens',rows]],[],true);
+   const stored=await sharedWrite([['lens',rows],...(options.extras||[])],options.removals||[],true,options);
    const ids=new Set();
    for(const {row,i,key,original} of targets){
     const ref=stored[i]?.[key];
@@ -279,7 +279,7 @@ function createFelixStorage(device) {
    warmList([...ids]);
   }
   let sharedWriteQueue=Promise.resolve();
-  function sharedWrite(entries,removals=[],returnLens=false){
+  function sharedWrite(entries,removals=[],returnLens=false,options={}){
    // Capture values before queued asynchronous hashing, so edits cannot change an in-flight snapshot.
    const captured=entries.map(([k,v])=>[k,sharedRoots.has(k)?structuredClone(v):v]);
    const task=sharedWriteQueue.then(async()=>{
@@ -288,8 +288,11 @@ function createFelixStorage(device) {
      const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
      tx.oncomplete=()=>resolve(returnLens?packed[0][1]:undefined);tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
      const changed=packed.some(([k])=>sharedRoots.has(k));
+     // The draft and roots are checked under the same lock as registration.
+     const guardRead=options.guardKey?kv.get(options.guardKey):null;
      const commit=old=>{
       try{
+       if(options.guard&&!options.guard(old,guardRead?.result)){tx.abort();return}
        const next=new Map(old);for(const [k,v] of packed)if(sharedRoots.has(k))next.set(k,v);
        const before=new Set(),after=new Set();
        for(const v of old.values())for(const h of sharedRefs(v))before.add(h);
