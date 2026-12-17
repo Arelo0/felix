@@ -1121,3 +1121,53 @@ test('receipt recovery concurrent registration and replay do not duplicate packa
   expect(purchases).toHaveLength(1);
   expect(packages[0].items).toHaveLength(1);
 });
+
+test('Drive remembers the local login hint and suggests a verified parent without uploading',async({page})=>{
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.testHint=o.login_hint||'';return {requestAccessToken(){o.callback({access_token:'fake-session-123',expires_in:3600})}}}}}}`}));
+  await page.route('https://www.googleapis.com/drive/v3/about?**',r=>r.fulfill({json:{user:{emailAddress:'fixture@example.test'}}}));
+  await page.route('https://www.googleapis.com/drive/v3/files?**',r=>r.fulfill({json:{files:[{parents:['test-parent']}]}}));
+  await page.route('https://www.googleapis.com/drive/v3/files/test-parent?**',r=>r.fulfill({json:{id:'test-parent',name:'Backup fixture',mimeType:'application/vnd.google-apps.folder',capabilities:{canAddChildren:true}}}));
+  const connect=async()=>{
+    await openFelix(page,'setup');
+    await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+    await page.locator('[data-act=cloudConnect]').click();
+    await expect(page.locator('#cloudStatus')).toContainText('準備完了');
+    await page.locator('[data-act=cloudConnect]').click();
+    await expect(page.locator('#cloudHintLabel')).toContainText('保存済み');
+  };
+  await connect();
+  await expect(page.locator('#cloudUseSuggestion')).toContainText('Backup fixture');
+  await expect(page.locator('#cloudFolderName')).toContainText('マイドライブ');
+  await page.locator('#cloudUseSuggestion').click();
+  await page.locator('#m [data-v="1"]').click();
+  await expect(page.locator('#cloudFolderName')).toContainText('Backup fixture');
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fake-session-123');
+  await connect();
+  expect(await page.evaluate(()=>window.testHint)).toBe('fixture@example.test');
+  await page.locator('[data-act=cloudSwitch]').click();
+  expect(await page.evaluate(()=>window.testHint)).toBe('');
+  await page.locator('#cloudHintToggle').click();
+  expect(await page.evaluate(()=>localStorage.getItem('felixDriveHintV1'))).toBe('off');
+});
+
+test('Drive retries primary settings, uses a mirror and logs only the failure type',async({page})=>{
+  await refundFixture(page,{cloudBackupFolderV1:{name:'Fixture folder',id:'test-folder'}});
+  await openFelix(page,'setup');
+  await expect(page.locator('#cloudFolderName')).toContainText('Fixture folder');
+  await page.addInitScript(()=>{
+    const original=IDBObjectStore.prototype.get;
+    window.retries=0;
+    IDBObjectStore.prototype.get=function(key){
+      if(key==='cloudBackupFolderV1'){window.retries++;throw Error('test-private-value')}
+      return original.call(this,key);
+    };
+  });
+  await page.reload();
+  await expect(page.locator('#cloudFolderName')).toContainText('Fixture folder');
+  expect(await page.evaluate(()=>window.retries)).toBe(3);
+  await expect(page.locator('#storageEvents')).toContainText('副本を使用');
+  await expect(page.locator('#storageEvents')).not.toContainText('test-private-value');
+  await page.evaluate(()=>localStorage.removeItem('felixDriveFolderMirrorV1'));
+  await page.reload();
+  await expect(page.locator('#cloudFolderName')).toContainText('読み込めません');
+});
