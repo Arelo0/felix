@@ -2,7 +2,7 @@
 function createFelixBackup({
   $, put, get, toast, ask, today, esc, saveFile, openM, closeM,
   d2b, storageFmt, materializeShared, backupDataURL, lazyImageId, readSharedBlob, projectExport, sharedWrite,
-  captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
+  cleanStudioTemplates, captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
 }) {
   const backupActions = {};
@@ -202,7 +202,9 @@ function createFelixBackup({
    const list=v=>Array.isArray(v);
    if(!obj(x.studio)||!list(x.studio.items)||!list(x.studio.shipments)||!list(x.studio.templates)||!list(x.lens)||!list(x.gloss)||!list(x.pkgs)||!obj(x.fx)||!obj(x.photo)||!list(x.ptext)||!list(x.photos)||x.photos.length>12||!list(x.fonts)||x.lens.some(r=>!obj(r)||!r.shop||!r.name)||x.ptext.some(t=>!obj(t)||typeof t.id!=='string'||!Number.isFinite(t.x)||!Number.isFinite(t.y)||!Number.isFinite(t.s)||t.s<=0||(!t.stamp&&typeof t.text!=='string')||(t.stamp&&(!Array.isArray(t.stamp)||!stampSets[t.stamp[0]]?.[1]?.[t.stamp[1]]))))return toast('バックアップの形式が正しくありません');
    if(!hasDatabase())return toast('完全復元には通常のSafariなどの保存領域が必要です');
-   const ok=await ask('完全バックアップを復元します。現在の購入記録・売上・写真編集などを置き換えます。必要なら先に現在のバックアップを保存してください。\n購入 '+x.lens.length+'件 / 荷物 '+x.pkgs.length+'件 / 編集写真 '+x.photos.length+'枚 / フォント '+x.fonts.length+'個\nAPIキーと配送サービス接続は変更しません。','復元する');if(!ok||backupBusy)return;
+   const incoming=cleanStudioTemplates?await cleanStudioTemplates(x.studio):x.studio;
+   const templateNote=incoming.templates.length?'定型文 '+incoming.templates.length+'件で現在の定型文を置き換えます。':'現在の定型文はそのまま残します。';
+   const ok=await ask('完全バックアップを復元します。現在の購入記録・売上・写真編集などを置き換えます。必要なら先に現在のバックアップを保存してください。\n購入 '+x.lens.length+'件 / 荷物 '+x.pkgs.length+'件 / 編集写真 '+x.photos.length+'枚 / フォント '+x.fonts.length+'個\n'+templateNote+'\nAPIキーと配送サービス接続は変更しません。','復元する');if(!ok||backupBusy)return;
    backupBusy=true;const photos=[],faces=[];
    try{
     const settings={...PD,...x.photo};if(!RATIOS.includes(settings.ratio)||![800,1200,1600,2000].includes(+settings.size))throw Error('settings');if(!Object.hasOwn(PhotoFrames.choices,settings.frame))settings.frame='none';

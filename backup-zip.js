@@ -84,7 +84,7 @@ const FelixZip=(()=>{
      if(last)meta=JSON.parse(dec.decode(bytes));
      else{
        const h=await hash(bytes);check(name===nameOf(h)&&!blobs.has(h));
-       blobs.set(h,blob);progress(i+1,count-1);
+       blobs.set(h,new Blob([bytes]));progress(i+1,count-1);
      }
      pos=start+size;p+=entry.length;
    }
