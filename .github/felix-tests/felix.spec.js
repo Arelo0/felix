@@ -963,6 +963,10 @@ test('Cloud Journal saves in a verified folder, retains history and blocks inacc
   const upload = await mockDriveUpload(page, id);
   await page.route('https://www.googleapis.com/drive/v3/files?**', route => {
     const params = new URL(route.request().url()).searchParams;
+    if (params.get('fields') === 'nextPageToken,files(parents)') {
+      expect(params.get('pageSize')).toBe('30');
+      return route.fulfill({json:{files:[]}});
+    }
     if (params.get('pageToken') === 'older')
       return route.fulfill({json:{files:[{id:'backup-old',name:'old.json.gz',size:'12'}]}});
     expect(params.get('pageSize')).toBe('1');
@@ -1142,6 +1146,7 @@ test('Drive remembers the local login hint and suggests a verified parent withou
   await page.locator('#m [data-v="1"]').click();
   await expect(page.locator('#cloudFolderName')).toContainText('Backup fixture');
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fake-session-123');
+  await openFelix(page,'home');
   await connect();
   expect(await page.evaluate(()=>window.testHint)).toBe('fixture@example.test');
   await page.locator('[data-act=cloudSwitch]').click();
