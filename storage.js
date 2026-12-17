@@ -177,24 +177,46 @@ function createFelixStorage(device) {
   function releaseLazyNode(img){
    const state=lazyNodes.get(img);if(!state)return;
    viewObserver?.unobserve(img);lazyObserver?.unobserve(img);lazyNodes.delete(img);
-   if(state.url)URL.revokeObjectURL(state.url);
+   if(state.onError)img.removeEventListener('error',state.onError);
+   if(state.url?.startsWith('blob:'))URL.revokeObjectURL(state.url);
   }
   async function loadLazyNode(img,state){
    if(state.loading||state.url||lazyNodes.get(img)!==state)return;
+   const current=()=>img.isConnected&&lazyNodes.get(img)===state&&img.getAttribute('src')===(state.url||state.token);
+   const fail=()=>{
+    if(!current())return;
+    if(!state.retried){
+     state.retried=true;
+     setTimeout(async()=>{
+      if(!current())return;
+      try{
+       // Bypass both the thumbnail cache and blob URL decoding on a failed tile.
+       const data=await backupDataURL(await readSharedBlob(state.id));
+       if(!current())return;
+       if(state.url?.startsWith('blob:'))URL.revokeObjectURL(state.url);
+       state.url=data;img.src=data;
+       img.removeAttribute('data-felix-loading');img.removeAttribute('data-felix-error');
+      }catch{fail()}
+     },350);
+     return;
+    }
+    img.removeAttribute('data-felix-loading');img.setAttribute('data-felix-error','');
+    img.title='画像を読み込めません。再表示すると再試行します。';
+   };
    state.loading=true;
+   state.onError=()=>{if(state.url)fail()};
+   img.addEventListener('error',state.onError);
    try{
     const list=img.closest('#lcards');
     const blob=list?await listImage(state.id,img):await readSharedBlob(state.id);
-    if(!blob)return;
-    if(!img.isConnected||lazyNodes.get(img)!==state||img.getAttribute('src')!==state.token)return;
+    if(!current())return;
+    if(!blob?.size){fail();return}
     state.url=URL.createObjectURL(blob);img.src=state.url;
     if(list||img.closest('.lens-detail')){
      if(viewObserver)viewObserver.observe(img);else touchThumbs([state.id]);
     }
     img.removeAttribute('data-felix-loading');img.removeAttribute('data-felix-error');
-   }catch{
-    if(lazyNodes.get(img)===state){img.removeAttribute('data-felix-loading');img.setAttribute('data-felix-error','');img.title='画像を読み込めません。再表示すると再試行します。'}
-   }finally{state.loading=false}
+   }catch{fail()}
   }
   function registerLazyNode(img){
    const src=img.getAttribute('src'),h=lazyImageId(src),old=lazyNodes.get(img);
@@ -203,7 +225,7 @@ function createFelixStorage(device) {
    if(!h||!img.isConnected)return;
    const state={id:h,token:src,url:null,loading:false};lazyNodes.set(img,state);
    img.setAttribute('data-felix-loading','');img.removeAttribute('data-felix-error');
-   if(img.closest('.lens-virtual')){img.loading='eager';loadLazyNode(img,state)}else if(lazyObserver)lazyObserver.observe(img);else loadLazyNode(img,state);
+   if(img.closest('.lens-virtual')||img.closest('#lcards .lens-tile:nth-child(-n+12)')){img.loading='eager';loadLazyNode(img,state)}else if(lazyObserver)lazyObserver.observe(img);else loadLazyNode(img,state);
   }
   function startLazyImages(){
    // Keep actual screen visits distinct from the gallery's offscreen preload.
@@ -226,10 +248,10 @@ function createFelixStorage(device) {
    document.querySelectorAll('img').forEach(registerLazyNode);
   }
   async function sharedPack(entries){
-   const images=new Map(),seen=new Map(),packed=[];
+   const images=new Map(),seen=new Map(),packed=[],restored=new Set();
    for(const [key,value] of entries){
     if(/^sharedImageV1:[a-f0-9]{64}$/.test(key)&&value instanceof Blob){
-     images.set(key.slice('sharedImageV1:'.length),value);continue;
+     const id=key.slice('sharedImageV1:'.length);images.set(id,value);restored.add(id);continue;
     }
     if(!sharedRoots.has(key)){packed.push([key,value]);continue}
     const strings=new Set();sharedWalk(value,v=>{if(typeof v==='string'&&sharedImagePattern.test(v))strings.add(v);return v});
@@ -239,7 +261,7 @@ function createFelixStorage(device) {
     }
     packed.push([key,storedShared(sharedWalk(value,v=>typeof v==='string'&&seen.has(v)?{felixSharedImage:seen.get(v)}:v))]);
    }
-   return {packed,images};
+   return {packed,images,restored};
   }
   // Registration only. Start after commit, outside the product transaction.
   function warmList(ids){
@@ -283,7 +305,7 @@ function createFelixStorage(device) {
    // Capture values before queued asynchronous hashing, so edits cannot change an in-flight snapshot.
    const captured=entries.map(([k,v])=>[k,sharedRoots.has(k)?structuredClone(v):v]);
    const task=sharedWriteQueue.then(async()=>{
-    const {packed,images}=await sharedPack(captured);
+    const {packed,images,restored}=await sharedPack(captured);
     return new Promise((resolve,reject)=>{
      const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
      tx.oncomplete=()=>resolve(returnLens?packed[0][1]:undefined);tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
@@ -297,18 +319,21 @@ function createFelixStorage(device) {
        const before=new Set(),after=new Set();
        for(const v of old.values())for(const h of sharedRefs(v))before.add(h);
        for(const v of next.values())for(const h of sharedRefs(v))after.add(h);
-       for(const [h,blob] of images){const req=kv.get(sharedImageKey(h));req.onsuccess=()=>{if(req.result===undefined)kv.put(blob,sharedImageKey(h));else if(!(req.result instanceof Blob))tx.abort()}}
+       for(const [h,blob] of images){
+        // ZIP images were verified by SHA-256. Replace even a stale or unreadable Blob.
+        if(restored.has(h)){kv.put(blob,sharedImageKey(h));continue}
+        const req=kv.get(sharedImageKey(h));req.onsuccess=()=>{if(req.result===undefined)kv.put(blob,sharedImageKey(h));else if(!(req.result instanceof Blob))tx.abort()}}
        if(changed)for(const h of after)if(!before.has(h)&&!images.has(h)){const req=kv.getKey(sharedImageKey(h));req.onsuccess=()=>{if(req.result===undefined)tx.abort()}}
        for(const [k,v] of packed)kv.put(v,k);
        for(const k of removals)kv.delete(k);
        if(changed){
         const gone=[...before].filter(h=>!after.has(h));
         for(const h of gone)kv.delete(sharedImageKey(h));
-        dropThumbs(kv,gone);
+        dropThumbs(kv,gone.concat([...restored]));
        }
       }catch{tx.abort()}
      };
-     if(!changed){commit(new Map());return}
+     if(!changed){commit(new Map());if(restored.size)dropThumbs(kv,[...restored]);return}
      const roots=[...sharedRoots],old=new Map();let pending=roots.length;
      for(const key of roots){const req=kv.get(key);req.onsuccess=()=>{old.set(key,req.result);if(!--pending)commit(old)}}
     });
