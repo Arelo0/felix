@@ -339,7 +339,9 @@ function createFelixStorage(device) {
     });
    });
    sharedWriteQueue=task.catch(()=>{});
-   if(device.journal)task.catch(()=>device.journal.writeFailed()).catch(()=>{});
+   if(device.journal)task.then(()=>{
+    if(captured.some(([k])=>sharedRoots.has(k)||['gloss','projectsV1','ptext','photo','presetsV1'].includes(k)))device.journal.saved();
+   },()=>device.journal.writeFailed()).catch(()=>{});
    return task;
   }
   async function sharedRead(key){
