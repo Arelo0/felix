@@ -91,7 +91,7 @@ function createFelixBackup({
     await recordBackupExport();
     const percent=raw.size?Math.round((1-compressed.size/raw.size)*100):0;
     if(status)status.textContent=storageFmt(raw.size)+' → '+storageFmt(compressed.size)+(percent>0?'（約'+percent+'%削減）':'（容量削減なし）')+' · 保存操作完了';
-   }catch{if(status)status.textContent='圧縮バックアップを作成できませんでした。通常版は今まで通り使えます。';toast('圧縮保存できませんでした')}finally{backupBusy=false;if(btn)btn.disabled=false}
+   }catch(e){if(e.emptyBackup){if(status)status.textContent=e.message;return toast(e.message)}if(status)status.textContent='圧縮バックアップを作成できませんでした。通常版は今まで通り使えます。';toast('圧縮保存できませんでした')}finally{backupBusy=false;if(btn)btn.disabled=false}
   };
 
   let backupReport='',backupInspectBusy=false;
@@ -169,6 +169,19 @@ function createFelixBackup({
     const bytes=await get('studioFont:'+row.key);if(!(bytes instanceof ArrayBuffer))throw Error('font');
     snapshot.fonts.push({key:row.key,name:row.name,data:await backupDataURL(new Blob([bytes],{type:'application/octet-stream'}))});
    }
+   // Settings alone are present even on a fresh install. Check all user content
+   // after projects, photos and fonts are collected, before any file or upload.
+   const {studio}=snapshot;
+   if(![snapshot.lens,snapshot.pkgs,snapshot.gloss,studio?.items,studio?.shipments,studio?.templates,
+     snapshot.ptext,snapshot.photos,snapshot.presets,snapshot.projects,snapshot.fonts]
+     .some(rows=>Array.isArray(rows)&&rows.length)){
+     const message='保存する記録が0件のため、バックアップを停止しました。以前のバックアップはそのままです。';
+     storageEvent('空のバックアップを停止');
+     const notice=$('backupProtection');
+     if(notice){notice.hidden=false;notice.textContent=message}
+     throw Object.assign(new Error(message),{emptyBackup:true});
+   }
+   const notice=$('backupProtection');if(notice)notice.hidden=true;
    return snapshot;
   }
   async function bkText(){
@@ -189,7 +202,7 @@ function createFelixBackup({
    });
    observer.observe($('mbox'),{childList:true});
   }
-  backupActions.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile(backupName(),new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload(backupName(),new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch{toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
+  backupActions.bkSave=async(_,btn)=>{if(backupBusy)return;backupBusy=true;if(btn)btn.disabled=true;try{const data=await bkText(),ok=await saveFile(backupName(),new Blob([data],{type:'application/json'}));if(!ok)showBackupDownload(backupName(),new Blob([data],{type:'application/json'}));else await recordBackupExport()}catch(e){if(e.emptyBackup)return toast(e.message);toast('バックアップを作成できませんでした。写真・容量を確認してね')}finally{backupBusy=false;if(btn)btn.disabled=false}};
   async function writeFullBackup(entries){
    if(!hasDatabase())throw Error('IndexedDB required');
    await sharedWrite(entries);
@@ -242,13 +255,16 @@ function createFelixBackup({
     const dataPromise=bkText();
     if(typeof ClipboardItem==='function'&&navigator.clipboard?.write){
      try{
-      await navigator.clipboard.write([new ClipboardItem({'text/plain':dataPromise.then(data=>new Blob([data],{type:'text/plain'}))})]);
+      const copyBlob=dataPromise.then(data=>new Blob([data],{type:'text/plain'}));
+      copyBlob.catch(()=>{});
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':copyBlob})]);
+      await dataPromise;
       return toast('コピーしました ♡');
      }catch{}
     }
     const data=await dataPromise;
     if(!btn||btn.isConnected)showBackupCopy(data);
-   }catch{toast('バックアップを作成できませんでした。ファイル保存も試してね')}finally{backupBusy=false;if(btn)btn.disabled=false}
+   }catch(e){if(e.emptyBackup)return toast(e.message);toast('バックアップを作成できませんでした。ファイル保存も試してね')}finally{backupBusy=false;if(btn)btn.disabled=false}
   };
   backupActions.rsReadClipboard=async(_,btn)=>{
    const field=$('rsText');if(!field)return;
