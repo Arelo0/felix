@@ -1202,11 +1202,49 @@ test('Empty installation cannot export or send backups through any route', async
   await expect(page.locator('[data-act=cloudHistory]')).toBeEnabled();
 });
 
-test('Startup diagnostics stay local and show empty state',async({page})=>{
-  const calls=[];
-  await page.route('https://felix-storage-journal.peachydell2048.chatgpt.site/**',route=>{calls.push(route.request().url());return route.abort()});
+test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude content',async({page})=>{
+  const sent=[];
+  await page.route('https://felix-storage-journal.peachydell2048.chatgpt.site/events',r=>{
+    sent.push(r.request().postData());
+    return r.fulfill({body:'felix-received-v1',headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await refundFixture(page,{studio:{templates:[{name:'Do not transmit',text:'Secret body'},{name:'Second',text:'Secret body'}]}});
   await openFelix(page,'setup');
-  await expect(page.locator('#storageEvents')).toContainText('起動完了・商品なし');
-  await expect(page.locator('#journalToggle')).toHaveCount(0);
-  expect(calls).toHaveLength(0);
+  await page.getByText('保存先の診断履歴',{exact:true}).click();
+  expect(sent).toHaveLength(0);
+  await page.locator('#journalToggle').click();await page.locator('#m [data-v="1"]').click();
+  await expect.poll(()=>sent.length).toBe(1);
+  await expect(page.locator('#journalState')).toContainText('未送信 0件');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  });
+  await page.getByRole('button',{name:'定型文',exact:true}).click();
+  await page.locator('.letterBody').first().fill('Do not send this');await page.locator('.letterBody').first().blur();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.felixJournalV1).queue.length)).toBeGreaterThan(0);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  expect(sent).toHaveLength(1);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent.join('')).not.toMatch(/Secret|Do not|token|@/);
+  expect(JSON.parse(sent[1]).at(-1)[4]).toBe('save');
+  expect(sent.every(body=>body.length<3072)).toBe(true);
+  const first=JSON.parse(sent[0])[0];
+  expect(first.slice(5,7)).toEqual([0,1]);
+  expect(first[7]).toMatch(/^[a-f0-9]{24}$/);
+  expect(JSON.parse(sent[1])[0][7]).toBe(first[7]);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.felixJournalV1).queue.length)).toBe(0);
+  await openFelix(page,'setup');
+  await expect.poll(()=>sent.length).toBe(3);
+  expect(JSON.parse(sent[2])[0][7]).not.toBe(first[7]);
+  await page.getByText('保存先の診断履歴',{exact:true}).click();
+  await page.locator('#journalToggle').click();
+  await expect(page.locator('#journalState')).toContainText('オフ');
+  await page.reload();
+  await expect(page.locator('#storageEvents')).toContainText('起動完了');
+  expect(sent.length).toBe(3);
 });
