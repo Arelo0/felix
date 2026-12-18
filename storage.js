@@ -1,6 +1,6 @@
 function createFelixStorage(device) {
   /* ---------- storage: IndexedDB with localStorage fallback ---------- */
-  const openDB=()=>new Promise(res=>{try{const r=indexedDB.open('FelixApp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
+  const openDB=()=>new Promise(res=>{try{const r=indexedDB.open('FelixApp',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');device.journal?.created()};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
   const sharedRoots=new Set(['studio','lens','pkgs']);
   const sharedImageKey=id=>'sharedImageV1:'+id;
   const sharedImagePattern=/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i;
@@ -338,7 +338,11 @@ function createFelixStorage(device) {
      for(const key of roots){const req=kv.get(key);req.onsuccess=()=>{old.set(key,req.result);if(!--pending)commit(old)}}
     });
    });
-   sharedWriteQueue=task.catch(()=>{});return task;
+   sharedWriteQueue=task.catch(()=>{});
+   if(device.journal)task.then(()=>{
+    if(captured.some(([k])=>sharedRoots.has(k)||['gloss','projectsV1','ptext','photo','presetsV1'].includes(k)))device.journal.saved();
+   },()=>device.journal.writeFailed()).catch(()=>{});
+   return task;
   }
   async function sharedRead(key){
    const value=await new Promise((resolve,reject)=>{
