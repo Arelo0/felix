@@ -772,6 +772,7 @@ async function mockDriveUpload(page, folderId) {
 }
 
 test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
+  await refundFixture(page,{studio:{templates:[{name:'Fixture',text:'Only record'}]}});
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(args){window.cloudPrompt=args.prompt;o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
   const upload = await mockDriveUpload(page);
   await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[upload.file]}}));
@@ -1175,4 +1176,37 @@ test('Drive retries primary settings, uses a mirror and logs only the failure ty
   await page.evaluate(()=>localStorage.removeItem('felixDriveFolderMirrorV1'));
   await page.reload();
   await expect(page.locator('#cloudFolderName')).toContainText('読み込めません');
+});
+
+test('Empty installation cannot export or send backups through any route', async ({page})=>{
+  let downloaded=0,uploaded=0;
+  page.on('download',()=>downloaded++);
+  await page.route('https://www.googleapis.com/upload/**',r=>{uploaded++;return r.abort()});
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){o.callback({access_token:'fake',expires_in:600})}}}}}}`}));
+  await openFelix(page,'setup');
+  const summary=name=>page.locator('.fs-details summary').filter({hasText:name});
+  await summary('Backup Journal').click();
+  for(const op of ['bkSave','bkZip','bkGzip','bkCopy']){
+    const button=page.locator('[data-act='+op+']');
+    await page.locator('#backupProtection').evaluate(el=>{el.hidden=true});
+    await button.click();await expect(button).toBeEnabled();
+    await expect(page.locator('#backupProtection')).toBeVisible();
+    await expect(page.locator('#backupProtection')).toContainText('0件');
+  }
+  await summary('Backup Journal').click();await summary('Cloud Journal').click();
+  const connect=page.locator('[data-act=cloudConnect]');
+  await connect.click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');await connect.click();
+  await page.locator('[data-act=cloudSave]').click();
+  await expect(page.locator('#cloudStatus')).toContainText('0件');
+  expect(uploaded).toBe(0);expect(downloaded).toBe(0);
+  await expect(page.locator('[data-act=cloudHistory]')).toBeEnabled();
+});
+
+test('Startup diagnostics stay local and show empty state',async({page})=>{
+  const calls=[];
+  await page.route('https://felix-storage-journal.peachydell2048.chatgpt.site/**',route=>{calls.push(route.request().url());return route.abort()});
+  await openFelix(page,'setup');
+  await expect(page.locator('#storageEvents')).toContainText('起動完了・商品なし');
+  await expect(page.locator('#journalToggle')).toHaveCount(0);
+  expect(calls).toHaveLength(0);
 });
