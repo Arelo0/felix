@@ -772,6 +772,7 @@ async function mockDriveUpload(page, folderId) {
 }
 
 test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
+  await refundFixture(page,{studio:{templates:[{name:'Fixture',text:'Only record'}]}});
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){window.cloudScope=o.scope;return {requestAccessToken(args){window.cloudPrompt=args.prompt;o.callback({access_token:'fake-test-token',expires_in:3600})}}},revoke(t,cb){cb()}}}};`}));
   const upload = await mockDriveUpload(page);
   await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[upload.file]}}));
@@ -1175,4 +1176,61 @@ test('Drive retries primary settings, uses a mirror and logs only the failure ty
   await page.evaluate(()=>localStorage.removeItem('felixDriveFolderMirrorV1'));
   await page.reload();
   await expect(page.locator('#cloudFolderName')).toContainText('読み込めません');
+});
+
+test('Empty installation cannot export or send backups through any route', async ({page})=>{
+  let downloaded=0,uploaded=0;
+  page.on('download',()=>downloaded++);
+  await page.route('https://www.googleapis.com/upload/**',r=>{uploaded++;return r.abort()});
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){o.callback({access_token:'fake',expires_in:600})}}}}}}`}));
+  await openFelix(page,'setup');
+  const summary=name=>page.locator('.fs-details summary').filter({hasText:name});
+  await summary('Backup Journal').click();
+  for(const op of ['bkSave','bkZip','bkGzip','bkCopy']){
+    const button=page.locator('[data-act='+op+']');
+    await page.locator('#backupProtection').evaluate(el=>{el.hidden=true});
+    await button.click();await expect(button).toBeEnabled();
+    await expect(page.locator('#backupProtection')).toBeVisible();
+    await expect(page.locator('#backupProtection')).toContainText('0件');
+  }
+  await summary('Backup Journal').click();await summary('Cloud Journal').click();
+  const connect=page.locator('[data-act=cloudConnect]');
+  await connect.click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');await connect.click();
+  await page.locator('[data-act=cloudSave]').click();
+  await expect(page.locator('#cloudStatus')).toContainText('0件');
+  expect(uploaded).toBe(0);expect(downloaded).toBe(0);
+  await expect(page.locator('[data-act=cloudHistory]')).toBeEnabled();
+});
+
+test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude content',async({page})=>{
+  const sent=[];
+  await page.route('https://felix-storage-journal.peachydell2048.chatgpt.site/events',r=>{
+    sent.push(r.request().postData());
+    return r.fulfill({body:'felix-received-v1',headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await refundFixture(page,{studio:{templates:[{name:'Do not transmit',text:'Secret body'}]}});
+  await openFelix(page,'setup');
+  await page.getByText('保存先の診断履歴',{exact:true}).click();
+  expect(sent).toHaveLength(0);
+  await page.locator('#journalToggle').click();await page.locator('#m [data-v="1"]').click();
+  await expect.poll(()=>sent.length).toBe(1);
+  await expect(page.locator('#journalState')).toContainText('未送信 0件');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  });
+  await page.getByRole('button',{name:'定型文',exact:true}).click();
+  await page.locator('.letterBody').first().fill('Do not send this');await page.locator('.letterBody').first().blur();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.felixJournalV1).queue.length)).toBeGreaterThan(0);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  expect(sent).toHaveLength(1);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent.join('')).not.toMatch(/Secret|Do not|token|@/);
+  expect(JSON.parse(sent[1])[1].at(-1)[4]).toBe('save');
+  expect(sent.every(body=>body.length<3072)).toBe(true);
 });
