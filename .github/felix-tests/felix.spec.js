@@ -1238,7 +1238,11 @@ test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude conten
   expect(first[7]).toMatch(/^[a-f0-9]{24}$/);
   expect(JSON.parse(sent[1])[0][7]).toBe(first[7]);
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.felixJournalV1).queue.length)).toBe(0);
-  await openFelix(page,'setup');
+  // Hash-only changes are in-app navigation, not a new launch.
+  await page.getByRole('button',{name:'設定',exact:true}).click();
+  await expect(page.getByText('保存先の診断履歴',{exact:true})).toBeVisible();
+  expect(sent).toHaveLength(2);
+  await page.reload();
   await expect.poll(()=>sent.length).toBe(3);
   expect(JSON.parse(sent[2])[0][7]).not.toBe(first[7]);
   await page.getByText('保存先の診断履歴',{exact:true}).click();
