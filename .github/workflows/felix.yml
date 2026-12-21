@@ -24,6 +24,8 @@ jobs:
           node .github/felix/run.cjs
   package:
     needs: test
+    outputs:
+      mode: ${{ steps.pages.outputs.mode }}
     permissions:
       contents: read
       pages: read
@@ -40,17 +42,23 @@ jobs:
           test -s "$RUNNER_TEMP/site/index.html"
           test ! -e "$RUNNER_TEMP/site/.github"
       - name: Report Pages configuration
-        if: github.event_name == 'push'
+        id: pages
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{build_type,source}'
+        run: |
+          mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" != workflow ]; then
+            echo "::warning::Branch publishing is active. Select GitHub Actions in Settings > Pages to enforce this release gate."
+          fi
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/site
   deploy:
     needs: [test, package]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.package.outputs.mode == 'workflow'
     permissions:
       contents: read
       pages: write
