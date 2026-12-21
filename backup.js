@@ -1015,14 +1015,14 @@ function createFelixBackup({
           if(days>=3){state='due';label='保存から'+days+'日'}
           else{state='ok';label='保存済み'}
         }else if(last||rev!=='initial'){
-          state='dirty';label='未保存の変更あり';
+          state='dirty';label='未保存';
         }else if(!previous)label='初回の保存';
       }
     }catch{}
     if(seq!==badgeSeq||!node.isConnected)return;
     node.dataset.state=state;
     node.querySelector('span').textContent=label;
-    node.setAttribute('aria-label','Google Drive・'+label+'。スマート保存を開く');
+    node.setAttribute('aria-label','Google Drive・'+label+'・'+node.querySelector('small').textContent+'。スマート保存を開く');
   }
   window.addEventListener('felix-backup-state',paintBackupBadge);
   window.addEventListener('focus',paintBackupBadge);

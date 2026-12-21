@@ -765,12 +765,16 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 }
 </style><style>#smartNote,#cloudStatus{white-space:pre-line;overflow-wrap:anywhere}</style>
 <style>
-.home-storybook .sect.home-count{align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-#homeBackup{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 10px;border:1px solid #dfbeaa99;background:#fff9eef0;color:var(--book-ink,#815b4d);box-shadow:none;border-radius:20px;font-size:clamp(12px,3.2vw,16px);font-weight:600}
-#homeBackup svg{width:19px;height:19px}
-#homeBackup[data-state="dirty"]{color:#904760;border-color:#deb0ba;background:#fce7ec}
-#homeBackup[data-state="ok"]{color:#57705e;background:#eff4e7}
-#homeBackup[data-state="due"]{color:#8d522a;background:#fff0d8}
+ .home-storybook .sect.home-count{align-items:center;justify-content:flex-end;margin-right:4%}
+#homeBackup{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:34px;margin-left:auto;padding:0 1em;background:transparent;box-shadow:none;border:0;color:#764532;font-size:clamp(12px,3.25vw,16px);font-weight:600;line-height:1.35;white-space:nowrap}
+#homeBackup::after{content:"";position:absolute;inset:-5px 0;border-radius:18px}
+#homeBackup .wash{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#homeBackup .mail{width:2.45em;height:2.45em;flex:none;max-height:34px}
+#homeBackup .opened,#homeBackup[data-state="dirty"] .sealed{display:none}
+#homeBackup[data-state="dirty"] .opened{display:inline}
+#homeBackup[data-state="dirty"] span{color:#95445a}
+#homeBackup small{font:inherit;color:inherit}
+#homeBackup small::before{content:"・";margin-right:.3em}
 .fs-panel .fs-extra{border-top:1px solid #ead1b5;margin-top:14px;padding-top:6px}
 .fs-panel .fs-extra>summary{cursor:pointer;padding:10px 0;color:#885e50;font-weight:700;font-size:14px}
 #drivePanel{scroll-margin-top:8px}
@@ -982,7 +986,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="photo-frames.js?v=1797858001"></script>
 <script src="storage.js?v=1797860201"></script>
 <script src="backup-zip.js?v=1797858001"></script>
-<script src="backup.js?v=1797860201"></script>
+<script src="backup.js?v=1797860801"></script>
 <script src="calculations.js?v=1797858001"></script>
 <script src="panda-express.js?v=1797858001"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
@@ -1279,7 +1283,28 @@ document.addEventListener('click',async e=>{const nt=e.target.closest('.numtap')
 V.home=()=>{return `
 <section class="home-storybook"><div class="search home-search lens-search"><button type="button" data-act="hFind" aria-label="検索"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg></button><input id="hq" type="search" aria-label="スタジオ名・商品名・素材で検索" placeholder="スタジオ名・商品名・素材で検索" enterkeyhint="search"></div>
 <div class="hero-box"><button class="hero-act" data-go="bridge">${ic('scan')}Felix Lens<small>${receiptPending||receiptVersion?'画像の下書きあり ・ ':''}微店・中台のスキャン</small></button></div>
-<div class="sect home-count"><button id="homeBackup" data-act="homeBackup" type="button" aria-label="Google Driveの保存状況を開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.6 9 5 5 0 0 1 18 19Z"/><path d="M12 16v-6m-2.6 2.6L12 10l2.6 2.6"/></svg><span aria-live="polite">保存状況</span></button><small>${purchaseRows(L).length}件の購入商品</small></div>
+<div class="sect home-count"><button id="homeBackup" data-act="homeBackup" type="button" aria-label="Google Driveの保存状況を開く">
+<svg class="wash" aria-hidden="true" viewBox="0 0 240 40" preserveAspectRatio="none">
+ <defs><radialGradient id="letterRose"><stop stop-color="#ffc5b5" stop-opacity=".64"/><stop offset="1" stop-color="#ffa598" stop-opacity=".21"/></radialGradient></defs>
+ <path fill="url(#letterRose)" d="M7 14Q2 8 17 9L24 5 29 7 39 3 45 5 56 3 65 6 76 3 87 4 94 2 103 5 119 2 132 4 147 3 160 5 167 2 178 5 195 2 202 5 217 4Q219 7 229 7L227 11Q242 10 235 18Q245 22 232 26Q237 32 222 32L215 36 203 34 191 37 184 35 167 38 157 35 139 37 126 34 117 38 98 36 88 38 74 35 67 37 54 34 40 36 30 33 22 35 16 32Q5 32 10 27Q-2 28 5 22Q-6 17 7 14Z"/>
+ <path fill="#ffb2a3" opacity=".15" d="M9 20Q5 13 37 11T94 7L108 9Q140 5 168 8T216 8Q235 14 226 18Q241 27 211 29T146 33L131 31Q81 36 49 31T9 20Z"/>
+</svg>
+<svg class="mail" aria-hidden="true" viewBox="0 0 40 40" stroke="#995532" stroke-linejoin="round" stroke-width="1.1">
+ <defs><linearGradient id="paperGold" x2=".35" y2="1"><stop stop-color="#ffe6af"/><stop offset=".52" stop-color="#fff9e5"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+ <path id="loveSeal" fill="#ff948a" stroke="#c75549" stroke-width=".8" d="M0 3C-10-3-3-7 0-3C3-7 10-3 0 3Z"/></defs>
+ <g class="sealed" transform="rotate(-9 20 21)">
+ <rect x="3" y="11" width="34" height="22" rx="1.6" fill="#c97841" opacity=".23"/>
+ <rect x="3" y="10" width="34" height="22" rx="1.6" fill="url(#paperGold)"/>
+ <path d="M4 31L20 18 36 31" fill="url(#paperGold)" stroke="#dc9d65"/>
+ <path d="M3 11L20 24 37 11Q36 10 35 10H5Z" fill="#fff2d8"/>
+ <use href="#loveSeal" transform="translate(20 22) scale(.77)"/></g>
+ <g class="opened">
+ <path d="M3 16L18 3Q20 1 22 3L37 16V36H3Z" fill="#ffd49a"/>
+ <rect x="7" y="8" width="26" height="21" rx="1" fill="#fffbef" stroke="#d4a169"/>
+ <use href="#loveSeal" transform="translate(20 17)"/>
+ <path d="M3 16L20 29 37 16V36H3Z" fill="url(#paperGold)"/>
+ <path d="M4 35L17 25Q20 23 23 25L36 35" fill="url(#paperGold)" stroke="#ce8956"/>
+ </g></svg><span aria-live="polite">保存状況</span><small>購入${purchaseRows(L).length}件</small></button></div>
 <button class="panda-entry" data-go="pkg"><svg class="panda-heart heart-big" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><svg class="panda-heart heart-small" viewBox="0 0 26 25" aria-hidden="true" focusable="false"><path d="M13 21.8C10 19.9 2.5 14.4 2.9 8.3 3.2 2.8 9.2 2 12.5 8.1 14.7 1.2 22 .8 23 7.1 24 12 18 18.7 13 21.8Z"/></svg><img class="panda-rider" src="panda/scooter-tight.webp" alt=""><span class="panda-brand"><img src="panda/wordmark-inline.webp" width="663" height="105" alt="Panda Express ♡"></span></button><div class="tiles home-shortcuts"><button class="tile t1" data-go="calc">${ic('calc')}利益計算</button><button class="tile t6" data-go="ship">${ic('truck')}海外送料</button><button class="tile t5" data-go="fx">${ic('yen')}為替換算</button><button class="tile purchase-shortcut" data-go="stats">${ic('chart')}売上・利益</button></div>
 <p class="home-motto">♡ 小さな幸せ、ひとつずつ。 ♡</p></section>`};
 let jumpToBackup=false;
@@ -3626,7 +3651,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797860201';
+const BUILD='1797860801';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
