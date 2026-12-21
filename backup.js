@@ -1010,7 +1010,7 @@ function createFelixBackup({
     const summary=age+' ・ 商品の追加・変更 '+changed+'件 ／ 削除 '+removed+'件 ／ 未保存の画像 '+missing.length+'枚';
     if(!write)return smartMessage(summary+(same?'。記録の変更なし':'。管理データの保存が必要です')+(due?'。次回は完全ZIPも作成します':''));
     const stamp=backupName().slice(6,-5);
-    let sent=0;
+    let sent=0,newImages=0;
     if(due){
       cloudStatus('独立した完全ZIPを準備中…');
       const zip=await FelixZip.pack(now.snapshot,k=>now.images[now.sources.get(k)].blob,zipProgress('完全ZIP','cloudStatus'));
@@ -1030,7 +1030,7 @@ function createFelixBackup({
       let file=cache.get(digest);
       if(!file||!await smartVerified(file,digest)){
         file=await smartUpload(dirs.media,'pack','画像_'+stamp+'_'+String(i+1).padStart(3,'0')+'_'+digest.slice(0,8)+'.zip',zip,digest);
-        sent+=zip.size
+        sent+=zip.size;newImages+=group.length;
       }
       for(const img of group)reuse.set(img.h,file);
       hints.push({id:file.id,digest,images:group.map(x=>x.h)});
@@ -1059,7 +1059,12 @@ function createFelixBackup({
     clearCloudHistory();
     let note='';
     if(tidy)try{await smartCleanup(dirs)}catch{note=' 履歴の整理は途中で停止しました。'}
-    smartMessage('保存完了 ♡ 画像 '+now.files.size+'枚 ・ 送信 '+storageFmt(sent)+(due?'（完全ZIP含む）':'')+note)
+    smartMessage([
+      '保存完了 ♡',
+      '商品'+now.data.lens.length+'件・荷物'+now.data.pkgs.length+'件',
+      '画像'+now.files.size+'枚（新規'+newImages+'枚・再利用'+(now.files.size-newImages)+'枚）',
+      '今回の送信量 '+storageFmt(sent)+(due?'（完全ZIP含む）':'')
+    ].join('\n')+(note?'\n'+note.trim():''));
   }
   function smartAction(write,btn){
     return cloudRun(btn,async()=>{
