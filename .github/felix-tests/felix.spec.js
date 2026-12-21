@@ -1283,22 +1283,31 @@ test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude conten
   expect(sent.length).toBe(3);
 });
 
-test('Domestic packet ID waits for confirmed intake, with consistent warehouse count',async({page})=>{
- const pkgs=['','配達済み','入庫済み','国際輸送中'].map((status,i)=>({id:'p'+i,track:'FAKE00000'+i,status,intl:i===3?'TESTBOX000001':'',items:[],shots:[]}));
- await refundFixture(page,{pkgs});
+test('Panda warehouse requires full unique scanned intake and a matching purchase',async({page})=>{
+ const lens=Array.from({length:8},(_,i)=>({id:'r'+i,name:'item'+i,shop:'Test'+i,track:'TEST00000'+i,qty:'1',price:'12',state:'購入済み'}));
+ const pkgs=lens.map((r,i)=>({id:'p'+i,track:r.track,status:i===0?'':'入庫済み',intl:i===7?'TESTBOX000001':'',items:[{lensId:r.id,name:r.name,qty:'1'}],shots:[]}));
+ const scan=i=>({no:lens[i].track,state:1,kg:'1.1'});
+ const w=[scan(2),{...scan(3),state:3},{...scan(4),statusCarried:true},scan(5),scan(5),{...scan(6),kg:0},{...scan(0),no:'XX'+lens[0].track}];
+ const privateScan={o:[],s:[],w,ems:[],links:{},owners:{},rev:0};
+ await refundFixture(page,{lens,pkgs,privateScan});
  await openFelix(page,'pkg');
- const waiting=page.locator('.warehouse-panel[data-stage=pending]');
- const stocked=page.locator('.warehouse-panel[data-stage=warehouse]');
- await expect(waiting.locator('.packet-summary')).toHaveCount(2);
- await expect(waiting).toContainText('FAKE000000');
- await expect(stocked.locator('.packet-summary')).toHaveCount(1);
- await expect(stocked).toContainText('FAKE000002');
+ await expect(page.locator('#plist')).not.toContainText('入庫待ち');
  await expect(page.locator('#cloud-warehouse')).toHaveText('1件');
  await expect(page.locator('#cloud-international')).toHaveText('1件');
- await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
- await expect(page.locator('#plist')).not.toContainText('FAKE000000');
- await expect(page.locator('#plist')).toContainText('FAKE000002');
- expect((await refundFixture(page)).packages).toEqual(pkgs);
+ await expect(page.locator('.warehouse-panel .packet-summary')).toHaveCount(1);
+ await expect(page.locator('.warehouse-panel')).toContainText(lens[2].track);
+ await page.locator('#pq').fill(lens[0].track);
+ await expect(page.locator('#plist')).not.toContainText(lens[0].track);
+ await openFelix(page,'orders');
+ await expect(page.locator('#p1Cards')).toContainText(lens[0].track);
+ await expect(page.locator('#p1Cards')).toContainText(lens[1].track);
+ const stored=await refundFixture(page);
+ expect(stored.packages).toEqual(pkgs);
+ expect(stored.purchases).toEqual(lens);
+ await refundFixture(page,{privateScan:{...privateScan,w:[...w,scan(0)]}});
+ await openFelix(page,'pkg');
+ await expect(page.locator('#cloud-warehouse')).toHaveText('2件');
+ await expect(page.locator('.warehouse-panel')).toContainText(lens[0].track);
 });
 test('Orders use Items registration order even for backdated and grouped purchases',async({page})=>{
  const lens=['Newest','Second','Oldest','Newest'].map((shop,i)=>({shop,name:'item'+i,id:'manual'+i,track:'FAKE00000'+(i%3),date:i===2?'2026-12-01':'2026-01-01',qty:'1',price:'10',state:'購入済み'}));

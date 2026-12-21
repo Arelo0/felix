@@ -1042,7 +1042,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797866501"></script>
 <script src="calculations.js?v=1797876105"></script>
-<script src="panda-express.js?v=1797877206"></script>
+<script src="panda-express.js?v=1797877812"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -2002,10 +2002,10 @@ function packetReceiptSources(p,records=L){
 }
 
 function itemDetailActions(p){
- const parcel=p.track?`<button type="button" data-act="toPkg" data-id="${esc(p.track)}" data-product="${esc(p.id)}">荷物を見る ›</button>`:'';
+ const parcel=pandaExpress.hasPacket(p)?`<button type="button" data-act="toPkg" data-id="${esc(p.track)}" data-product="${esc(p.id)}">荷物を見る ›</button>`:'';
  return `<div class="itemLinks">${orderJump(p)}${parcel}</div><div class="itemActions">${p1ProductControls(p)}${listControl(p,true)}</div>`
 }
-function card(p,detail=false){const th=p.photo||p.source,id=esc(p.id);return `<article class="card lc ${detail?'lens-detail':''}"><div class="lhead">${p1SavedMark(p)?'<span class="p1large">':''}${th?`<img class="thumb zoom" loading="lazy" decoding="async" src="${esc(th)}" alt="商品写真">`:`<div class="thumb">${ic('heart')}</div>`}${p1SavedMark(p)?p1SavedMark(p)+'</span>':''}<div><small>${esc(p.shop)}</small><h3 class="notr">${esc(p.jp||p.name)}</h3><div class="mute notr" translate="no">${esc(p.name)}</div><div>${p.price?'<b>'+esc(p.price)+'元</b>':''} ${p1AmountIsTotal(p)?'合計 ・ '+setCountText(p):'×'+esc(p.qty)} <span class="tag st-${STATES.indexOf(p.state)}">${esc(p.state)}</span>${!detail&&p.track?` <button class="ghost" style="min-height:30px;padding:2px 10px;font-size:12px" data-act="toPkg" data-id="${esc(p.track)}" data-product="${esc(p.id)}">📦 荷物を見る</button>`:''}</div></div></div>${detail?itemDetailActions(p):listControl(p)}<details ${detail?'open':''}><summary>商品情報</summary><div class="tex"><small>素材・テクスチャ ♡</small><p translate="no"><b>${esc(p.texture||'原文不明')}</b></p><p class="pre">${esc(p.textureJP||'日本語訳未登録（編集から追加できます）')}</p>${p.texture&&!G.some(g=>g.zh===p.texture)?`<button class="ghost" style="min-height:36px;font-size:13px;margin-top:6px" data-act="gFrom" data-id="${id}">＋ 用語集に登録</button>`:''}</div>${[['original','中国語原文'],['translation','日本語訳'],['weight','重量・条件'],['date','購入日'],['track','国内追跡番号'],['intl','国際追跡番号'],['memo','実物メモ']].filter(([k])=>p[k]).map(([k,l])=>`<small>${l}</small><p class="pre" ${k==='original'?'translate="no"':''}>${esc(p[k])}</p>`).join('')}${!detail&&p.source?`<small>注文画像（タップで拡大）</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(p.source)}" alt="注文画像">`:''}<div class="acts"><button data-act="toCalc" data-id="${id}">利益計算へ</button><button data-act="lEdit" data-id="${id}">編集</button><button class="ghost" data-act="lDel" data-id="${id}">削除</button></div></details></article>`}
+function card(p,detail=false){const th=p.photo||p.source,id=esc(p.id);return `<article class="card lc ${detail?'lens-detail':''}"><div class="lhead">${p1SavedMark(p)?'<span class="p1large">':''}${th?`<img class="thumb zoom" loading="lazy" decoding="async" src="${esc(th)}" alt="商品写真">`:`<div class="thumb">${ic('heart')}</div>`}${p1SavedMark(p)?p1SavedMark(p)+'</span>':''}<div><small>${esc(p.shop)}</small><h3 class="notr">${esc(p.jp||p.name)}</h3><div class="mute notr" translate="no">${esc(p.name)}</div><div>${p.price?'<b>'+esc(p.price)+'元</b>':''} ${p1AmountIsTotal(p)?'合計 ・ '+setCountText(p):'×'+esc(p.qty)} <span class="tag st-${STATES.indexOf(p.state)}">${esc(p.state)}</span>${!detail&&pandaExpress.hasPacket(p)?` <button class="ghost" style="min-height:30px;padding:2px 10px;font-size:12px" data-act="toPkg" data-id="${esc(p.track)}" data-product="${esc(p.id)}">📦 荷物を見る</button>`:''}</div></div></div>${detail?itemDetailActions(p):listControl(p)}<details ${detail?'open':''}><summary>商品情報</summary><div class="tex"><small>素材・テクスチャ ♡</small><p translate="no"><b>${esc(p.texture||'原文不明')}</b></p><p class="pre">${esc(p.textureJP||'日本語訳未登録（編集から追加できます）')}</p>${p.texture&&!G.some(g=>g.zh===p.texture)?`<button class="ghost" style="min-height:36px;font-size:13px;margin-top:6px" data-act="gFrom" data-id="${id}">＋ 用語集に登録</button>`:''}</div>${[['original','中国語原文'],['translation','日本語訳'],['weight','重量・条件'],['date','購入日'],['track','国内追跡番号'],['intl','国際追跡番号'],['memo','実物メモ']].filter(([k])=>p[k]).map(([k,l])=>`<small>${l}</small><p class="pre" ${k==='original'?'translate="no"':''}>${esc(p[k])}</p>`).join('')}${!detail&&p.source?`<small>注文画像（タップで拡大）</small><img class="src zoom" loading="lazy" decoding="async" src="${esc(p.source)}" alt="注文画像">`:''}<div class="acts"><button data-act="toCalc" data-id="${id}">利益計算へ</button><button data-act="lEdit" data-id="${id}">編集</button><button class="ghost" data-act="lDel" data-id="${id}">削除</button></div></details></article>`}
 const byId=id=>L.find(p=>p.id===id);
 ACT.cpName=id=>copy(byId(id).name);
 ACT.cpMemo=id=>{const p=byId(id);copy([p.jp,p.texture&&('素材：'+p.texture),p.textureJP,p.memo].filter(Boolean).join('\n'))};
@@ -2039,6 +2039,7 @@ AFTER.dict=()=>{const p=()=>{DQ=$('dq').value;const q=DQ.toLowerCase();$('dents'
 let PK=[];
 
 const pandaExpress=createPandaExpress({
+  get warehouseScans(){return inbox.w},
   get database(){return idb},
   get studio(){return S},
   set studio(value){S=value},
@@ -2252,7 +2253,7 @@ function orderDeliveryStatus(r,k,info){
  if(String(k?.intl||r.intl||'').trim()||k?.status==='国際輸送中')return '国際輸送中';
  if(info?.state==='返送済み'||k?.status==='返送済み')return '返送済み';
  if(info?.historical)return '配送状況未確認';
- if(info?.inbound||(k&&pandaExpress.confirmedInbound(k)))return '入庫済み';
+ if(k&&pandaExpress.confirmedInbound(k))return '入庫済み';
  const state=info?.state||k?.status;
  if(['発送待ち','集荷待ち'].includes(state))return state;
  if(state==='配達済み')return '中台の入庫待ち';
@@ -2399,7 +2400,7 @@ function packetFeed(data,db,products,packages,stages){
   const active=items.filter(x=>!x.reason);
   const intl=k?.intl||items.find(x=>x.r.intl)?.r.intl;
   const delivered=/^(到着済み|日本配達完了|日本で受取済み)$/.test(k?.status)||active.every(x=>x.r.state==='到着済み');
-  const panda=g.total&&!delivered&&!intl&&k?.id&&no&&(!k.autoTrack||info?.inbound&&info.no===no)&&!info?.historical&&packages.filter(pkg=>pkg.track===no).length===1&&active.every(x=>k.items.some(it=>it.lensId===x.r.id));
+  const panda=g.total&&!delivered&&!intl&&k?.id&&no&&pandaExpress.confirmedInbound(k)&&(!k.autoTrack||info?.inbound&&info.no===no)&&!info?.historical&&packages.filter(pkg=>pkg.track===no).length===1&&active.every(x=>k.items.some(it=>it.lensId===x.r.id));
   const photos=items.filter(x=>!x.reason||p1Mark(x.r,x.adj));
   const visible=photos.length?photos.filter(x=>!p1Mark(x.r,x.adj)).concat(photos.filter(x=>p1Mark(x.r,x.adj))):items;
   const preview=visible.slice(0,5);
@@ -4165,7 +4166,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797877206';
+const BUILD='1797877812';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
