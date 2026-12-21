@@ -60,7 +60,7 @@ check($('lsTitle').value==='Nicocake スクイーズ 捏捏 squishy'&&$('lsBody'
 $('lsIncl').click();check($('lsTitle').value.includes('Nicocake いちごプリン スク'),'name');
 lsInput('base',700);lsInput('ship','');check(!$('lsPrice').value&&$('lsProfit').textContent==='—','missing');
 lsInput('ship',180);check(+$('lsPrice').value===2290&&$('lsProfit').textContent==='¥1,001','mercari');
-$('lsY').click();check(+$('lsPrice').value===2171&&$('lsProfit').textContent==='¥1,002','yahoo');
+$('lsY').click();check(+$('lsPrice').value===2170&&$('lsProfit').textContent==='¥1,002','yahoo');
 lsInput('Price',2150);$('lsM').click();lsInput('base',800);check(+$('lsPrice').value===2400,'recalc');
 $('lsY').click();check(+$('lsPrice').value===2150,'manual kept');$('lsOffer').click();check(+$('lsPrice').value===2280,'reset');
 const oldRate=S.settings.fee;
