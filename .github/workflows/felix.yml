@@ -22,8 +22,10 @@ jobs:
         run: |
           export CHROME_BIN="$(command -v google-chrome)"
           node .github/felix/run.cjs
+  browser:
+    uses: ./.github/workflows/felix-tests.yml
   package:
-    needs: test
+    needs: [test, browser]
     outputs:
       mode: ${{ steps.pages.outputs.mode }}
     permissions:
@@ -57,7 +59,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/site
   deploy:
-    needs: [test, package]
+    needs: [test, browser, package]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.package.outputs.mode == 'workflow'
     permissions:
       contents: read
