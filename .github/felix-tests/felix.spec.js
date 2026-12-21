@@ -149,8 +149,9 @@ test('Panda links the packet and its purchase to the same international box', as
   await page.getByRole('button', { name: 'クリップボードから貼り付け' }).click();
   await expect(page.locator('#rsText')).toHaveValue(backup);
   await page.getByRole('button', { name: '貼り付けた内容を読み込む' }).click();
-  await page.getByRole('button', { name: '追加する', exact: true }).click();
-  await expect(page.getByText('読み込みました ♡', { exact: true })).toBeVisible();
+  await page.locator('[data-plan=merge]').click();
+  await page.getByRole('button',{name:'統合する',exact:true}).click();
+  await expect.poll(async()=> (await refundFixture(page)).packages?.length).toBe(2);
 
   await openFelix(page, 'pkg');
   const form = page.locator('#pandaBox');
@@ -680,6 +681,8 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await page.mouse.move(initialScrollBox.x+initialScrollBox.width/2,initialScrollBox.y+120);
   await page.mouse.wheel(0,260);
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('#lshop')).toBeHidden();
+  await filters.click();
   await expect(page.locator('#lshop')).toBeVisible();
   await filters.press('Escape');
   await expect(page.locator('#lshop')).toBeHidden();
@@ -692,14 +695,16 @@ test('Squishy File keeps its compact search and filters available while scrollin
   expect(await page.evaluate(()=>window.scrollY)).toBe(0);
   expect((await toolbar.boundingBox()).height).toBeLessThan(182);
   expect((await toolbar.boundingBox()).width).toBe((await scroll.boundingBox()).width);
-  const card = page.locator('.lens-tile').filter({hasNotText:'すみれ工房'}).nth(30);
+  const tileIndex=await page.locator('.lens-tile').evaluateAll(tiles=>tiles.findIndex(t=>t.getBoundingClientRect().y>innerHeight/2 && t.getBoundingClientRect().bottom<innerHeight-75));
+  expect(tileIndex).toBeGreaterThanOrEqual(0);
+  const card = page.locator('.lens-tile').nth(tileIndex);
   await card.click();
   await expect(toolbar).toHaveCount(0);
   await page.locator('.lens-back').click();
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(1500);
   expect(await fixedPaper.boundingBox()).toEqual(initial);
   await page.locator('#lq').fill('すみれ');
-  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150');
   await expect(page.locator('.lens-tile')).toHaveCount(1);
   await page.locator('.lens-tile').click();
   await expect(toolbar).toHaveCount(0);
@@ -708,14 +713,14 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await page.locator('#lq').fill('');
   await filters.click();
   await page.locator('#lshop').selectOption('すみれ工房');
-  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150');
   await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0);
   const shortList=await scroll.boundingBox();
   await scroll.click({position:{x:20,y:Math.floor(shortList.height)-25}});
   await expect(page.locator('#lshop')).toBeHidden();
   await page.locator('[data-act=lensMode]').click();
   await expect(page.locator('#lshop')).toHaveValue('すみれ工房');
-  await expect(page.locator('#lcount')).toHaveText('1 / 150 商品');
+  await expect(page.locator('#lcount')).toHaveText('1 / 150');
 });
 
 // Keep Blob bodies in the browser: Chromium network interception can omit them.
@@ -1206,9 +1211,28 @@ test('Empty installation cannot export or send backups through any route', async
   await expect(page.locator('[data-act=cloudHistory]')).toBeEnabled();
 });
 
+test('Published configuration keeps diagnostics local even with old consent',async({page})=>{
+  const posts=[];
+  page.on('request',req=>{if(req.method()==='POST')posts.push(req.url())});
+  await page.evaluate(()=>localStorage.setItem('felixJournalEnabledV1','yes'));
+  await openFelix(page,'setup');
+  await page.getByText('保存先の診断履歴',{exact:true}).click();
+  await page.locator('#journalToggle').click();
+  await expect(page.locator('#journalState')).toContainText('オフ');
+  await expect(page.locator('#m [data-v="1"]')).toHaveCount(0);
+  await page.reload();
+  expect(posts).toEqual([]);
+});
+
 test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude content',async({page})=>{
+  await page.route('http://127.0.0.1:4173/?test-page=setup',async route=>{
+    const res=await route.fetch();
+    const html=await res.text();
+    expect(html).toContain("createStorageJournal('')");
+    await route.fulfill({response:res,body:html.replace("createStorageJournal('')","createStorageJournal('/mock-events')")});
+  });
   const sent=[];
-  await page.route('https://felix-storage-journal.peachydell2048.chatgpt.site/events',r=>{
+  await page.route('http://127.0.0.1:4173/mock-events',r=>{
     sent.push(r.request().postData());
     return r.fulfill({body:'felix-received-v1',headers:{'Access-Control-Allow-Origin':'*'}});
   });
