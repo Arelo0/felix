@@ -1291,12 +1291,17 @@ test('Panda warehouse requires full unique scanned intake and a matching purchas
  const privateScan={o:[],s:[],w,ems:[],links:{},owners:{},rev:0};
  await refundFixture(page,{lens,pkgs,privateScan});
  await openFelix(page,'pkg');
- await expect(page.locator('#plist')).not.toContainText('入庫待ち');
+ const pending=page.locator('.warehouse-panel[data-stage=pending]');
+ const stock=page.locator('.warehouse-panel[data-stage=warehouse]');
+ await expect(pending).toContainText('入庫待ち');
+ await expect(pending.locator('.packet-summary')).toHaveCount(6);
  await expect(page.locator('#cloud-warehouse')).toHaveText('1件');
  await expect(page.locator('#cloud-international')).toHaveText('1件');
- await expect(page.locator('.warehouse-panel .packet-summary')).toHaveCount(1);
- await expect(page.locator('.warehouse-panel')).toContainText(lens[2].track);
+ await expect(stock.locator('.packet-summary')).toHaveCount(1);
+ await expect(stock).toContainText(lens[2].track);
  await page.locator('#pq').fill(lens[0].track);
+ await expect(pending).toContainText(lens[0].track);
+ await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
  await expect(page.locator('#plist')).not.toContainText(lens[0].track);
  await openFelix(page,'orders');
  await expect(page.locator('#p1Cards')).toContainText(lens[0].track);
@@ -1304,10 +1309,17 @@ test('Panda warehouse requires full unique scanned intake and a matching purchas
  const stored=await refundFixture(page);
  expect(stored.packages).toEqual(pkgs);
  expect(stored.purchases).toEqual(lens);
- await refundFixture(page,{privateScan:{...privateScan,w:[...w,scan(0)]}});
+ const matched=await page.evaluate(({lens,pkgs})=>{
+  const items=[0,2].map(i=>({no:lens[i].track,state:i===0?2:1,kg:i===0?'2.26':'0.42',time:''}));
+  return FelixImport.apply({lens,pkgs,gloss:[]},[{kind:'W',v:12,items}],'2026-12-21');
+ },{lens,pkgs});
+ await refundFixture(page,{privateScan:matched.db,lens:matched.lens,pkgs:matched.pkgs});
  await openFelix(page,'pkg');
  await expect(page.locator('#cloud-warehouse')).toHaveText('2件');
- await expect(page.locator('.warehouse-panel')).toContainText(lens[0].track);
+ await expect(stock).toContainText(lens[0].track);
+ await expect(stock).toContainText('2.26 kg');
+ await expect(pending).not.toContainText(lens[0].track);
+ await expect(pending.locator('.packet-summary')).toHaveCount(5);
 });
 test('Orders use Items registration order even for backdated and grouped purchases',async({page})=>{
  const lens=['Newest','Second','Oldest','Newest'].map((shop,i)=>({shop,name:'item'+i,id:'manual'+i,track:'FAKE00000'+(i%3),date:i===2?'2026-12-01':'2026-01-01',qty:'1',price:'10',state:'購入済み'}));
