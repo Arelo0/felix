@@ -777,10 +777,17 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #homeBackup .opened,#homeBackup[data-state="updated"] .sealed,#homeBackup[data-state="dirty"] .sealed{display:none}
 #homeBackup[data-state="updated"] .opened,#homeBackup[data-state="dirty"] .opened{display:inline}
 #homeBackup[data-state="dirty"] span{color:#95445a}
-#homeBackup[data-state="updated"] .wash stop:first-child{stop-color:#ecd5ad}
-#homeBackup[data-state="updated"] .wash stop:last-child{stop-color:#f3e4cb}
-#homeBackup[data-state="updated"] .wash path:last-child{fill:#e5ca9d}
-#homeBackup[data-state="updated"] span{color:#795834}
+#homeBackup[data-state="ok"] .wash stop:first-child{stop-color:#ecd5ad}
+#homeBackup[data-state="ok"] .wash stop:last-child{stop-color:#f3e4cb}
+#homeBackup[data-state="ok"] .wash path:last-child{fill:#e5ca9d}
+#homeBackup[data-state="ok"] span{color:#795834}
+#homeBackup[data-state="updated"] .wash stop:first-child{stop-color:#ffdae6}
+#homeBackup[data-state="updated"] .wash stop:last-child{stop-color:#ffe4ec}
+#homeBackup[data-state="updated"] .wash path:last-child{fill:#ffd7e3}
+#homeBackup[data-state="updated"] span{color:#885361}
+#homeBackup[data-state="dirty"] .wash stop:first-child{stop-color:#ffb7d0}
+#homeBackup[data-state="dirty"] .wash stop:last-child{stop-color:#ffbcd2}
+#homeBackup[data-state="dirty"] .wash path:last-child{fill:#ffacc5}
 #homeBackup[data-urgent="true"] .wash stop:first-child{stop-color:#ff95b6}
 #homeBackup[data-urgent="true"] .wash path:last-child{fill:#ff84a4;opacity:.28}
 #homeBackup[data-urgent="true"] span{color:#90294c;font-weight:800}
@@ -4186,7 +4193,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797905104';
+const BUILD='1797905205';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

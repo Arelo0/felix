@@ -90,6 +90,8 @@ const badge=()=>$('homeBackup')?.dataset.state;
 check(badge()==='ok','saved '+badge());
 const letterTest=async (dirty,label)=>{
 const b=$('homeBackup'); b.parentNode.style.width='280px';const rect=b.getBoundingClientRect(),p=b.parentNode.getBoundingClientRect();
+const shade={'保存済み':'rgb(236, 213, 173)','更新あり':'rgb(255, 218, 230)','未保存':'rgb(255, 183, 208)','(˘•̥⧿•̥˘ )':'rgb(255, 149, 182)'};
+check(getComputedStyle(b.querySelector('.wash stop')).stopColor===shade[label],'envelope shade '+label);
 const gap=parseFloat(getComputedStyle(b).columnGap),em=parseFloat(getComputedStyle(b).fontSize);
 check(Math.abs(gap-.3*em)<.01&&Math.abs(gap+parseFloat(getComputedStyle(b.querySelector('.mail')).marginRight)-.5*em)<.01,'0.3em separator and 0.5em mail spacing '+label);
 check(getComputedStyle(b).columnGap===getComputedStyle(b.querySelector('small')).columnGap&&getComputedStyle(b.querySelector('small'),'::before').marginRight==='0px','equal separator spacing '+label);
