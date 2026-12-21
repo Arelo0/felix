@@ -1229,7 +1229,9 @@ test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude conten
     const res=await route.fetch();
     const html=await res.text();
     expect(html).toContain("createStorageJournal('')");
-    await route.fulfill({response:res,body:html.replace("createStorageJournal('')","createStorageJournal('/mock-events')")});
+    await route.fulfill({response:res,body:html.replace("createStorageJournal('')","createStorageJournal('/mock-events')")
+      // The live build has no remote diagnostics startup. Exercise the dormant API only in this local fixture.
+      .replace("ready=true;renderRoute();","ready=true;renderRoute();journal.start();")});
   });
   const sent=[];
   await page.route('http://127.0.0.1:4173/mock-events',r=>{
