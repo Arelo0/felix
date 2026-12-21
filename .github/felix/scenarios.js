@@ -284,3 +284,24 @@ check(protect100&&await get(lost2.key),'stale reference protected');
 const lost3=await orphan100(200);
 await start100();$('careDelete').click();await confirm100(0);check(await get(lost3.key),'cancel delete');
 await start100();$('careDelete').click();await confirm100(1);check(!await get(lost3.key),'delete orphan');
+
+// Two separate products with identical bytes must share one original in IndexedDB.
+const fixture = document.createElement('canvas');
+fixture.width=fixture.height=86;
+const paint = fixture.getContext('2d');
+paint.fillStyle='#ffddbc';
+paint.fillRect(0,0,86,86);
+const identical=fixture.toDataURL();
+const mediaKeys=()=>new Promise((resolve,reject)=>{
+ const query=idb.transaction('kv').objectStore('kv').getAllKeys();
+ query.onsuccess=()=>resolve(query.result.filter(key=>String(key).startsWith('sharedImageV1:')));
+ query.onerror=()=>reject(query.error);
+});
+const countBefore=(await mediaKeys()).length;
+const snapshot=await get('lens');
+const copies=['copyA','copyB'].map(id=>clean({id,name:id,photo:identical}));
+await put('lens',[...snapshot,...copies]);
+const ids=(await get('lens')).slice(-2).map(x=>lazyImageId(x.photo));
+check(ids[0]&&ids[0]===ids[1]&&(await mediaKeys()).length===countBefore+1,'identical product images share one stored original');
+await put('lens',[...snapshot,copies[0]]);
+check(await imgId(await readSharedBlob(ids[0]))===await imgId(d2b(identical)),'removing the second reference keeps the first photo');
