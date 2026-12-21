@@ -88,16 +88,21 @@ check(k('complete').length===1&&k('record').length===1&&k('pack').length===1,'in
 route('home');await pause();
 const badge=()=>$('homeBackup')?.dataset.state;
 check(badge()==='ok','saved '+badge());
-const letterTest=async dirty=>{
+const letterTest=async (dirty,label)=>{
 const b=$('homeBackup'); b.parentNode.style.width='280px';const rect=b.getBoundingClientRect(),p=b.parentNode.getBoundingClientRect();
-check(Math.abs(rect.right-p.right)<1&&rect.left>=p.left&&b.scrollWidth<=b.clientWidth+1&&b.querySelector('small').textContent==='購入1件'&&b.querySelector('span').textContent===(dirty?'未保存':'保存済み')&&getComputedStyle(b.querySelector(dirty?'.opened':'.sealed')).display!=='none'&&getComputedStyle(b.querySelector(dirty?'.sealed':'.opened')).display==='none','letter '+dirty+' '+rect.width+' '+b.textContent.trim().slice(-24));
+check(Math.abs(rect.right-p.right)<1&&rect.left>=p.left&&b.scrollWidth<=b.clientWidth+1&&b.querySelector('small').textContent==='購入1件'&&b.querySelector('span').textContent===label&&getComputedStyle(b.querySelector(dirty?'.opened':'.sealed')).display!=='none'&&getComputedStyle(b.querySelector(dirty?'.sealed':'.opened')).display==='none','letter '+dirty+' '+rect.width+' '+b.textContent.trim().slice(-24));
 };
-await letterTest(false);
+await letterTest(false,'保存済み');
 const rec=await get('driveReceipt1');
-await put('driveReceipt1',{...rec,at:new Date(Date.now()-4*864e5).toISOString()});await pause();check(badge()==='due','aged');
+await put('driveReceipt1',{...rec,at:new Date(Date.now()-4*864e5).toISOString()});await pause();check(badge()==='ok','unchanged backup stays saved');
 await put('driveReceipt1',rec);await put('cloudBackupLastV1',rec.at);await pause();check(badge()==='ok','metadata ignored');
-await put('lens',L);await pause();check(badge()==='dirty','dirty '+badge());
-await letterTest(true);$('homeBackup').click();await pause();await pause();check($('drivePanel')?.open,'jump');
+await put('lens',L);await pause();check(badge()==='updated','recent '+badge());
+await letterTest(false,'更新あり');
+await put('driveDirtySince1',Date.now()-864e5);await paintBackupBadge();
+check(badge()==='dirty','dirty '+badge());
+await letterTest(true,'未保存');
+await put('driveDirtySince1',Date.now()-3*864e5);await paintBackupBadge();
+await letterTest(true,'(˘•̥⧿•̥˘ )');$('homeBackup').click();await pause();await pause();check($('drivePanel')?.open,'jump');
 await fx.smartRun(false);route('home');await pause();check(badge()==='ok','check same '+badge());route('setup');await pause();
 const first=k('record')[0],firstPack=k('pack')[0];
 const before=await fx.inlineBackup(await fx.readSmart(first)),zip=await fx.inlineBackup(await fx.readBackupFile(fx.bodies.get(k('complete')[0].id)));
