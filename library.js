@@ -67,6 +67,30 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    item.terms.push(norm([r.jp,r.name,r.shop,r.orderId,r.track,d].join(' ')));
    if(r.product)item.links.set(r.id,{name,shop:r.shop,date:d,order:r.orderId,variant:r.textureJP||r.texture})
   }
+  async function tidyLibrary(){
+   const start=await get('libraryTidySince1'),now=Date.now();
+   if(!Number.isSafeInteger(start)||start<=0||now-start<30*86400000||missing||!root.isConnected)return;
+   const expired=new Set();
+   for(const item of state.items){
+    const id=item.id,r=rows.get(id),at=state.trashAt?.[id];
+    if(!Number.isSafeInteger(at)||at<start||now-at<30*86400000)continue;
+    if(!hidden(id)||fav(id)||!r||r.types.size!==1||!r.types.has(5))continue;
+    if(lazyImageId(item.src))expired.add(id)
+   }
+   if(!expired.size)return;
+   const next=structuredClone(state);
+   next.items=next.items.filter(r=>!expired.has(r.id));
+   next.trash=next.trash.filter(id=>!expired.has(id));
+   for(const id of expired)delete next.trashAt[id];
+   next.rev=crypto.randomUUID();
+   await sharedWrite([['library44',next]],[],false,{guardKey:'libraryTidySince1',guard:(roots,current)=>{
+    const lib=roots.get('library44');
+    return current===start&&root.isConnected&&!!state.rev&&lib?.rev===state.rev
+   }});
+   state=next;
+   for(const id of expired)rows.delete(id);
+   toast('写真庫の「最近削除」を'+expired.size+'枚整理しました')
+  }
   async function load(){
    state=await get('library44')||{items:[],favorites:[],trash:[]};
    const local=new Map();
@@ -92,6 +116,8 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
     if(/^[0-9a-f]{64}$/.test(id))add(id,'',3,p,()=>get('projectImageV2:'+id))
    }
    if(!root.isConnected)return;
+   if(state.trash.length)try{await tidyLibrary()}catch{toast('写真の自動整理を見送りました')}
+   if(!root.isConnected)return;
    for(const s of [...new Set([...rows.values()].flatMap(r=>[...r.shops]))].sort())studio.add(new Option(s,s));
    ready=true;render()
   }
@@ -107,7 +133,7 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    find('filter').setAttribute('aria-pressed',!!(date.value||studio.value));
    find('select').textContent=select?'完了':'選択';find('sort').textContent=desc?'新しい順 ↓':'古い順 ↑';
    $('libCount').textContent='端末内　'+list.length+'枚'+(missing?' ・ 読込不可 '+missing+'枚':'');
-   let out=tab===6?'<p>写真庫で非表示にした写真です。元の記録は残ります。</p>':'',last;
+   let out=tab===6?'<p>商品や作品の原本は残ります。自動整理の設定は Setup の「保存容量の管理」にあります。</p>':'',last;
    for(const r of list){
     if(last!==r.date){
      out+=(last!==undefined?'</div>':'')+'<h3>'+(r.date?r.date.replace(/-(\d\d)-(\d\d)/,(_,m,d)=>'年'+Number(m)+'月'+Number(d)+'日'):'日付なし')+'</h3><div class="libGrid">';last=r.date
@@ -122,7 +148,10 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    tools.querySelectorAll('button').forEach(b=>b.disabled=!selected.size)
   }
   async function write(change){
-   const next=structuredClone(state);change(next);next.rev=crypto.randomUUID();
+   const next=structuredClone(state);change(next);
+   const old=new Set(state.trash),at=Date.now();
+   next.trashAt=Object.fromEntries(next.trash.map(id=>[id,old.has(id)?state.trashAt?.[id]:at]).filter(([,v])=>Number.isSafeInteger(v)));
+   next.rev=crypto.randomUUID();
    await sharedWrite([['library44',next]],[],false,{guard:roots=>roots.get('library44')?.rev===state.rev});
    state=await get('library44')
   }
