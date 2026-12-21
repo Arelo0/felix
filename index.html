@@ -825,6 +825,13 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #ls #lsBodyQuick{position:absolute;right:1px;top:2px;width:38px;height:40px}
 #ls #lsQuick svg,#ls #lsBodyQuick svg{width:21px;height:21px}
 
+</style><style>
+#libTools{flex-wrap:wrap;gap:4px}#libTools button{padding:6px;font-size:12px;white-space:normal}
+#lib .libDanger,.libDetail .libDanger,#careDetail .libDanger{background:#fff7f7;color:#9a404e;border:1px solid #dda3ad}
+.careGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.careGrid button{background:#fffaf5;border:1px solid #ead4ce;padding:4px;overflow-wrap:anywhere}
+.careGrid canvas,#careDetail img{width:100%;border-radius:10px;display:block;object-fit:contain;max-height:35dvh}
+#careDetail{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
 </style></head><body>
 <main>
 <style>
@@ -1026,9 +1033,9 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 </style>
 
 <link rel="stylesheet" href="library.css?v=1797858001">
-<script src="library.js?v=1797867901"></script>
+<script src="library.js?v=1797869901"></script>
 <script src="photo-frames.js?v=1797858001"></script>
-<script src="storage.js?v=1797860201"></script>
+<script src="storage.js?v=1797869901"></script>
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797866501"></script>
 <script src="calculations.js?v=1797861901"></script>
@@ -3851,13 +3858,13 @@ function careReport(stats){
   details+=line(label+'　'+n+'枚',storageFmt(bytes));count+=n;total+=bytes
  }
  return '<div class="fxp"><b>迷子画像の候補　'+count+'枚・'+storageFmt(total)+'</b>'+details+
- '<small>保存先の記録から参照を確認できない画像です。使用中の可能性もあるため、診断のみで削除しません。</small>'+
+ '<small>保存先の記録から参照を確認できない画像です。サムネイルを押して、保存先の選択や削除ができます。診断だけでは削除されません。</small>'+
  (stats.missing?'<p class="danger">画像本体を確認できない参照が'+stats.missing+'件あります。</p>':'')+'</div>'
 }
 ACT.careScan=async(_,button)=>{
  const panel=$('careResult');if(!panel||button.disabled)return;
  button.disabled=true;panel.textContent='写真と使用先を照合中…';
- try{const stats=await storageScan();if(panel.isConnected)panel.innerHTML=careReport(stats)}
+ try{const stats=await storageScan();if(panel.isConnected){panel.innerHTML=careReport(stats);if(idb)carePhotos(panel,stats,button)}}
  catch{panel.textContent='診断できませんでした。保存内容は変更していません。'}
  finally{button.disabled=false}
 };
@@ -3897,8 +3904,104 @@ function storageAccumulate(key,value,stats){
  if(k==='projectIndexV2'&&Array.isArray(value))for(const p of value)if(Array.isArray(p?.hashes))for(const h of p.hashes)stats.protectedKeys.add('projectImageV2:'+h);
  if(k.startsWith('projectV2:')&&Array.isArray(value?.photos))for(const row of value.photos){if(typeof row.hash==='string'){const h='projectImageV2:'+row.hash;stats.refs.set(h,(stats.refs.get(h)||0)+1)}}
 }
+const careKey=k=>/^(sharedImageV1|projectImageV2):[a-f0-9]{64}$/.test(k);
+const careFree=(stats,k)=>stats.sizes.has(k)&&!stats.refs.has(k)&&!stats.protectedKeys.has(k);
+async function careImage(key,size){
+ if(!careKey(key))throw Error();
+ const blob=await get(key);
+ if(!(blob instanceof Blob)||blob.size!==size||!/^image\/(jpeg|jpg|png|webp|gif|avif|heic|heif)$/i.test(blob.type))throw Error();
+ const src=await backupDataURL(blob);
+ const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+ const id=await digest(await blob.arrayBuffer()),shared=key.startsWith('sharedImageV1:');
+ if(key.split(':')[1]!== (shared?await digest(new TextEncoder().encode(src)):id))throw Error();
+ return {id,src,shared}
+}
+async function careMove(key,size,mode,productId){
+ const {id,src,shared}=await careImage(key,size),base=L,entries=[];
+ const library=await get('library44'),stored=mode==='product'?await get('lens'):null;
+ if(library?.favorites?.includes(id)||library?.trash?.includes(id))throw Error();
+ const image=shared?'data:,felix-shared-'+key.split(':')[1]:src;
+ if(mode==='library'){
+  const lib=structuredClone(library||{items:[],trash:[],favorites:[]});
+  if(lib.items.some(x=>x.id===id))throw Error();
+  lib.items.push({id,src:image,name:'保護した写真',date:today()});lib.rev=crypto.randomUUID();
+  entries.push(['library44',lib])
+ }else if(mode==='product'){
+  if(JSON.stringify(stored.map(clean))!==JSON.stringify(base.map(clean)))throw Error();
+  const matches=stored.filter(p=>p.id===productId);
+  if(matches.length!==1||matches[0].photo)throw Error();
+  entries.push(['lens',stored.map(p=>p.id===productId?{...p,photo:image}:p)])
+ }else if(mode!=='delete')throw Error();
+ const stats=careStats();
+ await sharedWrite(entries,mode==='delete'||!shared?[key]:[],false,{
+  dropThumb:shared&&mode==='delete'?key.split(':')[1]:null,
+  auditImage:(k,v)=>{
+   if(k===null)return careFree(stats,key)&&stats.sizes.get(key)===size;
+   storageAccumulate(k,v,stats)
+  },
+  guard:roots=>roots.get('library44')?.rev===library?.rev&&(mode!=='product'||(base===L&&JSON.stringify(roots.get('lens'))===JSON.stringify(storedShared(stored))))
+ });
+ if(mode==='product'&&base===L)L=await get('lens')
+}
+function carePhotos(panel,stats,button){
+ const list=[...stats.sizes].filter(([k])=>careFree(stats,k));
+ if(!list.length)return;
+ const grid=document.createElement('div'),more=document.createElement('button');
+ grid.className='careGrid';more.textContent='続きを表示';more.className='ghost wide';
+ panel.append(grid,more);
+ let offset=0;
+ async function page(){
+  more.disabled=true;
+  const batch=list.slice(offset,offset+12);offset+=batch.length;
+  for(const [key,size] of batch){
+   if(!grid.isConnected)return;
+   const card=document.createElement('button'),label=document.createElement('small');
+   card.disabled=true;label.textContent=storageFmt(size);card.append(label);grid.append(card);
+   try{
+    const {src}=await careImage(key,size),img=new Image();
+    img.src=src;await img.decode();
+    const c=document.createElement('canvas');c.width=c.height=180;
+    const scale=Math.min(180/img.width,180/img.height),w=img.width*scale,h=img.height*scale;
+    c.getContext('2d').drawImage(img,(180-w)/2,(180-h)/2,w,h);
+    card.prepend(c);card.disabled=false;
+    card.onclick=()=>careDetail(key,size,button)
+   }catch{label.textContent+='・確認不可'}
+  }
+  more.hidden=offset>=list.length;more.disabled=false
+ }
+ more.onclick=page;page()
+}
+async function careDetail(key,size,button){
+ try{
+  const {src}=await careImage(key,size);
+  if(!button.isConnected)return;
+  const targets=L.filter(p=>!p.photo);
+  openM('<div id="careDetail"><h3>迷子画像の候補</h3><img alt="写真を拡大"><p>'+storageFmt(size)+' ／ '+(key.startsWith('project')?'作品の画像':'共通画像')+'</p><button class="pri wide" id="careLib">写真庫に保存</button><label>商品写真にする</label><select id="careProducts"><option value="">'+(targets.length?'写真がない商品を選択':'写真がない商品はありません')+'</option></select><button id="careLink" class="ghost wide" disabled>選んだ商品に紐づける</button><button id="careDelete" class="ghost wide libDanger">完全削除</button><button class="wide ghost" id="careClose">閉じる</button></div>');
+  const img=$('careDetail').querySelector('img'),select=$('careProducts');
+  img.src=src;img.onclick=()=>zOpen(src);
+  for(const p of targets)select.add(new Option([p.shop,p.jp||p.name,p.texture,p.date,p.orderId?.slice(-6)].filter(Boolean).join(' ・ '),p.id));
+  select.disabled=!targets.length;select.onchange=()=>$('careLink').disabled=!select.value;
+  $('careClose').onclick=closeM;
+  async function move(mode){
+   const id=select.value;
+   if(mode==='delete'){
+    if(!await ask('この画像を端末から完全に削除しますか？ 元に戻せません。','完全削除する'))return
+   }else closeM();
+   if(!button.isConnected||button.disabled)return;
+   button.disabled=true;
+   try{
+    await careMove(key,size,mode,id);
+    toast(mode==='delete'?'完全削除しました':mode==='library'?'写真庫に保存しました ♡':'商品に紐づけました ♡');
+    if($('storageAnalysis'))$('storageAnalysis').textContent=''
+   }catch{toast('処理を見送りました。使用先や保存状態を確認してね')}
+   finally{button.disabled=false;if(button.isConnected)await ACT.careScan(null,button)}
+  }
+  $('careLib').onclick=()=>move('library');$('careLink').onclick=()=>move('product');$('careDelete').onclick=()=>move('delete')
+ }catch{toast('写真を確認できません。もう一度診断してください')}
+}
+function careStats(){return {totals:Array(16).fill(0),protectedKeys:new Set(),sizes:new Map(),refs:new Map(),imageCount:0}}
 async function storageScan(){
- const stats={totals:Array(16).fill(0),protectedKeys:new Set(),sizes:new Map(),refs:new Map(),imageCount:0};
+ const stats=careStats();
  if(idb){
   await new Promise((resolve,reject)=>{
    const tx=idb.transaction('kv','readonly'),req=tx.objectStore('kv').openCursor();
@@ -4079,7 +4182,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797867901';
+const BUILD='1797869901';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

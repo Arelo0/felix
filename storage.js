@@ -349,6 +349,25 @@ function createFelixStorage(device) {
        }
       }catch{tx.abort()}
      };
+     // Recheck the candidate against all current references inside the write transaction.
+     if(options.auditImage){
+      const cursor=kv.openCursor(),roots=new Map();
+      cursor.onsuccess=()=>{
+       try{
+        const row=cursor.result;
+        if(!row){
+         if(!options.auditImage(null,null)){tx.abort();return}
+         commit(roots);
+         if(options.dropThumb)dropThumbs(kv,[options.dropThumb]);
+         return
+        }
+        const v=row.value;
+        if(sharedRoots.has(row.key))roots.set(row.key,v);
+        options.auditImage(row.key,v);row.continue()
+       }catch{tx.abort()}
+      };
+      return
+     }
      if(!changed){
       const save=()=>{commit(new Map());if(restored.size)dropThumbs(kv,[...restored])};
       if(guardRead)guardRead.onsuccess=save;else save();
