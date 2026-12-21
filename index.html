@@ -784,8 +784,8 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #homeBackup[data-urgent="true"] .wash stop:first-child{stop-color:#ff95b6}
 #homeBackup[data-urgent="true"] .wash path:last-child{fill:#ff84a4;opacity:.28}
 #homeBackup[data-urgent="true"] span{color:#90294c;font-weight:800}
-#homeBackup small{font:inherit;color:inherit}
-#homeBackup small::before{content:"・";margin-right:.3em}
+#homeBackup small{font:inherit;color:inherit;display:inline-flex;align-items:center;gap:inherit}
+#homeBackup small::before{content:"・"}
 .fs-panel .fs-extra{border-top:1px solid #ead1b5;margin-top:14px;padding-top:6px}
 .fs-panel .fs-extra>summary{cursor:pointer;padding:10px 0;color:#885e50;font-weight:700;font-size:14px}
 #drivePanel{scroll-margin-top:8px}
@@ -4186,7 +4186,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797904802';
+const BUILD='1797904903';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
