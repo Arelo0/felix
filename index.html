@@ -1418,15 +1418,16 @@ function marketRate(y){
  return rate>=0&&rate<100?rate:sellingDefaults.fee
 }
 function marketFee(y,n){return saleFeeEstimate(n,marketRate(y))}
-function marketSuggestion(n){
- if(!Number.isSafeInteger(n)||n<=0||n>99999999)return 0;
- const net=n-marketFee(false,n);
+const listingProfitGoal=1000;
+function marketSuggestion(y,cost){
+ if(!Number.isSafeInteger(cost)||cost<0)return 0;
+ const net=cost+listingProfitGoal;
  let lo=1,hi=9999999;
  while(lo<hi){
   const mid=Math.floor((lo+hi)/2),price=mid*10;
-  if(price-marketFee(true,price)>=net)hi=mid;else lo=mid+1
+  if(price-marketFee(y,price)>=net)hi=mid;else lo=mid+1
  }
- return lo*10-marketFee(true,lo*10)>=net?lo*10:0
+ return lo*10-marketFee(y,lo*10)>=net?lo*10:0
 }
 function listingCosts(p){
  const box=purchaseShipment(p),pieces=allocatedPieces(box),grams=purchaseGrams(p.weight);
@@ -1448,7 +1449,7 @@ ACT.prepareListing=id=>{
  const original=p.photo||p.source;
  const d=p.saleDraft?.v===1?structuredClone(p.saleDraft):{
   v:1,template:template?.name||'',pattern:template?.text||'{スタジオ名}\n\n- テクスチャ: {素材}',
-  base:costs.base,ship:costs.ship,post:sellingDefaults.domestic,pack:sellingDefaults.pack,photos:original?[original]:[],auto:true,
+  base:costs.base,ship:costs.ship,post:sellingDefaults.domestic,pack:sellingDefaults.pack,photos:original?[original]:[],
   sites:[0,1].map(i=>({shop:alias('shop',i)||(i?tr(p.shop):p.shop),texture:alias('texture',i)||(i?p.textureJP||tr(p.texture):p.texture)||'',include:false,name:p.jp||'',price:'',title:null,body:null}))
  };
  // Earlier drafts stored a single amount for shipping and packaging.
@@ -1456,6 +1457,11 @@ ACT.prepareListing=id=>{
   if(d.post==null||d.post===''){d.post=sellingDefaults.domestic;d.pack=sellingDefaults.pack}
   else{d.pack=0;d.legacyPost=true}
  }
+ // Legacy drafts used one flag only for Yahoo. Preserve typed amounts, including Mercari.
+ d.sites.forEach((entry,i)=>{
+  if(typeof entry.manual!=='boolean')entry.manual=+entry.price>0&&!(i===1&&d.auto===true)
+ });
+ delete d.auto;
  let y=0,site=d.sites[0],busy=false,dirty=false;
  const title=()=>[site.shop,site.include?site.name:'','スクイーズ 捏捏 squishy'].map(s=>String(s||'').trim()).filter(Boolean).join(' ');
  function body(){
@@ -1501,13 +1507,17 @@ ACT.prepareListing=id=>{
  const fmt=n=>'¥'+n.toLocaleString('ja-JP');
  const valid=n=>n!==''&&Number.isSafeInteger(+n)&&+n>=0&&+n<=99999999;
  function calc(){
-  const proposed=marketSuggestion(+d.sites[0].price);
-  if(d.auto)d.sites[1].price=proposed||'';
-  if(y&&d.auto)el('Price').value=site.price;
-  const n=+site.price,good=valid(site.price)&&n>0,fee=marketFee(y,n);
   const ready=[d.base,d.ship,d.post,d.pack].every(valid),cost=+d.base + +d.ship + +d.post + +d.pack;
-  el('Offer').textContent=proposed?(y?(d.auto?'自動提案中 ':'提案に戻す '):'ヤフフリ提案 ')+fmt(proposed):'メルカリ価格から自動提案';
-  el('Offer').disabled=!proposed;
+  const offers=d.sites.map((entry,i)=>{
+   const price=ready?marketSuggestion(i,cost):0;
+   if(!entry.manual)entry.price=price||'';
+   return price
+  });
+  if(!site.manual)el('Price').value=site.price;
+  const proposed=offers[y],n=+site.price,good=valid(site.price)&&n>0,fee=marketFee(y,n);
+  const goal='利益'+yen(listingProfitGoal);
+  el('Offer').textContent=!ready?'原価・送料を入力すると自動計算':!proposed?'自動計算の範囲外':site.manual?goal+'の提案に戻す（'+fmt(proposed)+'）':goal+'を目安に自動計算中';
+  el('Offer').disabled=!proposed||!site.manual;
   el('Rate').textContent='販売手数料（'+marketRate(y)+'%・概算）';
   el('Fee').textContent=good?fmt(fee):'—';
   el('Cost').textContent=ready?fmt(cost):'送料等を入力';
@@ -1537,8 +1547,8 @@ ACT.prepareListing=id=>{
   n.scrollIntoView({block:'nearest'})
  }
  on('M',()=>{y=0;render()});on('Y',()=>{y=1;render()});
- on('Offer',()=>{if(y){d.auto=true;dirty=true}else y=1;render()});
- el('Price').oninput=e=>{if(y)d.auto=false;site.price=e.target.value;calc()};
+ on('Offer',()=>{site.manual=false;dirty=true;calc()});
+ el('Price').oninput=e=>{site.manual=true;site.price=e.target.value;calc()};
  function costsUI(){
   for(const k of ['base','ship','post','pack']){
    el(k).value=d[k];el(k).oninput=e=>{d[k]=e.target.value;if(k==='post'||k==='pack'){delete d.legacyPost;el('Old').hidden=true}calc()}
@@ -3936,7 +3946,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797861901';
+const BUILD='1797862201';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
