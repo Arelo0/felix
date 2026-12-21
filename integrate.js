@@ -251,13 +251,13 @@ function mergeEMS(arr,r){
     function translate(title,mine){
       const src=clean(title),slots=[],used=new Set();
       let jp="",unknown=false,hit=false;
-      for(const dict of [mine,terms]){
+      for(const dict of [mine.userTerms||new Map(),mine,terms]){
         for(const k of [...dict.keys()].sort((a,b)=>b.length-a.length)){
           for(let pos=src.indexOf(k);pos>=0;pos=src.indexOf(k,pos+1)){
             if(slots.slice(pos,pos+k.length).some(Boolean))continue;
             slots[pos]={word:dict.get(k),length:k.length};
             for(let n=1;n<k.length;n++)slots[pos+n]=true;
-            if(dict===mine)used.add(k);
+            if(dict===mine||dict===mine.userTerms)used.add(k);
           }
         }
       }
@@ -336,8 +336,8 @@ function safeImg(u){
  return /^(?:pcitem|item)[a-z0-9_.-]+$/i.test(m[2])||/\.(?:jpe?g|png|webp|avif)$/i.test(m[2])||/[_-]\d{2,5}_\d{2,5}$/.test(m[2])||/^(?:wdpic|wdseller|wditem|weidian)[a-z0-9_.-]{8,}$/i.test(m[2])||/^[a-f0-9-]{24,}$/i.test(m[2])
 }
 function terms17(db){
- const m=dictionary(examples);
- for(const {zh,ja} of db.user||[]){if(zh&&ja&&clean(zh))m.set(clean(zh),ja)}
+ const m=dictionary(examples);m.userTerms=new Map();
+ for(const {zh,ja} of db.user||[]){if(zh&&ja&&clean(zh))m.userTerms.set(clean(zh),ja)}
  return m
 }
 function empty(){return {o:[],s:[],w:[],ems:[],links:{},owners:{},rev:0}}
@@ -435,7 +435,7 @@ function apply(snapshot,packets,date,images={},join=null){
    if(!ids[i]){
     if(r)hold('商品IDの重複');
     ids[i]=id;
-    r={id,orderId:o.id,shop:o.studio||'',name:x.cn,jp:x.jp,texture:x.spec,textureJP:'',original:x.cn,translation:x.jp,price:String(x.u/100),qty:String(x.q),weight:'',date,state:x.f===2?'返金済み':'購入済み',memo:'微店',track:'',intl:'',photo:'',source:''};
+    r={id,orderId:o.id,shop:o.studio||'',name:x.cn,jp:x.jp,texture:x.spec,textureJP:userText(x.spec,snapshot.gloss),original:x.cn,translation:x.jp,price:String(x.u/100),qty:String(x.q),weight:'',date,state:x.f===2?'返金済み':'購入済み',memo:'微店',track:'',intl:'',photo:'',source:''};
     add.push(r);lens.push(r)
    }
    if(!r)return null;
@@ -534,9 +534,27 @@ function apply(snapshot,packets,date,images={},join=null){
  db.rev++;delete db.list;
  return {db,lens,pkgs,pending,messages}
 }
+// Match original spans once, so a translated word cannot trigger another replacement.
+function userText(value,G=[]){
+ const src=String(value||''), spans=[];
+ for(const {zh,ja} of G.filter(g=>g.zh&&g.ja).sort((a,b)=>b.zh.length-a.zh.length)){
+  for(let at=src.indexOf(zh);at>=0;at=src.indexOf(zh,at+1)){
+   if(spans.slice(at,at+zh.length).some(Boolean))continue;
+   for(let j=1;j<zh.length;j++)spans[at+j]=true;
+   spans[at]={ja,length:zh.length}
+  }
+ }
+ if(!spans.length)return '';
+ let result='';
+ for(let i=0;i<src.length;){
+  const match=spans[i];
+  if(match){result+=match.ja;i+=match.length}else result+=src[i++]
+ }
+ return result
+}
 function userTitle(name,G){
  const mine=new Map();for(const g of G)if(g.zh&&g.ja&&clean(g.zh))mine.set(clean(g.zh),g.ja);
- const x=translate(String(name),mine);return x.used&&!x.label.includes('原文')?x.jp:''
+ const x=translate(String(name),mine);return x.used?x.jp+(x.label.startsWith('一部原文')?'（一部原文）':''):''
 }
 function shippingReport(raw,images,db){
  const p=raw||{};
@@ -585,5 +603,5 @@ function fromShipping(snapshot,p,images,date,review){
  if((row.link||row.parcel)?.no!==track||row.link?.inbound&&!out.db.owners[id])throw Error('配送番号や同梱の明細が一致しません。注文詳細を確認してください');
  return out
 }
-return {apply,inspect,empty,safeImg,userTitle,shippingReport,fromShipping}
+return {apply,inspect,empty,safeImg,userText,userTitle,shippingReport,fromShipping}
 })();
