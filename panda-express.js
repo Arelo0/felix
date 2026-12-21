@@ -462,7 +462,7 @@ ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
 <section class="card panda-tools" aria-label="配送状況で絞り込み"><div class="panda-clouds">${deliveryClouds.map(([id,label,icon])=>`<button class="panda-cloud" data-act="cloudFilter" data-id="${id}" aria-pressed="false"><img src="${icon==='box'?pandaStackedBoxes:'panda/'+icon+'.webp'}" alt="" ${icon==='box'?'class="panda-stacked-outline"':''}><span>${label}</span><strong id="cloud-${id}">0件</strong></button>`).join('')}</div><button class="new-packet" data-act="newPacket">＋ 新しい荷物を登録 ♡</button></section><section class="card panda-manifest-card"><form id="pandaBox"><details><summary><span class="manifest-import-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="#e0e8d3"/><path d="M12 9v7m-3-3 3 3 3-3"/></svg></span><span>配送明細インポート</span><span class="manifest-chevron" aria-hidden="true"></span></summary><label>中台のコピー明細<textarea name="orders" rows="5" placeholder="Order と GoodsName を含む明細をそのまま貼り付け"></textarea></label><label>箱の国際追跡番号（Invoice no）<input name="invoice" autocomplete="off"></label><label>未登録の商品点数<input name="extra" type="number" inputmode="numeric" min="0" step="1" placeholder="開封までは空欄・未登録商品がなければ0点"></label><small>未登録パケットに入っていた商品の合計点数。空欄の間は送料を暫定表示します。</small><label>この箱の海外送料（任意）<input name="amount" type="number" min="0" step="any" placeholder="送料総額"></label><div class="g2"><label>支払通貨<select name="currency"><option value="CNY">元</option><option value="JPY">円</option></select></label><label>箱の総重量（kg）<input name="weight" type="number" min="0" step="any"></label></div><label id="manifestRate">支払いレート（円/元）<input name="rate" type="number" min="0" step="any" value="${esc(effRate())}"></label><button type="submit">照合する</button><div id="pandaReview" aria-live="polite"></div></details></form><button class="wide manifest-scan" data-act="zMatch">${ic('scan')}配送明細スキャン・ドロップ</button><input type="file" accept="image/*" id="zfile" multiple hidden></section>
-<div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="plist"></div>${packageDeliveries()}</div>`;
+<div id="zout"></div><section class="card"><input id="pq" type="search" placeholder="追跡番号・パケットID・商品名で検索" value="${esc(PQ)}"><small id="pcount"></small></section><div id="warehouseWeights" aria-live="polite"></div><div id="plist"></div>${packageDeliveries()}</div>`;
 function excludedFromBox(record){
   return record?.state==='返金済み'||record?.state==='返金待ち'||record?.state==='キャンセル';
 }
@@ -761,6 +761,41 @@ function cloudPackets(){
   return {...k,items:boxItems(k),intakeConfirmed:!!scan,kg:scan?scan.kg:k.kg};
  });
 }
+const isPriority=k=>!!k.priorityTrack&&k.priorityTrack===normT(k.track);
+const priorityStar='<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23"><path d="M12 2 15.2 8.5 22.4 9.5 17.2 14.6 18.4 21.8 12 18.4 5.6 21.8 6.8 14.6 1.6 9.5 8.8 8.5Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/></svg>';
+function warehouseRow(k){
+ return `<div class="warehouse-row">${packetSummary(k)}<button type="button" class="priority-star" data-act="pkPriority" data-id="${esc(k.id)}" aria-label="${esc(k.track)} を優先発送" aria-pressed="${isPriority(k)}">${priorityStar}</button></div>`;
+}
+function paintWeights(rows){
+ let total=0,selected=0,count=0;
+ for(const k of rows){
+  const mg=Math.round(Number(k.kg)*1e6);
+  total+=mg;
+  if(isPriority(k)){selected+=mg;count++}
+ }
+ const kg=mg=>(mg/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false});
+ $('warehouseWeights').innerHTML=`<div>倉庫内の総重量<b>${kg(total)} kg</b></div><div class="${selected>15000000?'over':''}">★ 優先発送 ${count}個<b>${kg(selected)} kg</b></div>`;
+}
+ACT.pkPriority=async id=>{
+ const k=pkBy(id);
+ if(!k||!confirmedInbound(k))return;
+ const prev=k.priorityTrack;
+ if(isPriority(k))delete k.priorityTrack;
+ else k.priorityTrack=normT(k.track);
+ const next=k.priorityTrack;
+ function repaint(){
+  if(appState.page!=='pkg'||!$('plist'))return;
+  const open=[...$('plist').querySelectorAll('.warehouse-panel[open]')].map(d=>d.dataset.stage);
+  paintPk();
+  for(const d of $('plist').querySelectorAll('.warehouse-panel'))d.open=open.includes(d.dataset.stage);
+ }
+ repaint();
+ if(!await savePK()&&k.priorityTrack===next){
+  if(prev===undefined)delete k.priorityTrack;
+  else k.priorityTrack=prev;
+  repaint();
+ }
+};
 function paintPk(){const stages=new Map(),packets=cloudPackets();
 const previous=$('plist');const expanded=new Set([...previous.querySelectorAll('.box-gallery[open]')].map(d=>d.dataset.galleryId));
 for(const k of packets){
@@ -772,13 +807,15 @@ for(const [id] of deliveryClouds){
   const count=id==='warehouse'?packets.filter(k=>stage(k)==='warehouse').length:[...stages.values()].filter(s=>s===id).length;
   const el=$('cloud-'+id);el.textContent=count+'件';el.parentElement.setAttribute('aria-pressed',String(cloudFilter===id));
 }
-const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[],pending=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else if(stage(k)==='warehouse')none.push(k);else pending.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(packetSummary).join('');
+paintWeights(packets.filter(k=>stage(k)==='warehouse'));
+const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[],pending=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else if(stage(k)==='warehouse')none.push(k);else pending.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');none.sort((a,b)=>Number(isPriority(b))-Number(isPriority(a)));
+if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(warehouseRow).join('');
 else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け前',none);
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
 function packetPanel(key,title,subtitle,rows){
  if(!rows.length)return '';
- return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(packetSummary).join('')}</div></details>`;
+ return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(key==='warehouse'?warehouseRow:packetSummary).join('')}</div></details>`;
 }
 $('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
 for(const d of $('plist').querySelectorAll('.box-gallery')){

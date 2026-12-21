@@ -846,6 +846,18 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .hero-tools .love{width:36px;height:36px;padding:4px;border-radius:50%}
 
 @media(max-width:500px){.hero-tools .love{width:29px;height:29px}.hero-tools .love svg{width:20px;height:20px}}
+#warehouseWeights{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;display:flex;gap:6px;padding:5px;background:#fffdf5;border:1px solid #e2dec8;border-radius:19px;box-shadow:0 3px 10px #75664d18}
+#warehouseWeights>div{flex:1;text-align:center;font-size:12px;font-weight:600;color:#586447;background:#edf1df;border-radius:15px;padding:5px 0}
+#warehouseWeights>div+div{background:#fff1ce;color:#886020}
+#warehouseWeights>div.over{background:#ffdae7;color:#ab3965}
+#warehouseWeights b{display:block;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums}
+.warehouse-row{position:relative;margin:10px 0}
+.panda-delivery .warehouse-row .packet-summary{margin:0;padding:8px 48px 8px 9px;grid-template-columns:44px minmax(0,1fr) auto;gap:6px}
+.warehouse-row .packet-cover{width:44px;height:44px}
+.warehouse-row .packet-info b{font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;max-height:2.5em}
+.warehouse-row .packet-count{font-size:12px}
+.panda-delivery button.priority-star{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:44px;padding:0;display:grid;place-items:center;background:transparent;border:none;box-shadow:none;color:#bbac91;fill:#fffdf8}
+.panda-delivery button.priority-star[aria-pressed=true]{color:#ce8e30;fill:#ffda76;background:radial-gradient(circle,#fff3ce 58%,transparent 61%)}
 .warehouse-panel{border-color:#c6cbb0!important;background:#f8f7ec!important;padding:8px!important}.warehouse-panel>summary{display:flex;align-items:center;gap:9px;list-style:none;padding:7px 8px!important;border-radius:12px;background:#e9edda;color:#5d6248!important;min-height:48px}.warehouse-panel>summary::-webkit-details-marker{display:none}.warehouse-icon{width:38px;height:38px;object-fit:contain;flex:none}.warehouse-label{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.4}.warehouse-label b{font-size:14px}.warehouse-label small{font-size:10px;color:#807d68;font-weight:400}.warehouse-count{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#64754e}.warehouse-chevron{width:8px;height:8px;flex:none;border-right:2px solid #7c8b66;border-bottom:2px solid #7c8b66;transform:rotate(45deg);margin:0 3px 4px}.warehouse-panel[open]>summary .warehouse-chevron{transform:rotate(225deg);margin-bottom:0}.pkmini{border-top:1px dashed #e6c9d3;padding:10px 0 4px}.pkd summary{cursor:pointer;font-weight:700;font-size:14px;padding:8px 0;color:#9a6b7c}.grp{border:2px solid #f0c6d4}.sech{font-size:15px;margin:18px 4px 6px;color:#9a6b7c}
 .g2end{align-items:end}
 .love svg{width:26px;height:26px;fill:#ef7d9f;stroke:#e0567f;stroke-width:1.2}
@@ -1042,7 +1054,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797866501"></script>
 <script src="calculations.js?v=1797876105"></script>
-<script src="panda-express.js?v=1797878113"></script>
+<script src="panda-express.js?v=1797879215"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -4166,7 +4178,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797878214';
+const BUILD='1797879215';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
