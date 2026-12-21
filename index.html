@@ -1036,12 +1036,12 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 </style>
 
 <link rel="stylesheet" href="library.css?v=1797858001">
-<script src="library.js?v=1797872501"></script>
+<script src="library.js?v=1797876105"></script>
 <script src="photo-frames.js?v=1797858001"></script>
 <script src="storage.js?v=1797869901"></script>
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797866501"></script>
-<script src="calculations.js?v=1797861901"></script>
+<script src="calculations.js?v=1797876105"></script>
 <script src="panda-express.js?v=1797858001"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
@@ -1431,17 +1431,7 @@ function marketRate(y){
  return rate>=0&&rate<100?rate:sellingDefaults.fee
 }
 function marketFee(y,n){return saleFeeEstimate(n,marketRate(y))}
-const listingProfitGoal=1000;
-function marketSuggestion(y,cost){
- if(!Number.isSafeInteger(cost)||cost<0)return 0;
- const net=cost+listingProfitGoal;
- let lo=1,hi=9999999;
- while(lo<hi){
-  const mid=Math.floor((lo+hi)/2),price=mid*10;
-  if(price-marketFee(y,price)>=net)hi=mid;else lo=mid+1
- }
- return lo*10-marketFee(y,lo*10)>=net?lo*10:0
-}
+function marketSuggestion(y,cost){return suggestListingPrice(cost,marketRate(y))}
 function listingCosts(p){
  const box=purchaseShipment(p),pieces=allocatedPieces(box),grams=purchaseGrams(p.weight);
  const freight=pieces?box.cost/pieces:grams?grams/1000*(box?box.cost/box.weight:S.settings.kg):NaN;
@@ -1757,11 +1747,22 @@ AFTER.lens=()=>{
 };
 function lensFiltered(records,filter,sort){
  const q=filter.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
- const list=records.filter(p=>(!filter.shop||p.shop===filter.shop)&&(!filter.st||p.state===filter.st)&&q.every(w=>FIELDS.map(k=>p[k]).join(' ').toLowerCase().includes(w)));
- const date=p=>Date.parse(p.date),price=p=>p.price!==''&&p.price!=null?Number(p.price):NaN;
- const compare=(a,b,fn,d)=>{const x=fn(a),y=fn(b);return Number.isFinite(x)?Number.isFinite(y)?d*(x-y):-1:Number.isFinite(y)?1:0};
- if(sort==='new'||sort==='old')list.sort((a,b)=>compare(a,b,date,sort==='new'?-1:1));
- if(sort==='high'||sort==='low')list.sort((a,b)=>compare(a,b,price,sort==='high'?-1:1));
+ const list=records.filter(p=>{
+  if(filter.shop&&p.shop!==filter.shop||filter.st&&p.state!==filter.st)return false;
+  if(!q.length)return true;
+  const text=FIELDS.map(k=>p[k]).join(' ').toLowerCase();
+  return q.every(w=>text.includes(w))
+ });
+ const byDate=sort==='new'||sort==='old';
+ if(byDate||sort==='high'||sort==='low'){
+  const direction=sort==='new'||sort==='high'?-1:1;
+  const keys=new Map();
+  for(const p of list)keys.set(p,byDate?Date.parse(p.date):p.price!==''&&p.price!=null?Number(p.price):NaN);
+  list.sort((a,b)=>{
+   const x=keys.get(a),y=keys.get(b);
+   return Number.isFinite(x)?Number.isFinite(y)?direction*(x-y):-1:Number.isFinite(y)?1:0
+  })
+ }
  return list;
 }
 function lensTile(p){
@@ -2478,32 +2479,6 @@ ACT.feedDetail=(id,button)=>{
   openIds:Array.from(document.querySelectorAll('#p1Cards .feedCard[open] [data-act="feedDetail"]'),el=>el.dataset.id)};
  ACT.lensDetail(id)
 };
-function joinCard(data,products=L){
- if(inbox.o.length<2||!inbox.s.length)return '';
- const index=new Map(products.map(r=>[r.id,r]));
- const photoRow=(o,selectable)=>{
-  const items=(inbox.links[o.id]||[]).map(id=>index.get(id));
-  const live=o.lines.map((l,i)=>({l,r:items[i]})).filter(x=>x.l.f!==2);
-  const n=live.reduce((v,x)=>v+x.l.q,0);
-  const photos=[...new Set(live.map(x=>x.r?.photo||x.r?.source).filter(v=>v&&isImg(v)))].slice(0,3);
-  const art=photos.map(v=>'<img loading="lazy" decoding="async" alt="" width="40" height="40" src="'+esc(v)+'">').join('');
-  const label='<span class="joinInfo"><b>'+esc(o.shop)+'　…'+esc(o.id.slice(-4))+'</b><small>'+n+'点'+(o.lines.length>live.length?'（返金分を除く）':'')+' · '+esc(live[0]?.r?.jp||live[0]?.l.cn||'')+'</small><span class="joinPhotos">'+(art||'<small>写真なし</small>')+'</span></span>';
-  return selectable?'<label class="joinItem"><input type="checkbox" name="joinOrder" value="'+esc(o.id)+'">'+label+'</label>':'<div class="joinItem">'+label+'</div>'
- };
- const summary=[],locked=new Set(),counts=new Map();
- for(const s of inbox.s){
-  const rows=data.filter(o=>(o.link||o.parcel)?.no===s.no&&(o.link||o.parcel).orders>1);
-  if(!rows.length)continue;
-  rows.forEach(o=>locked.add(o.id));counts.set(s.no,rows.length);
- }
- const pending=data.filter(o=>!locked.has(o.id)&&o.lines.some(l=>l.f!==2));
- const held=pending.filter(o=>inbox.confirmed?.[o.id]);
- if(held.length)summary.push('<p>同梱の記録あり・照合履歴を確認<br>'+held.map(o=>esc(o.shop)+' …'+esc(o.id.slice(-4))).join(' ／ ')+'</p>');
- const choices=pending.filter(o=>!inbox.confirmed?.[o.id]&&!PK.some(k=>k.id===inbox.owners[o.id]&&k.intl)&&!(inbox.links[o.id]||[]).some(id=>index.get(id)?.intl));
- const ships=inbox.s.filter(s=>!PK.some(k=>k.track===s.no&&k.intl)&&choices.length+(counts.get(s.no)||0)>=2);
- const form=ships.length?'<details><summary>'+(locked.size?'別の注文を同梱する':'同梱を確認')+'</summary><label>中国国内の追跡番号<select id="joinTrack">'+ships.map(s=>'<option value="'+esc(s.no)+'">'+esc(s.no)+(counts.has(s.no)?'（'+counts.get(s.no)+'注文同梱済み）':'')+'</option>').join('')+'</select></label><p>追跡番号が全桁同じ注文だけ選んでね。確認済みの注文はそのまま残ります。</p>'+choices.map(o=>photoRow(o,true)).join('')+'<button class="pri wide" data-act="confirmJoin">選んだ注文を照合</button></details>':'';
- return summary.length||form?'<section class="card">'+summary.join('')+form+'</section>':''
-}
 ACT.confirmJoin=async()=>{
  const no=$('joinTrack').value,added=Array.from(document.querySelectorAll('input[name=joinOrder]:checked'),x=>x.value);
  if(!added.length)return toast('追加する注文を選んでね');
@@ -4185,7 +4160,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797872502';
+const BUILD='1797876105';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

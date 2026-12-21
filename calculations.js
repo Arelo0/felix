@@ -3,6 +3,18 @@ const sellingDefaults=Object.freeze({domestic:160,pack:20,fee:5,mercari:10});
 const saleFeeEstimate=(price,rate)=>Math.floor(price*rate/100);
 const recompute=i=>{i.fee=Math.floor((+i.price||0)*(+i.feeRate||0)/100);i.profit=(+i.price||0)-(+i.cost||0)-(+i.domestic||0)-(+i.pack||0)-i.fee};
 
+const listingProfitGoal=1000;
+function suggestListingPrice(cost,rate){
+ if(!Number.isSafeInteger(cost)||cost<0)return 0;
+ const net=cost+listingProfitGoal;
+ let lo=1,hi=9999999;
+ while(lo<hi){
+  const mid=Math.floor((lo+hi)/2),price=mid*10;
+  if(price-saleFeeEstimate(price,rate)>=net)hi=mid;else lo=mid+1
+ }
+ return lo*10-saleFeeEstimate(lo*10,rate)>=net?lo*10:0
+}
+
 function registerCalculators(V, AFTER, ACT, state, {
   SIZES, $, num, val, field, esc, yen, effRate, rateNote, allocatedPieces, pieceFreightText,
   readPic, normT, boxPieceCount, toast, saveS, go, show, ask, put, formM, openM, closeM, editFreight, previewFreightProfit
