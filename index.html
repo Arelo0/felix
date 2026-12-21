@@ -813,6 +813,8 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #ls fieldset{border:none;margin:0;padding:0;min-width:0}
 #ls .closeLS{float:right;width:32px;font-size:20px}
 #ls #lsMore{width:100%}
+#ls #lsBottomClose{width:100%;min-height:44px;margin-top:8px;background:#fffcf6}
+#ls #lsMsg:empty{display:none}
 #ls #lsPhotos{max-height:200px;flex-wrap:wrap}
 #ls .lr input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle}
 #ls .lr label{white-space:nowrap;display:flex;align-items:center;gap:4px}
@@ -1503,7 +1505,8 @@ ACT.prepareListing=id=>{
  <div class="pair"><button id="lsSave">下書き保存</button><button class="done" id="lsDone">出品完了</button></div>
  <small>出品先で掲載後に点数を記録。自動投稿はしません。</small>
  <div id="lsConfirm" hidden><label>両サイトで同じ商品は1点として、出品中の合計を入力<input type="number" inputmode="numeric" min="0" step="1" id="lsQty"></label><button id="lsCommit">点数を確定</button></div>
- <p class="warn" role="status" id="lsMsg"></p></fieldset></div>`);
+ <p class="warn" role="status" id="lsMsg"></p>
+ <button type="button" id="lsBottomClose" class="wide">閉じる</button></fieldset></div>`);
  const root=$('ls'),el=k=>$('ls'+k),on=(k,f)=>el(k).onclick=f;
  const msg=s=>{el('Msg').textContent=s;el('Msg').scrollIntoView({block:'nearest'})};
  const fmt=n=>'¥'+n.toLocaleString('ja-JP');
@@ -1632,11 +1635,15 @@ ACT.prepareListing=id=>{
    d.photos=[...new Set([...d.photos,...images])];dirty=true;photos()
   }catch{toast('写真を追加できませんでした')}finally{root.firstElementChild.disabled=false}
  };
- on('Close',()=>{
+ function requestListingClose(){
   if(!dirty)return closeM();
   msg('変更を保存せずに閉じますか？');
-  const b=document.createElement('button');b.textContent='破棄して閉じる';b.onclick=closeM;el('Msg').append(b)
- });
+  const b=document.createElement('button');b.textContent='破棄して閉じる';b.onclick=closeM;
+  const back=document.createElement('button');back.textContent='編集に戻る';back.onclick=()=>{el('Msg').textContent=''};
+  el('Msg').append(b,back);el('Msg').scrollIntoView({block:'nearest'})
+ }
+ on('Close',requestListingClose);
+ on('BottomClose',requestListingClose);
  on('Done',()=>{
   const {available,listed}=listing(p);
   el('Confirm').hidden=false;el('Qty').max=available;el('Qty').value=listed||1;
@@ -3943,7 +3950,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797862601';
+const BUILD='1797862801';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
