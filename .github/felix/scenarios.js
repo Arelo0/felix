@@ -85,12 +85,13 @@ await fx.smartRun(false);check(!fx.fakeFiles.length,'read only');
 await save();
 check(k('home').length===1&&k('records').length===1&&k('media').length===1&&k('full').length===1,'folders');
 check(k('complete').length===1&&k('record').length===1&&k('pack').length===1,'initial');
+await new Promise(r=>setTimeout(r,5100)); // Time in setup must not consume the greeting.
 route('home');await pause();
 const badge=()=>$('homeBackup')?.dataset.state;
 check(badge()==='ok','saved '+badge());
 const letterTest=async (dirty,label)=>{
 const b=$('homeBackup'); b.parentNode.style.width='280px';const rect=b.getBoundingClientRect(),p=b.parentNode.getBoundingClientRect();
-const shade={'保存済み':'rgb(236, 213, 173)','更新あり':'rgb(255, 218, 230)','未保存':'rgb(255, 183, 208)','(˘•̥⧿•̥˘ )':'rgb(255, 149, 182)'};
+const shade={'(⑉• •⑉)♡':'rgb(236, 213, 173)','保存済み':'rgb(236, 213, 173)','更新あり':'rgb(255, 218, 230)','未保存':'rgb(255, 183, 208)','(˘•̥⧿•̥˘ )':'rgb(255, 149, 182)'};
 check(getComputedStyle(b.querySelector('.wash stop')).stopColor===shade[label],'envelope shade '+label);
 const gap=parseFloat(getComputedStyle(b).columnGap),em=parseFloat(getComputedStyle(b).fontSize);
 check(Math.abs(gap-.3*em)<.01&&Math.abs(gap+parseFloat(getComputedStyle(b.querySelector('.mail')).marginRight)-.5*em)<.01,'0.3em separator and 0.5em mail spacing '+label);
@@ -98,6 +99,13 @@ check(getComputedStyle(b).columnGap===getComputedStyle(b.querySelector('small'))
 check(b.querySelector('.sealed').getCTM().b===0&&b.querySelector('.opened').getCTM().b===0,'upright envelope '+label);
 check(Math.abs(rect.right-p.right)<1&&rect.left>=p.left&&b.scrollWidth<=b.clientWidth+1&&b.querySelector('small').textContent==='購入1件'&&b.querySelector('span').textContent===label&&getComputedStyle(b.querySelector(dirty?'.opened':'.sealed')).display!=='none'&&getComputedStyle(b.querySelector(dirty?'.sealed':'.opened')).display==='none','letter '+dirty+' '+rect.width+' '+b.textContent.trim().slice(-24));
 };
+await letterTest(false,'(⑉• •⑉)♡');
+check($('homeBackup').getAttribute('aria-label').includes('保存済み'),'saved screen reader label');
+await paintBackupBadge();
+await letterTest(false,'(⑉• •⑉)♡');
+await new Promise(r=>setTimeout(r,5200));
+await letterTest(false,'保存済み');
+route('setup');await pause();route('home');await pause();
 await letterTest(false,'保存済み');
 const rec=await get('driveReceipt1');
 await put('driveReceipt1',{...rec,at:new Date(Date.now()-4*864e5).toISOString()});await pause();check(badge()==='ok','unchanged backup stays saved');
@@ -109,7 +117,7 @@ check(badge()==='dirty','dirty '+badge());
 await letterTest(true,'未保存');
 await put('driveDirtySince1',Date.now()-3*864e5);await paintBackupBadge();
 await letterTest(true,'(˘•̥⧿•̥˘ )');$('homeBackup').click();await pause();await pause();check($('drivePanel')?.open,'jump');
-await fx.smartRun(false);route('home');await pause();check(badge()==='ok','check same '+badge());route('setup');await pause();
+await fx.smartRun(false);route('home');await pause();check(badge()==='ok','check same '+badge());await letterTest(false,'保存済み');route('setup');await pause();
 const first=k('record')[0],firstPack=k('pack')[0];
 const before=await fx.inlineBackup(await fx.readSmart(first)),zip=await fx.inlineBackup(await fx.readBackupFile(fx.bodies.get(k('complete')[0].id)));
 check(before.lens[0].photo.startsWith('data:image')&&JSON.stringify(before)===JSON.stringify(zip),'ZIP equivalent');

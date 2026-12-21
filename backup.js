@@ -1016,24 +1016,29 @@ function createFelixBackup({
       return (moved?moved+'件をゴミ箱に移しました。':'')+'履歴の整理を停止しました。次回の保存後に再試行します。'
     }
   }
-  let badgeSeq=0,badgeTimer;
+  let badgeSeq=0,badgeTimer,pendingSmile=null;
+  const smileUntil=new WeakMap();
   const driveRevision=()=>get('driveRevision1').then(v=>v||'initial').catch(()=>null);
-  async function rememberDrive(revision,at){
+  async function rememberDrive(revision,at,uploaded=false){
     if(!revision||!hasDatabase())return;
-    try{await put('driveReceipt1',{revision,at})}catch{}
+    try{await put('driveReceipt1',{revision,at})}catch{return}
+    if(uploaded){
+      pendingSmile=revision;
+      if($('homeBackup'))void paintBackupBadge();
+    }
   }
   async function paintBackupBadge(){
     clearTimeout(badgeTimer);
     const node=$('homeBackup');
     if(!node)return;
     const seq=++badgeSeq;
-    let state='unknown',label='保存を確認',next=0,urgent=false;
+    let state='unknown',label='保存を確認',next=0,urgent=false,savedRevision=null;
     try{
       const [rev,last,previous,first]=await Promise.all([driveRevision(),get('driveReceipt1'),get('cloudBackupLastV1'),get('driveDirtySince1')]);
       const at=Date.parse(last?.at||previous);
       if(rev&&hasDatabase()){
         if(last?.revision===rev&&Number.isFinite(at)){
-          state='ok';label='保存済み';
+          state='ok';label='保存済み';savedRevision=rev;
         }else if(last||rev!=='initial'){
           const now=Date.now();
           let since=first;
@@ -1051,10 +1056,19 @@ function createFelixBackup({
       }
     }catch{}
     if(seq!==badgeSeq||!node.isConnected)return;
+    // Start once on the first visible Home, never during a Drive status check.
+    if(pendingSmile&&!document.hidden){
+      if(pendingSmile===savedRevision)smileUntil.set(node,Date.now()+5000);
+      pendingSmile=null;
+    }
+    if(!savedRevision)smileUntil.delete(node);
+    const until=smileUntil.get(node);
+    const smiling=until>Date.now();
+    if(smiling)next=until;
     if(next)badgeTimer=setTimeout(paintBackupBadge,Math.max(1,next-Date.now()));
     node.dataset.state=state;
     node.dataset.urgent=String(urgent);
-    node.querySelector('span').textContent=label;
+    node.querySelector('span').textContent=smiling?'(⑉• •⑉)♡':label;
     node.setAttribute('aria-label','Google Drive・'+(urgent?'要保存':label)+'・'+node.querySelector('small').textContent+'。スマート保存を開く');
   }
   window.addEventListener('felix-backup-state',paintBackupBadge);
@@ -1122,7 +1136,7 @@ function createFelixBackup({
     sent+=payload.size;
     const at=published.createdTime||new Date().toISOString();
     await put(hintKey,[]).catch(()=>{});
-    await rememberDrive(revision,at);
+    await rememberDrive(revision,at,true);
     await put('cloudBackupLastV1',at).catch(()=>{});
     if($('cloudLast'))$('cloudLast').textContent='前回のクラウド保存：'+new Date(at).toLocaleString('ja-JP');
     clearCloudHistory();
@@ -1190,7 +1204,7 @@ function createFelixBackup({
     const name=backupName().replace('.json','.zip'),mime=blob.type;
     const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
     await sendBackupBlob(blob,meta,folder);
-    const savedAt=new Date().toISOString();await rememberDrive(revision,savedAt);await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
+    const savedAt=new Date().toISOString();await rememberDrive(revision,savedAt,true);await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
   function renderCloudHistory(){
     const list = $('cloudList');
