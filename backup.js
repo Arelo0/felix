@@ -482,7 +482,7 @@ function createFelixBackup({
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
     if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
     if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
-    for(const btn of document.querySelectorAll('[data-act=smartSave],[data-act=smartCheck],[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudHistoryNext],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
+    for(const btn of document.querySelectorAll('[data-act=smartPrepare],[data-act=smartSave],[data-act=smartCheck],[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudHistoryNext],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
   }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
@@ -600,6 +600,7 @@ function createFelixBackup({
     throw Error('保存先を読み込めません。再確認してください');
   }
   function paintCloudFolder(){
+    if($('smartLocation'))$('smartLocation').textContent='';
     const e=$('cloudFolderName');
     if(e)e.textContent=(cloudFolder?'保存先：'+cloudFolder.name:'保存先：マイドライブ')+(mirrorFailed?'（副本の保存に失敗）':'');
   }
@@ -767,9 +768,9 @@ function createFelixBackup({
   const smartKind=f=>f?.appProperties?.felixSmart1;
   const smartUrl=id=>{smartError(validId(id));return cloudBase+'/'+id};
   const smartMeta=async id=>(await cloudFetch(smartUrl(id)+'?fields='+smartFields)).json();
-  async function smartList(parent,kind){
+  async function smartList(parent,kind,linked=false){
     smartError(validId(parent));
-    const files=[],q=new URLSearchParams({q:"trashed = false and '"+parent+"' in parents and appProperties has { key='felixSmart1' and value='"+kind+"' }",
+    const files=[],q=new URLSearchParams({q:"trashed = false and "+(linked?"appProperties has { key='felixBase1' and value='"+parent+"' }":"'"+parent+"' in parents")+" and appProperties has { key='felixSmart1' and value='"+kind+"' }",
       fields:'nextPageToken,incompleteSearch,files('+smartFields+')',orderBy:'createdTime desc',pageSize:'100'});
     const seen=new Set();
     for(;;){
@@ -791,15 +792,59 @@ function createFelixBackup({
     smartError(validId(f.id)&&!f.trashed&&f.mimeType===folderMime&&f.parents?.includes(parent)&&smartKind(f)===kind);
     return f.id
   }
+  // The app-created folder can move one level up without granting access
+  // to its enclosing Drive folder. Follow only a verified app-owned link.
+  async function smartHome(parent,target,create,prepare=false){
+    const nested=await smartList(parent,'home');
+    const linked=await smartList(parent,'home',true);
+    const ids=new Set([...nested,...linked].map(f=>f.id));
+    const hint='smartHome1:'+parent;
+    const prior=await get(hint);
+    if(validId(prior))ids.add(prior);
+    smartError(ids.size<=1,'専用フォルダが複数あります。保存を停止しました。');
+    if(!ids.size&&!create)return null;
+    let id=[...ids][0];
+    if(!id){
+      const props={name:'Felix 自動バックアップ',mimeType:folderMime,parents:[parent],appProperties:{felixSmart1:'home',felixBase1:parent}};
+      id=(await(await cloudFetch(cloudBase+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(props)})).json()).id;
+    }
+    let f=await smartMeta(id);
+    smartError(f.id===id&&f.mimeType===folderMime&&!f.trashed&&smartKind(f)==='home'&&(!f.appProperties.felixBase1||f.appProperties.felixBase1===parent),'専用フォルダの確認に失敗しました。');
+    const inside=f.parents?.includes(parent);
+    const sibling=target?.parents?.length===1&&f.parents?.includes(target.parents[0]);
+    smartError(inside||sibling,'専用フォルダの位置を確認できません。別の場所には保存しません。');
+    if(!f.appProperties.felixBase1&&inside&&(prepare||create)){
+      await cloudFetch(smartUrl(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{felixBase1:parent}})});
+      f=await smartMeta(id);
+    }
+    smartError(inside||f.appProperties.felixBase1===parent);
+    if(create&&prior!==id)await put(hint,id);
+    if($('smartLocation'))$('smartLocation').textContent='スマート保存先：'+(inside?(target?.name||'マイドライブ')+' の中':'「'+target.name+'」と同じ階層')+' ／ '+f.name;
+    if(prepare){
+      smartError(f.appProperties.felixBase1===parent);
+      smartMessage(inside?'準備完了 ♡ Google Driveで「'+f.name+'」を「'+target.name+'」の一つ上に移動できます。移動後に「未保存の件数を確認」を押してください。':'専用フォルダを同じ階層で確認しました ♡');
+    }
+    return id;
+  }
+  backupActions.smartPrepare=(_,btn)=>cloudRun(btn,async()=>{
+    try{
+      const folder=await backupDestination();
+      smartError(folder,'先に通常のバックアップ用フォルダを指定してください。');
+      const target=await smartMeta(folder.id);
+      smartError(!smartKind(target)&&target.parents?.length===1,'親フォルダを確認できません。保存先は変更していません。');
+      await smartHome(folder.id,target,true,true);
+    }catch(e){smartMessage(e.message)}
+  });
   async function smartDirs(create){
     const folder=await backupDestination();
     const parent=folder?.id||(await smartMeta('root')).id;
     smartError(validId(parent));
+    let target;
     if(folder){
-      const target=await smartMeta(parent);
+      target=await smartMeta(parent);
       smartError(!smartKind(target),'Felix 自動バックアップの中を保存先に選ばず、元の親フォルダを指定してください');
     }
-    const root=await smartFolder(parent,'home','Felix 自動バックアップ',create);
+    const root=await smartHome(parent,target,create);
     const records=await smartFolder(root,'records','01 管理データ',create);
     const media=await smartFolder(root,'media','02 画像',create);
     const full=await smartFolder(root,'full','03 完全ZIP',create);
