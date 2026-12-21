@@ -1180,7 +1180,7 @@ async function loadStudio() {
 }
 const FIELDS=['shop','name','jp','texture','textureJP','original','translation','price','qty','weight','date','state','memo','track','intl'];
 const STATES=['購入済み','到着済み','返金済み','返金待ち'];
-function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(p.state==='キャンセル')p.state='返金待ち';if(!STATES.includes(p.state))p.state='購入済み';if(o.confirmedPieces>0&&o.confirmedPieces===Number(p.qty))p.confirmedPieces=o.confirmedPieces;if(Number.isSafeInteger(o.listedThrough)&&o.listedThrough>=0)p.listedThrough=o.listedThrough;if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;if(o.keepJP===true)p.keepJP=true;if(o.keepTexture===true)p.keepTexture=true;if(o.saleDraft?.v===1&&Array.isArray(o.saleDraft.photos)&&Array.isArray(o.saleDraft.sites)&&o.saleDraft.sites.length===2)p.saleDraft=o.saleDraft;return p}
+function clean(o){o=o||{};const p={id:String(o.id||uid()),photo:isImg(o.photo)?o.photo:'',source:isImg(o.source)?o.source:''};for(const k of FIELDS)p[k]=String(o[k]??(k==='qty'?1:k==='state'?'購入済み':''));if(p.state==='キャンセル')p.state='返金待ち';if(!STATES.includes(p.state))p.state='購入済み';if(o.confirmedPieces>0&&o.confirmedPieces===Number(p.qty))p.confirmedPieces=o.confirmedPieces;if(Number.isSafeInteger(o.listedThrough)&&o.listedThrough>=0)p.listedThrough=o.listedThrough;if(typeof o.orderId==='string'&&o.orderId)p.orderId=o.orderId;for(const k of ['beforeGlossJP','beforeGlossTexture'])if(typeof o[k]==='string')p[k]=o[k];if(o.keepJP===true)p.keepJP=true;if(o.keepTexture===true)p.keepTexture=true;if(o.saleDraft?.v===1&&Array.isArray(o.saleDraft.photos)&&Array.isArray(o.saleDraft.sites)&&o.saleDraft.sites.length===2)p.saleDraft=o.saleDraft;return p}
 let G=[],S=fixS(null),L=[],F={rate:0,date:'',fee:0,manual:'',amount:150,dir:'CNY',status:'未取得'};
 const REFUND_COMPLETE=['退款成功','已退款','退款完成'];
 const REFUND_OPEN=['退款关闭','退款取消','已撤销','撤销退款','退款中'];
@@ -3112,55 +3112,67 @@ function markTyped(row,key){
  if(key==='jp')row.keepJP=true;
  if(key==='textureJP')row.keepTexture=true
 }
-ACT.gReview=()=>{
- const base=L,changes=[];
- for(const p of base){
-  const offer=(key,src,value,label)=>{
-   if(value&&value!==p[key])changes.push({p,key,src,value,label})
-  };
-  if(!p.keepJP)offer('jp',p.name,FelixImport.userTitle(p.name,G),'商品名');
-  if(!p.keepTexture)offer('textureJP',p.texture,FelixImport.userText(p.texture,G),'テクスチャ')
- }
- if(!changes.length)return toast('見直せる訳はありません');
- openM(`<h3>登録済み商品の訳を見直す</h3><p>選んだ日本語欄だけを変更します。以前の手入力が含まれることがあるので、今の訳を確認してね。原文・出品下書きは残ります。</p>
- <button id="gEmpty" class="ghost wide">空欄だけ選ぶ</button>
- <div id="gChoices">${changes.map(({p,key,src,value,label},i)=>`<label class="card" style="display:block;overflow-wrap:anywhere"><input type="checkbox" value="${i}"> ${label} · ${esc(p.shop)}<br><small>${esc(p.name)}${key==='textureJP'?' ／ '+esc(src):''}</small><br>${esc(p[key]||'未入力')} → <b>${esc(value)}</b></label>`).join('')}</div>
- <button class="pri wide" id="gApply" disabled>選んだ訳を反映</button><button class="ghost wide" id="gCancel">閉じる</button>`);
- const boxes=[...$('gChoices').querySelectorAll('input')],apply=$('gApply'),cancel=$('gCancel'),empty=$('gEmpty');
- const refresh=()=>{const n=boxes.filter(b=>b.checked).length;apply.disabled=!n;apply.textContent='選んだ訳を反映（'+n+'件）'};
- $('gChoices').onchange=refresh;cancel.onclick=closeM;
- empty.onclick=()=>{boxes.forEach((b,i)=>{const {p,key}=changes[i];b.checked=!p[key]});refresh()};
- apply.onclick=async()=>{
-  const selected=boxes.filter(b=>b.checked).map(b=>changes[b.value]);
-  if(!selected.length)return;
-  const fields=new Map();
-  for(const {p,key,value} of selected){
-   if(!fields.has(p))fields.set(p,{});
-   fields.get(p)[key]=value;
-   if(key==='jp'&&p.orderId&&p.original===p.name&&p.translation===p.jp)fields.get(p).translation=value
+function glossaryUpdate(p,undo){
+ const next={...p};
+ for(const [key,source,lock,backup] of [['jp','name','keepJP','beforeGlossJP'],['textureJP','texture','keepTexture','beforeGlossTexture']]){
+  if(p[lock])continue;
+  const old=p[backup];
+  if(undo){
+   if(typeof old!=='string')continue;
+   next[key]=old;next[lock]=true;delete next[backup]
+  }else{
+   if(!p[source])continue;
+   const value=key==='jp'?FelixImport.userTitle(p[source],G):FelixImport.userText(p[source],G);
+   if(!value||value===p[key])continue;
+   next[backup]=old??p[key]??'';
+   next[key]=value
   }
-  const controls=[...boxes,apply,cancel,empty];
-  controls.forEach(b=>b.disabled=true);
-  try{
-   if(!idb)throw Error();
-   const stored=await get('lens');
-   if(L!==base||!apply.isConnected||JSON.stringify(stored.map(clean))!==JSON.stringify(base.map(clean)))throw Error();
-   const next=stored.map((p,i)=>fields.has(base[i])?{...p,...fields.get(base[i])}:p);
-   await saveProducts(next,[],{guard:old=>JSON.stringify(old.get('lens'))===JSON.stringify(storedShared(stored))});
-   if(L===base)L=await get('lens');
-   if(apply.isConnected)closeM();
-   toast(selected.length+'件の訳を更新しました ♡')
-  }catch{controls.forEach(b=>b.disabled=false);refresh();toast('更新できませんでした。商品と空き容量を確認してね')}
+  if(key==='jp'&&p.orderId&&p.original===p.name&&p.translation===p.jp)next.translation=next.jp
  }
+ return next.jp===p.jp&&next.textureJP===p.textureJP&&!undo?p:next
+}
+const canUndoGloss=p=>(!p.keepJP&&typeof p.beforeGlossJP==='string')||(!p.keepTexture&&typeof p.beforeGlossTexture==='string');
+async function applyGlossary(undo=false){
+ const base=L,terms=JSON.stringify(G);
+ if(!base.length||(!undo&&!G.length))return 0;
+ const next=base.map(p=>undo&&!canUndoGloss(p)?p:glossaryUpdate(p,undo));
+ const count=next.filter((p,i)=>p!==base[i]).length;
+ if(!count)return 0;
+ if(!idb)throw Error();
+ const stored=await get('lens');
+ if(L!==base||terms!==JSON.stringify(G)||JSON.stringify(stored.map(clean))!==JSON.stringify(base.map(clean)))throw Error();
+ const rows=stored.map((p,i)=>{
+  if(base[i]===next[i])return p;
+  const row={...p};
+  for(const key of ['jp','textureJP','translation','beforeGlossJP','beforeGlossTexture','keepJP','keepTexture']){
+   if(base[i][key]===next[i][key])continue;
+   if(next[i][key]===undefined)delete row[key];else row[key]=next[i][key]
+  }
+  return row
+ });
+ await saveProducts(rows,[],{guardKey:'gloss',guard:(old,g)=>L===base&&terms===JSON.stringify(g||[])&&terms===JSON.stringify(G)&&JSON.stringify(old.get('lens'))===JSON.stringify(storedShared(stored))});
+ if(L===base)L=next;
+ return count
+}
+async function refreshGlossary(){
+ try{
+  const n=await applyGlossary();
+  if(n)toast('用語集を'+n+'件の商品に反映しました ♡');
+  return n
+ }catch{toast('商品の訳を更新できませんでした。次の起動時に再試行します');return -1}
+}
+ACT.gUndo=async()=>{
+ if(!await ask('一括更新前の訳に戻しますか？ 戻した欄は手入力として保護します。','元に戻す'))return;
+ try{const n=await applyGlossary(true);show('gloss');toast(n+'件の訳を戻しました')}
+ catch{toast('元に戻せませんでした。開き直して再試行してね')}
 };
-
-V.gloss=()=>`<section class="card" style="background:#fdeef3"><p>Directと画像スキャンで、商品名とテクスチャの翻訳に優先して使います。ヤフフリの新しい出品文にも反映します。</p><button class="pri wide" data-act="gAdd">＋ 言葉を追加</button><button class="ghost wide" data-act="gReview">登録済み商品の訳を見直す</button></section><section class="card"><input id="gq" type="search" placeholder="用語を検索" value="${esc(GQ)}"><div id="glist"></div></section>`;
+V.gloss=()=>`<section class="card" style="background:#fdeef3"><p>Directと画像スキャンで、商品名とテクスチャの翻訳に優先して使います。ヤフフリの新しい出品文にも反映します。</p><button class="pri wide" data-act="gAdd">＋ 言葉を追加</button><p class="mute">登録済みの商品にも自動反映します。原文と出品下書きは残ります。</p>${L.some(canUndoGloss)?'<button class="ghost wide" data-act="gUndo">一括更新前の訳に戻す</button>':''}</section><section class="card"><input id="gq" type="search" placeholder="用語を検索" value="${esc(GQ)}"><div id="glist"></div></section>`;
 AFTER.gloss=()=>{const p=()=>{GQ=$('gq').value;const q=GQ.toLowerCase();$('glist').innerHTML=G.map((g,i)=>[g,i]).filter(([g])=>[g.zh,g.ja,g.note].join(' ').toLowerCase().includes(q)).map(([g,i])=>`<div class="item"><div style="flex:1"><b style="font-size:18px">${esc(g.zh)}</b> → <b style="color:var(--berry)">${esc(g.ja)}</b>${g.note?`<p class="pre mute">${esc(g.note)}</p>`:''}<div class="acts"><button data-act="gEdit" data-id="${i}">編集</button><button class="ghost" data-act="gDel" data-id="${i}">削除</button></div></div></div>`).join('')||'<p class="empty">まだ言葉がありません。<br>例：软干奶泥 → もっちり軽めのミルクペースト</p>'};$('gq').oninput=p;p()};
 const gForm=(g,t)=>formM(t,[{id:'z',label:'中国語（原文の言葉）',value:g?.zh||''},{id:'j',label:'私の訳',value:g?.ja||''},{id:'n',label:'メモ・質感の説明（任意）',type:'textarea',value:g?.note||''}]);
-async function gSave(f,i){if(!f)return;if(!f.z.trim()||!f.j.trim())return toast('中国語と訳を入力してね');const g={zh:f.z.trim(),ja:f.j.trim(),note:f.n.trim()};const dup=G.findIndex(x=>x.zh===g.zh);if(i==null&&dup>=0)i=dup;if(i==null)G.unshift(g);else G[+i]=g;if(await saveG()){toast('用語集に保存しました ♡');if(cur==='gloss')show('gloss');else if(cur==='lens')paintCards()}}
+async function gSave(f,i){if(!f)return;if(!f.z.trim()||!f.j.trim())return toast('中国語と訳を入力してね');const g={zh:f.z.trim(),ja:f.j.trim(),note:f.n.trim()};const dup=G.findIndex(x=>x.zh===g.zh);if(i==null&&dup>=0)i=dup;if(i==null)G.unshift(g);else G[+i]=g;if(await saveG()){if(await refreshGlossary()===0)toast('用語集に保存しました ♡');if(cur==='gloss')show('gloss');else if(cur==='lens')paintCards()}}
 ACT.gAdd=async()=>gSave(await gForm(null,'言葉を追加 ♡'));
 ACT.gEdit=async i=>gSave(await gForm(G[+i],'言葉を編集'),i);
-ACT.gDel=async i=>{if(await ask('「'+G[+i].zh+'」を削除しますか？','削除する')){G.splice(+i,1);await saveG();show('gloss')}};
+ACT.gDel=async i=>{if(await ask('「'+G[+i].zh+'」を削除しますか？','削除する')){G.splice(+i,1);if(await saveG())await refreshGlossary();show('gloss')}};
 ACT.gFrom=async id=>{const p=byId(id);gSave(await gForm({zh:p.texture,ja:'',note:p.textureJP},'用語集に登録 ♡'))};
 /* File drops use the same loaders as the existing image pickers. */
 function bindImageDrop(zone,accept){
@@ -3999,7 +4011,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797864101';
+const BUILD='1797865101';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
@@ -4090,7 +4102,7 @@ try{
  if(localStorage.getItem(marker)&&!await get('loveSeen')&&!prefs)storageEvent('以前の起動記録が見つかりません');
  localStorage.setItem(marker,'1');
 }catch{storageEvent('起動記録を確認できません')}
-try{await migrateSharedImages()}catch(e){console.warn('Image migration retained original records',e)}try{S=await loadStudio();const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){return storageStopped('購入商品または定型文の読み込みに失敗しました。')}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){return storageStopped('荷物の読み込みに失敗しました。')}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}await photoAtelier.loadPhotoDraft();try{navigator.storage?.persist?.()}catch(e){}await photoAtelier.loadPhotoLibrary();await pandaExpress.initializeTracking();await checkReceipt();if(document.getElementById('storageStopped'))return;ready=true;renderRoute();})();
+try{await migrateSharedImages()}catch(e){console.warn('Image migration retained original records',e)}try{S=await loadStudio();const l=await get('lens')||JSON.parse(localStorage.getItem('felixLensV1')||'null');L=Array.isArray(l)?l.map(clean):[]}catch(e){return storageStopped('購入商品または定型文の読み込みに失敗しました。')}try{const a=await get('aikey');if(a&&a.prov)AK={prov:a.prov,key:a.key||'',model:a.model||'',base:a.base||''};setExt()}catch(e){}try{const k=await get('pkgs');PK=Array.isArray(k)?k:[]}catch(e){return storageStopped('荷物の読み込みに失敗しました。')}try{const g=await get('gloss');G=Array.isArray(g)?g:[]}catch(e){}try{F={...F,...(await get('fx')||{}),status:'未取得'}}catch(e){}await photoAtelier.loadPhotoDraft();try{navigator.storage?.persist?.()}catch(e){}await photoAtelier.loadPhotoLibrary();await pandaExpress.initializeTracking();await checkReceipt();if(document.getElementById('storageStopped'))return;await refreshGlossary();ready=true;renderRoute();})();
 }
 </script>
 </body></html>
