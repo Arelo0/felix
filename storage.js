@@ -306,9 +306,16 @@ function createFelixStorage(device) {
    const captured=entries.map(([k,v])=>[k,sharedRoots.has(k)?structuredClone(v):v]);
    const task=sharedWriteQueue.then(async()=>{
     const {packed,images,restored}=await sharedPack(captured);
+    // Keep a cheap, atomic change marker. Credentials, thumbnails and diagnostics are not backup content.
+    const tracked=k=>sharedRoots.has(k)||['gloss','privateScan','p1Prefs','fx','ptext','photo','atelierDraft43','presetsV1','studioFontList','projects','projectsV1'].includes(k)||/^(project|studioFont:|sharedImageV1:)/.test(k);
+    const affectsBackup=captured.some(([k])=>tracked(k))||removals.some(tracked);
     return new Promise((resolve,reject)=>{
      const tx=device.idb.transaction('kv','readwrite'),kv=tx.objectStore('kv');
-     tx.oncomplete=()=>resolve(returnLens?packed[0][1]:undefined);tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
+     tx.oncomplete=()=>{
+       resolve(returnLens?packed[0][1]:undefined);
+       if(affectsBackup||captured.some(([k])=>k==='driveReceipt1'))window.dispatchEvent(new Event('felix-backup-state'));
+     };tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
+     if(affectsBackup)kv.put(crypto.randomUUID(),'driveRevision1');
      const changed=packed.some(([k])=>sharedRoots.has(k));
      // The draft and roots are checked under the same lock as registration.
      const guardRead=options.guardKey?kv.get(options.guardKey):null;
