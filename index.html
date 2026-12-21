@@ -1474,7 +1474,7 @@ ACT.prepareListing=id=>{
  }
  const field=(k,label,num=false)=>'<label>'+label+'<input id="ls'+k+'" '+(num?'type="number" min="0" inputmode="numeric" step="1"':'')+'></label>';
  openM(`<div id="ls"><fieldset><button class="mini closeLS" aria-label="閉じる" id="lsClose">×</button>
- <h2>Listing Studio ♡</h2>
+ <h2>Listing Studio</h2>
  <div class="pair tabs"><button id="lsM">メルカリ</button><button id="lsY">Yahoo!フリマ</button></div>
  <div class="pics" id="lsPics"></div>
  <div id="lsChoice" hidden><input type="file" id="lsFiles" accept="image/*" multiple><div class="pics" id="lsPhotos"></div></div>
@@ -3946,7 +3946,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797862301';
+const BUILD='1797862501';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
