@@ -90,6 +90,8 @@ const badge=()=>$('homeBackup')?.dataset.state;
 check(badge()==='ok','saved '+badge());
 const letterTest=async (dirty,label)=>{
 const b=$('homeBackup'); b.parentNode.style.width='280px';const rect=b.getBoundingClientRect(),p=b.parentNode.getBoundingClientRect();
+const gap=parseFloat(getComputedStyle(b).columnGap),em=parseFloat(getComputedStyle(b).fontSize);
+check(Math.abs(gap-.3*em)<.01&&Math.abs(gap+parseFloat(getComputedStyle(b.querySelector('.mail')).marginRight)-.5*em)<.01,'0.3em separator and 0.5em mail spacing '+label);
 check(getComputedStyle(b).columnGap===getComputedStyle(b.querySelector('small')).columnGap&&getComputedStyle(b.querySelector('small'),'::before').marginRight==='0px','equal separator spacing '+label);
 check(b.querySelector('.sealed').getCTM().b===0&&b.querySelector('.opened').getCTM().b===0,'upright envelope '+label);
 check(Math.abs(rect.right-p.right)<1&&rect.left>=p.left&&b.scrollWidth<=b.clientWidth+1&&b.querySelector('small').textContent==='購入1件'&&b.querySelector('span').textContent===label&&getComputedStyle(b.querySelector(dirty?'.opened':'.sealed')).display!=='none'&&getComputedStyle(b.querySelector(dirty?'.sealed':'.opened')).display==='none','letter '+dirty+' '+rect.width+' '+b.textContent.trim().slice(-24));
