@@ -386,14 +386,14 @@ function createFelixBackup({
     const total=p1Amount(x.lens,x.privateScan||{});
     return [x.lens.length,total.pieces,x.pkgs.length,photos.size,x.projects?.length||0,x.photos.length,x.studio.items.filter(r=>r.sold).length,x.studio.templates.length,x.gloss.length,x.fonts.length,(total.cents/100).toFixed(2),total.missing,x.library44?.items.length||0,x.library44?.favorites.length||0]
   }
-  function preview(a,b,plan,undo,reason,old,source){
+  function preview(a,b,plan,undo,reason,old){
     const current=figures(a),incoming=figures(b),merged=plan&&figures(plan.data);
     const names=['商品','購入点数','荷物','画像（重複除外）','保存作品','編集中の写真','売却記録','定型文','用語','フォント','商品代（元）','単価不明','写真庫への追加','お気に入り'];
     const row=values=>'<tr>'+values.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
     return new Promise(resolve=>{
-      openM('<h2>'+(undo?'変更前に戻す':'取り込み前の確認')+'</h2>'+(source?'<p style="overflow-wrap:anywhere">P1 ・ '+esc(source)+'</p><small>Felixだけの記録も残します。現在の件数が違う場合はやめてください。</small>':'')+'<table class="p1Compare">'+row(['項目','現在',undo?'戻した後':'読込元',...(merged?['統合後']:[])])+names.map((n,i)=>row([n,current[i],incoming[i],...(merged?[merged[i]]:[])])).join('')+'</table><small>商品代は返金済み・返金待ちを除く概算。送料は含みません。</small>'+
-       (plan?'<p>重複 '+plan.same+'件 ・ 差異 '+plan.conflicts.length+'件</p><small>統合では設定と同じIDの記録は'+(source?'P1':'現在のFelix')+'を優先します。'+esc(plan.conflicts.slice(0,6).join(' ／ '))+'</small><button class="pri wide" data-plan="merge">重複を除いて統合</button>':reason?'<p>'+esc(reason)+'</p>':'')+
-       (source?'':old?'<p>旧形式は統合のみ対応します。</p>':(undo?'<p>現在の内容と入れ替えます。</p>':'<p>置き換えると現在の注文や出品情報も読込元の内容になります。変更前の控えは端末に直近1回分だけ残ります。</p>')+
+      openM('<h2>'+(undo?'変更前に戻す':'取り込み前の確認')+'</h2>'+'<table class="p1Compare">'+row(['項目','現在',undo?'戻した後':'読込元',...(merged?['統合後']:[])])+names.map((n,i)=>row([n,current[i],incoming[i],...(merged?[merged[i]]:[])])).join('')+'</table><small>商品代は返金済み・返金待ちを除く概算。送料は含みません。</small>'+
+       (plan?'<p>重複 '+plan.same+'件 ・ 差異 '+plan.conflicts.length+'件</p><small>統合では設定と同じIDの記録は現在のFelixを優先します。'+esc(plan.conflicts.slice(0,6).join(' ／ '))+'</small><button class="pri wide" data-plan="merge">重複を除いて統合</button>':reason?'<p>'+esc(reason)+'</p>':'')+
+       (old?'<p>旧形式は統合のみ対応します。</p>':(undo?'<p>現在の内容と入れ替えます。</p>':'<p>置き換えると現在の注文や出品情報も読込元の内容になります。変更前の控えは端末に直近1回分だけ残ります。</p>')+
        '<button class="wide" data-plan="replace">'+(undo?'この状態に戻す':'読込元で置き換える')+'</button>')+'<button class="wide ghost" data-plan="cancel">やめる</button>');
       $('m').onclick=e=>{const el=e.target.closest('[data-plan]');if(!el&&e.target!==$('m'))return;closeM();resolve(el?.dataset.plan||'cancel')}
     })
@@ -416,7 +416,7 @@ function createFelixBackup({
     const {imageTable,...body}=x;
     return expand({...body,felix:3},v=>v&&typeof v==='object'&&Object.hasOwn(v,'felixImage')?imageTable[v.felixImage]:undefined)
   }
-  async function restore(x,undo=false,source=""){
+  async function restore(x,undo=false){
     if(backupBusy||previewBusy)return;
     previewBusy=true;
     try{
@@ -436,10 +436,9 @@ function createFelixBackup({
       const b=await inlineBackup(x);
       if(b.privateScan)FelixImport.inspect(b.privateScan,[]);
       let plan,reason='';
-      if(!undo)try{plan=source?mergeBackup(b,a):mergeBackup(a,b)}catch(e){reason='統合不可 ・ '+e.message}
-      if((old||source)&&!plan)throw Error(reason);
-      const mode=await preview(a,b,plan,undo,reason,old,source);
-      if(source&&mode!=="merge")return false;
+      if(!undo)try{plan=mergeBackup(a,b)}catch(e){reason='統合不可 ・ '+e.message}
+      if(old&&!plan)throw Error(reason);
+      const mode=await preview(a,b,plan,undo,reason,old);
       if(mode==='cancel')return false;
       const next=mode==='merge'?plan.data:b;
       const verified=await inspectBackupFile(null,next);
@@ -450,7 +449,7 @@ function createFelixBackup({
       const ok=await restoreFull(next,[[undoKey,{blob:snapshot,at:Date.now(),expected}]],undo,mode==='merge');
       if(!ok)return false;
       return true
-    }catch(e){if(source)throw e;toast('変更しませんでした。'+e.message);return false}
+    }catch(e){toast('変更しませんでした。'+e.message);return false}
     finally{previewBusy=false}
   }
   backupActions.p1Undo=async()=>{
@@ -838,51 +837,6 @@ function createFelixBackup({
   };
   backupActions.cloudHistoryNext=(_,btn)=>{
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
-  };
-  function productionNote(t){const n=$('productionNote');if(n)n.textContent=t;else toast(t)}
-  let productionBusy=false;
-  async function productionImport(file,name){
-    if(productionBusy||backupBusy||previewBusy)return;
-    productionBusy=true;
-    try{
-      productionNote('P1のZIPを検査しています…');
-      if(!file.size||!(await file.slice(0,2).text()==='PK'))throw Error('P1のZIPを解凍せずに選んでください。');
-      const data=await readBackupFile(file);
-      if(!data.privateScan&&!data.library44)throw Error('通常のP1で作成した最新の完全ZIPを選んでください。');
-      if(!Array.isArray(data.lens)||!data.studio)throw Error('P1の完全バックアップを選んでください。');
-      const ok=await restore(data,false,name||'P1のZIP');
-      productionNote(ok?'統合しました。購入商品と荷物を確認し、Felixの新しいZIPを保存してください。':'統合していません。');
-    }catch(e){productionNote('統合を停止しました。'+e.message)}
-    finally{productionBusy=false}
-  }
-  backupActions.productionZip=f=>productionImport(f,f.name);
-  backupActions.productionHistory=(_,btn)=>{
-    const list=$('productionList');list.replaceChildren();
-    if(!cloudValid())return productionNote('Driveの履歴にはP1と同じGoogle接続設定が必要です。設定なしで進めるには、DriveでP1ZIPをダウンロードし「P1ZIPを選んで比較」を押してください。');
-    return cloudRun(btn,async()=>{
-      try{
-        productionNote('P1のバックアップを検索中…');
-        const params=new URLSearchParams({q:"trashed = false and appProperties has { key='felixP1Backup' and value='1' }",fields:'files(id,name,size,createdTime)',orderBy:'createdTime desc',pageSize:'10'});
-        const data=await (await cloudFetch(cloudBase+'?'+params)).json();
-        if(!list.isConnected)return;
-        for(const f of data.files||[]){
-          if(!/\.zip$/i.test(f.name)||!Number(f.size))continue;
-          const b=document.createElement('button');
-          b.type='button';b.className='wide ghost';b.style.cssText='overflow-wrap:anywhere;margin-top:8px;white-space:normal';
-          b.textContent=f.name+' ・ '+storageFmt(Number(f.size))+'　比較する';
-          b.onclick=()=>cloudRun(b,async()=>{
-            try{
-              productionNote('P1ZIPを読み込み中…');
-              const file=await (await cloudFetch(cloudBase+'/'+encodeURIComponent(f.id)+'?alt=media')).blob();
-              if(file.size!==Number(f.size))throw Error('サイズが一致しません。');
-              if(list.isConnected)await productionImport(file,f.name)
-            }catch(e){productionNote(e.message)}
-          });
-          list.append(b)
-        }
-        productionNote(list.childElementCount?'新しい順に最大10件です。ファイル名と日時を確認してください。':'P1ZIPが見つかりません。DriveからダウンロードしたZIPを選んでください。')
-      }catch(e){productionNote(e.message)}
-    })
   };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
     const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const parsed=await readBackupFile(blob);const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}const done=await restore(parsed);cloudStatus(done?'復元しました':'復元は行われませんでした');
