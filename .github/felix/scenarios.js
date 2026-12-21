@@ -38,7 +38,7 @@ const manualRow=clean({...L[0],textureJP:'自分の訳'});markTyped(manualRow,'t
 G=[];
 const sample=L[0];Object.assign(sample,{qty:'3',shop:'Nicocake',jp:'いちごプリン',texture:'糯米泥',textureJP:'もち米',price:'20'});
 await put('lens',L);L=await get('lens');
-S.templates=[{name:'商品タイトル',text:'title'},{name:'投稿用の説明文',text:'post'},{name:'商品説明文',category:1,text:'wrong category'},{name:'商品説明文',category:0,text:'nicocake\\n\\n- テクスチャ: 旧\\n- 付属品: タグ、ステッカー\\n\\n発送します。'}];
+S.templates=[{name:'商品タイトル',text:'title'},{name:'投稿用の説明文',text:'post'},{name:'商品説明文',category:1,text:'wrong category'},{name:'商品説明文',category:0,text:'nicocake\n\n- テクスチャ: 旧\n- 付属品: タグ、ステッカー\n\n発送します。'}];
 route('lens/'+sample.id);await pause();
 const openListing=()=>{document.querySelector('[data-act=prepareListing]').click();check($('lsY').getAttribute('aria-pressed')==='true'&&$('lsM').getAttribute('aria-pressed')==='false','yahoo first');if(L[0].saleDraft)check($('lsBody').value==='手動','manual Yahoo first');$('lsM').click()};
 const goodTpl=S.templates.pop();
