@@ -550,7 +550,7 @@ function createFelixBackup({
   }
   const cloudBase='https://www.googleapis.com/drive/v3/files';
   const folderSetting='cloudBackupFolderV1',pickerKeySetting='cloudPickerKeyV1';
-  let cloudFolder=null,pickerLoadPromise=null;
+  let cloudFolder=null;
   let folderGeneration=0,suggestion=null,mirrorFailed=false;
   const rootChoice={root:true};
   const validFolder=f=>f&&typeof f.id==='string'&&/^[A-Za-z0-9_-]+$/.test(f.id)&&typeof f.name==='string';
@@ -655,22 +655,76 @@ function createFelixBackup({
     if(f.id!==id||f.mimeType!=='application/vnd.google-apps.folder'||f.trashed||f.capabilities?.canAddChildren!==true)throw Error('このフォルダには保存できません');
     return {id:f.id,name:String(f.name||'Google Driveフォルダ')};
   }
-  function loadPicker(){
-    if(window.google?.picker)return Promise.resolve();
-    if(!pickerLoadPromise)pickerLoadPromise=new Promise((resolve,reject)=>{
-      const load=()=>window.gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('フォルダ選択を読み込めません')),timeout:15000,ontimeout:()=>reject(Error('フォルダ選択がタイムアウトしました'))});
-      if(window.gapi?.load){load();return}
-      const script=document.createElement('script');script.src='https://apis.google.com/js/api.js';script.async=true;script.onload=load;script.onerror=()=>{script.remove();reject(Error('Google Pickerを読み込めません'))};document.head.append(script);
-    }).catch(e=>{pickerLoadPromise=null;throw e});
-    return pickerLoadPromise;
+  function chooseDriveFolder(key){
+    return new Promise((resolve,reject)=>{
+      const panel=document.createElement('div');
+      panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;background:#fff9f5;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+      panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 12px"><strong>Google Drive の保存先</strong><button type="button" class="ghost">閉じる</button></div><div role="status" style="padding:8px">フォルダ選択を読み込み中…</div>';
+      const frame=document.createElement('iframe'),status=panel.querySelector('[role=status]');
+      frame.title='保存するフォルダを選択';
+      frame.style.cssText='flex:1;width:100%;min-height:0;border:0';
+      let done=false,timer,picker;
+      const finish=(id,error)=>{
+        if(done)return;
+        done=true;clearTimeout(timer);
+        document.removeEventListener('keydown',escape,true);
+        try{picker?.dispose()}catch{}
+        panel.remove();
+        if(error)reject(Error(error));else resolve(id);
+      };
+      const cancel=()=>finish(null);
+      const escape=e=>{if(e.key==='Escape')cancel()};
+      const fail=()=>finish(null,'Googleのフォルダ選択を開けません。保存先は変更していません。');
+      panel.querySelector('button').onclick=cancel;
+      document.addEventListener('keydown',escape,true);
+      timer=setTimeout(fail,30000);
+      // Keep the app's no-referrer policy. Only the dedicated Picker document
+      // sends the origin for Google's website-restricted browser key.
+      frame.onload=()=>{
+        if(done)return;
+        frame.onload=null;
+        try{
+          const w=frame.contentWindow,d=w.document;
+          w.addEventListener('keydown',escape);
+          const script=d.createElement('script');
+          script.src='https://apis.google.com/js/api.js';
+          script.onerror=fail;
+          script.onload=()=>{
+            if(done)return;
+            try{w.gapi.load('picker',{onerror:fail,timeout:15000,ontimeout:fail,callback:()=>{
+              if(done)return;
+              try{
+                cloudReady();
+                const p=w.google.picker;
+                const view=new p.DocsView(p.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder');
+                picker=new p.PickerBuilder().addView(view).setAppId(cloudClientId.split('-')[0]).setOAuthToken(cloudToken).setDeveloperKey(key).setOrigin(location.origin).setCallback(data=>{
+                  if(done)return;
+                  if(data.action===p.Action.PICKED)finish(data.docs?.[0]?.id);
+                  else if(data.action===p.Action.CANCEL)cancel();
+                  else if(data.action==='error')fail();
+                }).build();
+                clearTimeout(timer);
+                timer=setTimeout(()=>finish(null,'選択を終了しました。保存先は変更していません。'),300000);
+                status.remove();
+                picker.setVisible(true);
+              }catch{fail()}
+            }})}catch{fail()}
+          };
+          d.head.append(script);
+        }catch{fail()}
+      };
+      frame.src='drive-picker.html?v=1797859201';
+      panel.append(frame);document.body.append(panel);
+    });
   }
   backupActions.cloudFolder=(_,btn)=>cloudRun(btn,async()=>{
     const existing=await readCloudFolder();
     const choice=await new Promise(resolve=>{
-      openM('<h2>バックアップの保存先</h2><p>Google Driveのフォルダを選択できます。</p><label for="cloudFolderInput">フォルダURL（既に許可済みの場合）</label><input id="cloudFolderInput" value="'+esc(existing?'https://drive.google.com/drive/folders/'+existing.id:'')+'" placeholder="https://drive.google.com/drive/folders/…"><button class="wide pri" id="cloudFolderUse">URLのフォルダを使用</button><button class="wide ghost" id="cloudFolderPick">Google Driveから選択</button><button class="wide ghost" id="cloudFolderRoot">マイドライブ直下に戻す</button><button class="wide ghost" id="cloudFolderCancel">やめる</button>');
+      openM('<h2>バックアップの保存先</h2><p>Google Driveのフォルダを選択できます。</p><label for="cloudFolderInput">フォルダURL（既に許可済みの場合）</label><input id="cloudFolderInput" value="'+esc(existing?'https://drive.google.com/drive/folders/'+existing.id:'')+'" placeholder="https://drive.google.com/drive/folders/…"><button class="wide pri" id="cloudFolderUse">URLのフォルダを使用</button><button class="wide ghost" id="cloudFolderPick">Google Driveから選択</button><button class="wide ghost" id="cloudReplaceKey">Pickerキーを入力して選び直す</button><button class="wide ghost" id="cloudFolderRoot">マイドライブ直下に戻す</button><button class="wide ghost" id="cloudFolderCancel">やめる</button>');
       const done=v=>{closeM();resolve(v)};
       $('cloudFolderUse').onclick=()=>done({url:$('cloudFolderInput').value.trim()});
       $('cloudFolderPick').onclick=()=>done({picker:true});
+      $('cloudReplaceKey').onclick=()=>done({picker:true,replaceKey:true});
       $('cloudFolderRoot').onclick=()=>done({root:true});
       $('cloudFolderCancel').onclick=()=>done(null);
     });
@@ -679,7 +733,7 @@ function createFelixBackup({
     let id;
     if(choice.picker){
       let key=await get(pickerKeySetting);
-      if(!key){
+      if(!key||choice.replaceKey){
         key=await new Promise(resolve=>{
           openM('<h2>Google Pickerの初期設定</h2><p>Google Cloudの同じプロジェクトでPicker APIを有効にし、ウェブサイト制限付きのAPIキーを入力してください。Geminiのキーとは別です。</p><input id="cloudPickerKey" type="password" autocomplete="off" placeholder="Picker APIキー"><button class="pri wide" id="cloudPickerOK">続ける</button><button class="ghost wide" id="cloudPickerCancel">やめる</button>');
           $('cloudPickerOK').onclick=()=>{const v=$('cloudPickerKey').value.trim();closeM();resolve(v)};
@@ -687,17 +741,10 @@ function createFelixBackup({
         });
       }
       if(!key)return;
-      await loadPicker();cloudReady();
-      const p=google.picker;
-      id=await new Promise((resolve,reject)=>{
-        const view=new p.DocsView(p.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder');
-        const picker=new p.PickerBuilder().addView(view).setAppId(cloudClientId.split('-')[0]).setOAuthToken(cloudToken).setDeveloperKey(key).setOrigin(location.origin).setCallback(data=>{
-          if(data.action===p.Action.PICKED)resolve(data.docs?.[0]?.id);
-          else if(data.action===p.Action.CANCEL)resolve(null);
-          else if(data.action==='error')reject(Error('Google Pickerの設定を確認してください'));
-        }).build();picker.setVisible(true);
-      });
-      if(!id)return;
+      cloudReady();
+      id=await chooseDriveFolder(key);
+      if(!id){cloudStatus('選択を中止しました。保存先は変更していません。');return}
+      cloudStatus('選んだフォルダを確認中…');
       const folder=await verifyCloudFolder(id);await put(pickerKeySetting,key);await setFolder(folder);cloudStatus('保存先を設定しました ♡');return;
     }else{
       try{const u=new URL(choice.url);if(u.origin!=='https://drive.google.com')throw Error();id=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]+)\/?$/)?.[1]}catch{}
