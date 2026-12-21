@@ -40,6 +40,9 @@ function createFelixBackup({
   };
   async function zipRead(file){
     const {data,images}=await FelixZip.unpack(file,zipProgress('ZIPを検査中'));
+    return decodeZipParts(data,images);
+  }
+  async function decodeZipParts(data,images){
     const used=new Set(),media=new Map();
     async function decode(v,shared){
       if(typeof v==='string'&&v.startsWith('data:,felix-shared-'))throw Error('invalid token');
@@ -479,7 +482,7 @@ function createFelixBackup({
     if(connect){connect.hidden=connected;connect.disabled=cloudPending||cloudBusy;connect.textContent=cloudEver?'Googleに再接続':'Googleに接続'}
     if(disconnect){disconnect.hidden=!connected;disconnect.disabled=cloudBusy||cloudPending}
     if(switcher){switcher.hidden=!connected;switcher.disabled=cloudBusy||cloudPending}
-    for(const btn of document.querySelectorAll('[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudHistoryNext],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
+    for(const btn of document.querySelectorAll('[data-act=smartSave],[data-act=smartCheck],[data-act=cloudSave],[data-act=cloudHistory],[data-act=cloudHistoryMore],[data-act=cloudHistoryNext],[data-act=cloudRestore],[data-act=cloudFolder]'))btn.disabled=cloudBusy||cloudPending;
   }
   function cloudLoad(){
     if(window.google?.accounts?.oauth2)return Promise.resolve();
@@ -617,12 +620,12 @@ function createFelixBackup({
     const token=cloudToken;
     const current=()=>seq===folderGeneration&&cloudValid()&&cloudToken===token;
     try{
-      const q=new URLSearchParams({q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",fields:'nextPageToken,files(parents)',orderBy:'createdTime desc',pageSize:'30'});
+      const q=new URLSearchParams({q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",fields:'nextPageToken,files(parents,appProperties)',orderBy:'createdTime desc',pageSize:'30'});
       const seen=new Set();
       for(let page=0;page<3&&current();page++){
         const data=await(await cloudFetch(cloudBase+'?'+q)).json();
         for(const file of data.files||[]){
-          const id=file.parents?.[0];
+          const id=smartKind(file)?file.appProperties.base:file.parents?.[0];
           if(!current()||seen.size>=6)break;
           if(typeof id!=='string'||!/^[A-Za-z0-9_-]+$/.test(id)||seen.has(id))continue;
           seen.add(id);
@@ -706,14 +709,269 @@ function createFelixBackup({
 
   async function cloudRun(btn,fn){if(cloudBusy||backupBusy||cloudPending)return;cloudBusy=true;cloudPaint();if(btn)btn.disabled=true;try{cloudReady();await fn()}catch(e){cloudStatus(e.message||'操作に失敗しました')}finally{cloudBusy=false;if(btn)btn.disabled=false;cloudPaint()}}
   backupActions.cloudDisconnect=()=>{if(cloudBusy||cloudPending)return;if(localRead(emailKey)!=='off')rememberHint(null);clearSuggestion();const token=cloudToken;cloudToken='';cloudUntil=0;cloudEver=false;clearTimeout(cloudTimer);clearCloudHistory();cloudPaint();if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});cloudStatus('未接続')};
-  backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
+  // Self-contained records reference immutable, verified image packs. Only a
+  // checked record is published. Never discover or remove files by name alone.
+  const smartFields='id,name,size,createdTime,parents,appProperties,sha256Checksum,trashed,mimeType';
+  const folderMime='application/vnd.google-apps.folder',dayMs=86400000;
+  const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]+$/.test(id);
+  const isHash=h=>typeof h==='string'&&/^[0-9a-f]{64}$/.test(h);
+  const smartError=(ok,msg='バックアップの整合性を確認できません。元のデータは変更していません')=>{if(!ok)throw Error(msg)};
+  const sha=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',v instanceof Blob?await v.arrayBuffer():new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');
+  const smartKind=f=>f?.appProperties?.felixSmart1;
+  const smartUrl=id=>{smartError(validId(id));return cloudBase+'/'+id};
+  const smartMeta=async id=>(await cloudFetch(smartUrl(id)+'?fields='+smartFields)).json();
+  async function smartList(parent,kind){
+    smartError(validId(parent));
+    const files=[],q=new URLSearchParams({q:"trashed = false and '"+parent+"' in parents and appProperties has { key='felixSmart1' and value='"+kind+"' }",
+      fields:'nextPageToken,incompleteSearch,files('+smartFields+')',orderBy:'createdTime desc',pageSize:'100'});
+    const seen=new Set();
+    for(;;){
+      const r=await(await cloudFetch(cloudBase+'?'+q)).json();
+      smartError(!r.incompleteSearch&&Array.isArray(r.files)&&!seen.has(r.nextPageToken));
+      files.push(...r.files);
+      if(!r.nextPageToken)return files;
+      seen.add(r.nextPageToken);q.set('pageToken',r.nextPageToken);
+    }
+  }
+  async function smartFolder(parent,kind,name,create){
+    if(!parent)return null;
+    const matches=await smartList(parent,kind);
+    smartError(matches.length<=1,'自動保存先が複数あります。整理せず停止しました');
+    let f=matches[0];
+    if(!f&&!create)return null;
+    if(!f)f=await(await cloudFetch(cloudBase+'?fields='+smartFields,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name,mimeType:folderMime,parents:[parent],appProperties:{felixSmart1:kind}})})).json();
+    smartError(validId(f.id)&&!f.trashed&&f.mimeType===folderMime&&f.parents?.includes(parent)&&smartKind(f)===kind);
+    return f.id
+  }
+  async function smartDirs(create){
+    const folder=await backupDestination();
+    const parent=folder?.id||(await smartMeta('root')).id;
+    smartError(validId(parent));
+    if(folder){
+      const target=await smartMeta(parent);
+      smartError(!smartKind(target),'Felix 自動バックアップの中を保存先に選ばず、元の親フォルダを指定してください');
+    }
+    const root=await smartFolder(parent,'home','Felix 自動バックアップ',create);
+    const records=await smartFolder(root,'records','01 管理データ',create);
+    const media=await smartFolder(root,'media','02 画像',create);
+    const full=await smartFolder(root,'full','03 完全ZIP',create);
+    return {parent,root,records,media,full}
+  }
+  async function smartDownload(f,digest){
+    smartError(isHash(digest)&&!f.trashed&&(!f.sha256Checksum||f.sha256Checksum===digest));
+    const blob=await(await cloudFetch(smartUrl(f.id)+'?alt=media')).blob();
+    smartError(blob.size===Number(f.size)&&await sha(blob)===digest,'ファイルの破損を検出しました。復元を中止しました');
+    return blob
+  }
+  async function smartVerified(f,digest){
+    if(!isHash(digest)||f.trashed||f.appProperties?.digest!==digest)return false;
+    if(f.sha256Checksum)return f.sha256Checksum===digest;
+    await smartDownload(f,digest);return true
+  }
+  async function smartUpload(parent,kind,name,blob,digest,extra={}){
+    smartError(validId(parent)&&isHash(digest));
+    if(kind==='draft'||kind==='fullDraft'){
+      const draft=(await smartList(parent,kind)).find(f=>f.appProperties.digest===digest);
+      if(draft&&await smartVerified(draft,digest))return draft
+    }
+    const props={felixSmart1:kind,digest,...extra};
+    const f=await sendBackupBlob(blob,{name,mimeType:blob.type,parents:[parent],appProperties:props},{id:parent});
+    const file=await smartMeta(f.id);
+    smartError(smartKind(file)===kind&&file.parents?.includes(parent)&&await smartVerified(file,digest),'保存後の検査に失敗しました。再度保存してください');
+    return file
+  }
+  async function publishSmart(file,kind){
+    const props={...file.appProperties,felixSmart1:kind,felixBackup:'1'};
+    const f=await(await cloudFetch(smartUrl(file.id)+'?fields='+smartFields,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:props})})).json();
+    smartError(f.id===file.id&&smartKind(f)===kind&&f.appProperties.felixBackup==='1'&&await smartVerified(f,props.digest));
+    return f
+  }
+  async function smartSnapshot(){
+    const snapshot=await backupSnapshot(false),sources=new Map(),files=new Map();
+    const data=JSON.parse(JSON.stringify(snapshot,(_,v)=>{
+      if(typeof v==='string'&&/^(data:,felix-shared-|data:image\/)/.test(v)){
+        if(!sources.has(v))sources.set(v,sources.size);
+        return {felixImage:sources.get(v)};
+      }
+      return v
+    }));
+    const hashes=[],images=[];
+    for(const src of sources.keys()){
+      const id=lazyImageId(src),blob=id?await readSharedBlob(id):d2b(src);
+      smartError(blob instanceof Blob&&blob.size>0&&blob.size<=128*1024*1024&&/^image\//.test(blob.type),'元画像を読み込めません。保存を中止しました');
+      const h=await sha(blob);
+      if(!files.has(h))files.set(h,{src,blob,h});
+      hashes.push(h);images.push({h,blob});
+      if(hashes.length%12===0)cloudStatus('画像を照合中… '+hashes.length+' / '+sources.size)
+    }
+    await decodeZipParts(JSON.parse(JSON.stringify(data)),images);
+    const fingerprint=await sha(JSON.stringify([{...data,date:''},hashes]));
+    return {snapshot,data,files,hashes,fingerprint,sources,images}
+  }
+  async function smartRecord(file){
+    smartError(smartKind(file)==='record');
+    const blob=await smartDownload(file,file.appProperties.digest);
+    const r=JSON.parse(await blob.text());
+    smartError(r.version===1&&r.data?.felix===3&&Array.isArray(r.hashes)&&r.hashes.every(isHash)&&Array.isArray(r.packs)&&
+      await sha(JSON.stringify([{...r.data,date:''},r.hashes]))===r.fingerprint);
+    const used=new Set(r.hashes);
+    for(const p of r.packs){
+      smartError(validId(p.id)&&isHash(p.digest)&&Array.isArray(p.images)&&p.images.length);
+      for(const h of p.images)smartError(used.delete(h))
+    }
+    smartError(!used.size);
+    return r
+  }
+  async function readSmart(file){
+    const record=await smartRecord(file),images=new Map();
+    for(const [i,p] of record.packs.entries()){
+      cloudStatus('画像を検査中… '+(i+1)+' / '+record.packs.length);
+      const meta=await smartMeta(p.id);
+      smartError(smartKind(meta)==='pack'&&meta.appProperties.digest===p.digest,'画像ZIPがありません。完全ZIPの履歴をご確認ください');
+      const pack=await FelixZip.unpack(await smartDownload(meta,p.digest),()=>{});
+      const parts=new Map(pack.images.map(x=>[x.h,x]));
+      for(const h of p.images){smartError(parts.has(h),'画像不足のため復元を中止しました');images.set(h,parts.get(h))}
+    }
+    return decodeZipParts(record.data,record.hashes.map(h=>images.get(h)))
+  }
+  function changedItems(now,prev){
+    const rows=r=>new Map((r?.data.lens||[]).map(p=>[p.id,JSON.stringify(p,(_,v)=>v&&typeof v==='object'&&Object.hasOwn(v,'felixImage')?r.hashes[v.felixImage]:v)]));
+    const old=rows(prev),current=rows(now);
+    let changed=0;
+    for(const [id,value] of current){if(value!==old.get(id))changed++;old.delete(id)}
+    return {changed,removed:old.size}
+  }
+  async function smartInventory(dirs,now){
+    const list=(id,k)=>id?smartList(id,k):Promise.resolve([]);
+    const [records,packs,full]=await Promise.all([list(dirs.records,'record'),list(dirs.media,'pack'),list(dirs.full,'complete')]);
+    const last=records[0],prior=last?await smartRecord(last):null;
+    const present=new Map(packs.map(f=>[f.id,f])),reuse=new Map();
+    for(const p of prior?.packs||[]){
+      const f=present.get(p.id);
+      if(f&&await smartVerified(f,p.digest))for(const h of p.images)reuse.set(h,f)
+    }
+    // Include completed packs from an interrupted save, even if new photos
+    // were added between attempts. No tokens or image contents in this cache.
+    const hints=dirs.media?await get('smartPacks1:'+dirs.media).catch(()=>null):null;
+    if(Array.isArray(hints))for(const p of hints){
+      const f=present.get(p?.id);
+      if(!f||!Array.isArray(p.images)||!await smartVerified(f,p.digest))continue;
+      for(const h of p.images)if(!reuse.has(h)&&now.files.has(h))reuse.set(h,f)
+    }
+    const missing=[...now.files.values()].filter(x=>!reuse.has(x.h)).sort((a,b)=>a.h<b.h?-1:1);
+    const groups=[];let bytes=0;
+    for(const img of missing){
+      if(!groups.length||bytes+img.blob.size>8*1024*1024||groups.at(-1).length>=100){groups.push([]);bytes=0}
+      groups.at(-1).push(img);bytes+=img.blob.size
+    }
+    const latestFull=full[0];
+    const due=!latestFull||!(Date.now()-Date.parse(latestFull.createdTime)<30*dayMs)||!await smartVerified(latestFull,latestFull.appProperties.digest);
+    return {last,prior,packs,reuse,missing,groups,due,same:prior?.fingerprint===now.fingerprint&&!missing.length&&prior.packs.every(p=>p.images.every(h=>reuse.get(h)?.id===p.id))}
+  }
+  async function smartCleanup(dirs){
+    // Only independently replaceable files from this feature. Packs are shared.
+    for(const [parent,kind,keep] of [[dirs.records,'record',10],[dirs.full,'complete',3]]){
+      const files=await smartList(parent,kind);
+      if(files.length<=keep)continue;
+      for(const f of files.slice(0,keep))smartError(await smartVerified(f,f.appProperties.digest));
+      for(const f of files.slice(keep)){
+        if(!(Date.now()-Date.parse(f.createdTime)>30*dayMs))continue;
+        const item=await smartMeta(f.id);
+        smartError(item.parents?.includes(parent)&&smartKind(item)===kind&&item.appProperties.felixBackup==='1'&&await smartVerified(item,f.appProperties.digest));
+        await cloudFetch(smartUrl(item.id)+'?fields=id,trashed',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})
+      }
+    }
+  }
+  function smartMessage(text){
+    if($('smartNote'))$('smartNote').textContent=text;
+    cloudStatus(text)
+  }
+  async function smartRun(write){
+    const tidy=write&&$('smartTidy')?.checked;
+    if(tidy)$('smartTidy').checked=false;
+    if($('smartNote'))$('smartNote').textContent='確認中… 画面を開いたままにしてください。';
+    cloudStatus('端末の記録を確認中…');
+    const now=await smartSnapshot(),dirs=await smartDirs(write);
+    const {last,prior,packs,reuse,missing,groups,due,same}=await smartInventory(dirs,now);
+    const {changed,removed}=changedItems(now,prior);
+    const age=last?'前回から '+Math.max(0,Math.floor((Date.now()-Date.parse(last.createdTime))/dayMs))+'日':'初回';
+    const summary=age+' ・ 商品の追加・変更 '+changed+'件 ／ 削除 '+removed+'件 ／ 未保存の画像 '+missing.length+'枚';
+    if(!write)return smartMessage(summary+(same?'。記録の変更なし':'。管理データの保存が必要です')+(due?'。次回は完全ZIPも作成します':''));
+    const stamp=backupName().slice(6,-5);
+    let sent=0;
+    if(due){
+      cloudStatus('独立した完全ZIPを準備中…');
+      const zip=await FelixZip.pack(now.snapshot,k=>now.images[now.sources.get(k)].blob,zipProgress('完全ZIP','cloudStatus'));
+      const complete=await smartUpload(dirs.full,'fullDraft','Felix_'+stamp+'.zip',zip,await sha(zip),{base:dirs.parent});
+      await publishSmart(complete,'complete');sent+=zip.size
+    }
+    if(same&&!due){
+      return smartMessage(summary+'。変更がないため送信を省きました ♡'+(tidy?' 履歴の整理も行っていません。':''))
+    }
+    const cache=new Map(packs.map(p=>[p.sha256Checksum||p.appProperties.digest,p]));
+    const hintKey='smartPacks1:'+dirs.media;
+    const hints=[];
+    for(const [i,group] of groups.entries()){
+      cloudStatus('画像ZIP '+(i+1)+' / '+groups.length);
+      const zip=await FelixZip.pack({felix:3,media:group.map(x=>x.src)},k=>now.images[now.sources.get(k)].blob,()=>{});
+      const digest=await sha(zip);
+      let file=cache.get(digest);
+      if(!file||!await smartVerified(file,digest)){
+        file=await smartUpload(dirs.media,'pack','画像_'+stamp+'_'+String(i+1).padStart(3,'0')+'_'+digest.slice(0,8)+'.zip',zip,digest);
+        sent+=zip.size
+      }
+      for(const img of group)reuse.set(img.h,file);
+      hints.push({id:file.id,digest,images:group.map(x=>x.h)});
+      await put(hintKey,hints).catch(()=>{})
+    }
+    const byPack=new Map();
+    for(const h of now.files.keys()){
+      const f=reuse.get(h);smartError(f);
+      if(!byPack.has(f.id))byPack.set(f.id,{id:f.id,digest:f.appProperties.digest,images:[]});
+      byPack.get(f.id).images.push(h)
+    }
+    const parts=[...byPack.values()];
+    const current=new Map((await smartList(dirs.media,'pack')).map(f=>[f.id,f]));
+    for(const p of parts)smartError(current.has(p.id)&&await smartVerified(current.get(p.id),p.digest),'画像ZIPの確認ができません。次回の保存で再確認します');
+    const latest=(await smartList(dirs.records,'record'))[0];
+    smartError(latest?.id===last?.id,'ほかの保存を検出しました。履歴を確認してください');
+    const manifest={version:1,data:now.data,hashes:now.hashes,fingerprint:now.fingerprint,packs:parts};
+    const payload=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+    const saved=await smartUpload(dirs.records,'draft','記録_'+stamp+'.json',payload,await sha(payload),{base:dirs.parent});
+    const published=await publishSmart(saved,'record');
+    sent+=payload.size;
+    const at=published.createdTime||new Date().toISOString();
+    await put(hintKey,[]).catch(()=>{});
+    await put('cloudBackupLastV1',at).catch(()=>{});
+    if($('cloudLast'))$('cloudLast').textContent='前回のクラウド保存：'+new Date(at).toLocaleString('ja-JP');
+    clearCloudHistory();
+    let note='';
+    if(tidy)try{await smartCleanup(dirs)}catch{note=' 履歴の整理は途中で停止しました。'}
+    smartMessage('保存完了 ♡ 画像 '+now.files.size+'枚 ・ 送信 '+storageFmt(sent)+(due?'（完全ZIP含む）':'')+note)
+  }
+  function smartAction(write,btn){
+    return cloudRun(btn,async()=>{
+      try{
+        if(navigator.locks?.request)await navigator.locks.request('felix-smart-save-1',{ifAvailable:true},async lock=>{
+          smartError(lock,'別の画面で保存中です');await smartRun(write)
+        });
+        else await smartRun(write)
+      }catch(e){
+        smartMessage((write?'保存処理を停止しました。履歴を確認し、再度保存すると検査済みの画像ZIPを再利用します。':'確認できませんでした。')+e.message)
+      }
+    })
+  }
+  backupActions.smartSave=(_,btn)=>smartAction(true,btn);
+  backupActions.smartCheck=(_,btn)=>smartAction(false,btn);
+  async function backupDestination(){
     const folder=await readCloudFolder();if(folder)await verifyCloudFolder(folder.id);
     if(!folder&&!localRead(mirrorKey)&&!suggestion)await findPreviousFolder(folderGeneration);
     if(!folder&&suggestion?.token===cloudToken)throw Error('履歴の候補を確認するか、保存先を変更してください');
-    cloudStatus('ZIPを準備中…');
-    const blob=await zipExport(zipProgress('画像を保存中','cloudStatus'));
-    const name=backupName().replace('.json','.zip'),mime=blob.type;
-    const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
+    return folder;
+  }
+  async function sendBackupBlob(blob,meta,folder){
+    const mime=blob.type;
     const session=await cloudFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,parents',{
       method:'POST',headers:{'Content-Type':'application/json','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)
     });
@@ -738,6 +996,15 @@ function createFelixBackup({
     }
     if(!f)throw Error('保存結果を確認できません');
     if(!f.id||Number(f.size)!==blob.size||(folder&&!f.parents?.includes(folder.id)))throw Error('保存サイズを確認できませんでした。Driveを確認してください');
+    return f;
+  }
+  backupActions.cloudSave=(_,btn)=>cloudRun(btn,async()=>{
+    const folder=await backupDestination();
+    cloudStatus('ZIPを準備中…');
+    const blob=await zipExport(zipProgress('画像を保存中','cloudStatus'));
+    const name=backupName().replace('.json','.zip'),mime=blob.type;
+    const meta={name,mimeType:mime,appProperties:{felixBackup:'1'},...(folder?{parents:[folder.id]}:{})};
+    await sendBackupBlob(blob,meta,folder);
     const savedAt=new Date().toISOString();await put('cloudBackupLastV1',savedAt).catch(()=>{});const last=$('cloudLast');if(last)last.textContent='前回のクラウド保存：'+new Date(savedAt).toLocaleString('ja-JP');cloudStatus('保存完了 ♡ '+storageFmt(blob.size));toast('Google Driveに保存しました ♡');
   });
   function renderCloudHistory(){
@@ -748,7 +1015,7 @@ function createFelixBackup({
       const row = document.createElement('div');
       row.className = 'fxp';
       const label = document.createElement('small');
-      label.textContent = file.name+' · '+storageFmt(Number(file.size)||0);
+      label.textContent = smartKind(file)==='record'?'スマート保存 ・ '+new Date(file.createdTime).toLocaleString('ja-JP'):file.name+' · '+storageFmt(Number(file.size)||0);
       const restore = document.createElement('button');
       restore.className = 'wide ghost';
       restore.textContent = '検査して復元';
@@ -777,7 +1044,7 @@ function createFelixBackup({
       option.value=file.id;
       const caption=document.createElement('span');
       const name=file.name.match(/^Felix_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.(?:json(?:\.gz)?|zip)$/);
-      caption.textContent=(name?name[1].replaceAll('-','/')+' '+name.slice(2).join(':'):file.name)+' · '+storageFmt(Number(file.size)||0);
+      caption.textContent=smartKind(file)==='record'?'スマート保存 ・ '+new Date(file.createdTime).toLocaleString('ja-JP'):(name?name[1].replaceAll('-','/')+' '+name.slice(2).join(':'):file.name)+' · '+storageFmt(Number(file.size)||0);
       row.append(option,caption);
       list.append(row);
     }
@@ -787,7 +1054,7 @@ function createFelixBackup({
     cloudStatus('履歴を取得中…');
     const query=new URLSearchParams({
       q:"trashed = false and appProperties has { key='felixBackup' and value='1' }",
-      fields:'nextPageToken,files(id,name,size,createdTime)',
+      fields:'nextPageToken,files('+smartFields+')',
       orderBy:'createdTime desc',
       pageSize:String(pageSize)
     });
@@ -839,7 +1106,14 @@ function createFelixBackup({
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
   };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
-    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const parsed=await readBackupFile(blob);const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}const done=await restore(parsed);cloudStatus(done?'復元しました':'復元は行われませんでした');
+    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');let parsed,blob;
+    if(smartKind(f)==='record')parsed=await readSmart(f);
+    else{
+      blob=smartKind(f)==='complete'?await smartDownload(f,f.appProperties.digest):await(await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media')).blob();
+      if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');
+      parsed=await readBackupFile(blob)
+    }
+    const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}const done=await restore(parsed);cloudStatus(done?'復元しました':'復元は行われませんでした');
   });
 
   return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,
