@@ -1,0 +1,66 @@
+name: Felix checks and Pages
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Felix regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install isolated browser test runner
+        run: npm install --prefix "$RUNNER_TEMP/felix-runner" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+      - name: Check Direct, listing, photos and offline Drive restore
+        env:
+          NODE_PATH: ${{ runner.temp }}/felix-runner/node_modules
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node .github/felix/run.cjs
+  package:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package the exact tested commit without CI files
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          git archive "$GITHUB_SHA" -- . ':(exclude).github' | tar -x -C "$RUNNER_TEMP/site"
+          test -s "$RUNNER_TEMP/site/index.html"
+          test ! -e "$RUNNER_TEMP/site/.github"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: [test, package]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: felix-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Refuse stale releases and branch-based Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = workflow
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - id: publish
+        uses: actions/deploy-pages@v4
