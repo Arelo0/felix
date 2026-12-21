@@ -1356,7 +1356,7 @@ function purchaseRows(records,state=''){
  return excluded.includes(state)?records.filter(r=>r.state===state):records.filter(r=>!excluded.includes(r.state))
 }
 function directImportButton(){
- return '<button type="button" class="directImport" data-act="openDirect">'+ic('scan')+'<span>Directから取り込む</span></button>'
+ return '<button type="button" class="directImport" data-act="directScan">'+ic('scan')+'<span>Directから取り込む</span></button>'
 }
 function purchaseTabs(page){
  return '<div class="p1Views" role="group" aria-label="購入商品の表示">'+[['lens','商品一覧'],['orders','注文一覧']].map(([id,label])=>
@@ -1368,7 +1368,7 @@ function journalHeader(title){
 function lensInner(){countSales();
  const shops=[...new Set(L.map(p=>p.shop))].sort();
  if(lensDetailId){const p=byId(lensDetailId);if(p)return '<div class="lens-detail-nav"><button class="ghost lens-back" data-act="lensBack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>戻る</button>'+(isImg(p.photo)?'<button type="button" class="ghost save-original" data-act="saveOriginal" data-id="'+esc(p.id)+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>原画を保存</button>':'')+'</div>'+card(p,true);lensDetailId=null}
- return '<section class="lens-sticky floralHeader" aria-label="Squishy File">'+journalHeader('Squishy File') + directImportButton() + '<div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search-row"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="商品を検索" value="'+esc(LF.q)+'"></div><button class="orderShortcut" data-go="orders">注文一覧</button><details id="lensFilterMenu" class="lens-filter-menu"><summary>絞り込み</summary><div class="g2 lens-filter-pair"><div class="statusGroup">'+listingBar()+'</div><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">購入分のみ</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'+purchaseTabs('lens')+'</div></details></div><div class="row lens-filter-actions"><span id="activeListing"></span><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div><div id="pickDock"></div></div></section><div class="lens-scroll" role="region" aria-label="購入商品一覧" tabindex="0"><div class="paper-inner"><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button></div></div>';
+ return '<section class="lens-sticky floralHeader" aria-label="Squishy File">'+journalHeader('Squishy File') + '<div class="lens-filters" aria-label="購入商品の検索・絞り込み"><div class="lens-search-row"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input id="lq" type="search" aria-label="ショップ・商品・素材・メモで検索" placeholder="商品を検索" value="'+esc(LF.q)+'"></div><button class="orderShortcut" data-go="orders">注文一覧</button><details id="lensFilterMenu" class="lens-filter-menu"><summary>絞り込み</summary><div class="g2 lens-filter-pair"><div class="statusGroup">'+listingBar()+'</div><select id="lshop" aria-label="ショップ"><option value="">すべてのショップ</option>'+shops.map(v=>'<option value="'+esc(v)+'" '+(v===LF.shop?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select id="lst" aria-label="状態"><option value="">購入分のみ</option>'+STATES.map(v=>'<option '+(v===LF.st?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'+purchaseTabs('lens')+'</div></details></div><div class="row lens-filter-actions"><span id="activeListing"></span><small id="lcount" style="flex:1"></small><select id="lsort" aria-label="並び順"><option value="default">登録順</option><option value="new">購入日：新しい順</option><option value="old">購入日：古い順</option><option value="high">価格：高い順</option><option value="low">価格：安い順</option></select><button class="ghost" data-act="lensMode" aria-label="'+(lensMode==='grid'?'詳細一覧に切替':'写真一覧に切替')+'" title="表示切替">'+(lensMode==='grid'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>')+'</button><button class="ghost" data-act="lNew">＋ 登録</button></div><div id="pickDock"></div></div></section><div class="lens-scroll" role="region" aria-label="購入商品一覧" tabindex="0"><div class="paper-inner"><div id="lcards"></div><button id="lensMore" class="wide ghost" data-act="lensMore" hidden style="margin-top:10px">もっと見る</button></div></div>';
 };
 const PAPER_PAGES={calc:'title-calc',ship:'title-ship',fx:'title-fx',stats:'title-stats',add:'@Felix Lens',tpl:'@Templates'};
 function paperWrap(title,alt,inner,extra=''){return '<section class="paper-chapter'+extra+(title[0]==='@'?' paper-text':'')+'"><div class="paper-top"></div><div class="paper-body"><div class="paper-head">'+(title[0]==='@'?'<h1 class="paper-title-text" lang="en">'+title.slice(1)+'</h1>':'<img class="paper-title" src="paper/'+title+'.webp?v=1" alt="'+alt+'">')+'</div><div class="paper-inner">'+inner+'</div></div><div class="paper-bottom"></div></section>'}
@@ -2592,7 +2592,8 @@ V.bridge=()=>{
  <div id="directEntry">
  <div class="receiveArt"><strong>長押しで「ペースト」</strong>
  <textarea id="directPaste" rows="2" aria-label="FelixDirect の貼り付け欄" spellcheck="false" autocorrect="off"></textarea></div>
- <small class="receiveNote">ショートカット実行後、5分以内に貼り付け</small></div>
+ <small class="receiveNote">ショートカット実行後、5分以内に取り込んでね</small></div>
+ ${directImportButton()}
  <div id="scanReceipt"></div>
  <p role="status" style="font-weight:bold;color:#823e58;white-space:pre-line;margin:6px 0" id="directState"></p><section id="shippingReview" hidden></section>
 
@@ -2603,7 +2604,7 @@ V.bridge=()=>{
  <div class="receiveNav"><button data-go="orders">${ic('bag')} 注文一覧へ</button></div>
  `+
  '<details><summary>取り込み設定</summary><small>'+ (idb?'取り込んだデータはこの端末に保存するよ。':window.onDevice?'端末内・閉じる時に保存':'この画面を閉じるまで')+'</small><p>「微店を開く」「中台を開く」のリンク先を変更できるよ。微店の注文一覧や中台の荷物一覧を登録しておくと、直接開けるよ。</p><button class="ghost wide" data-act="sitePrefs">開き先を変更</button><small>ログイン画面や個別の注文ページのURLは避けてね。</small><p>ショートカット「FelixDirect」に設定するURLをコピーできるよ。設定済みなら、もう押さなくて大丈夫だよ。</p><button class="ghost wide" data-act="copyBridge">受け取り用URLをコピー</button><small>スキャン後に押すと、クリップボードの中身がURLに置き換わるよ。先に貼り付けてね。</small>'+
- '<button class="wide ghost" data-act="directScan">クリップボードから読み取る</button></details>'+
+ '</details>'+
  '</div><div class="receiveEnd"></div></article>'
 
 };
@@ -2614,7 +2615,6 @@ V.orders=()=>{
  <header class="paper-head"><h1 class="paper-title-text" lang="en">Squishy File</h1>
  <button class="scanShortcut" data-go="bridge" aria-label="Felix Lensでスキャン">${ic('scan')}</button></header>
  ${purchaseTabs('orders')}
- ${directImportButton()}
  <div role="status" class="p1Low" id="p1Low" hidden></div>
  ${directTabs(stages)}
  ${packetFeed(data,inbox,visible,PK,stages)}
@@ -2709,17 +2709,16 @@ async function takeDirect(t){
  }catch(e){state.textContent=e instanceof SyntaxError?'読み取り結果が不完全です':e.message==='FelixDirect の実行結果がありません'?'微店か中台の共有メニューから FelixDirect をもう一度実行してね。':e.message}
  finally{receiving=false}
 }
-ACT.openDirect=async()=>{
+ACT.directScan=async()=>{
+ if(!$("shippingReview").hidden){$("shippingReview").scrollIntoView();return}
  if(receiving||busyImport)return;
  const installed=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
  if(!installed&&!await ask('今はブラウザ版です。ホーム画面版のFelix♡に保存する場合は「やめる」を押し、いつものアイコンから取り込んでください。','ブラウザ版に取り込む'))return;
- if(cur!=='lens'&&cur!=='orders')return;
- // Render immediately so clipboard access stays in the user's tap.
- history.pushState(null,'','#bridge');
- renderRoute();
- ACT.directScan()
+ if(cur!=='bridge')return;
+ if($('directEntry').hidden)show('bridge');
+ $('directBox').scrollIntoView({block:'start'});
+ takeDirect()
 };
-ACT.directScan=()=>{if(!$('shippingReview').hidden){$('shippingReview').scrollIntoView();return}if($('directEntry').hidden)show('bridge');$('directBox').scrollIntoView({block:'start'});takeDirect()};
 let jumpProductId=null;
 ACT.showOrder=id=>{
  if(!byId(id))return toast('商品が見つかりません');
@@ -3592,7 +3591,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797858004';
+const BUILD='1797858005';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
