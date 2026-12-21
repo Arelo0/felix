@@ -137,7 +137,7 @@ test('Panda links the packet and its purchase to the same international box', as
     shots: [],
   };
   await openFelix(page, 'setup');
-  await page.locator('.fs-details summary').filter({hasText: 'Backup Journal'}).click();
+  await page.locator('.fs-details summary').filter({hasText: 'Backup Journal'}).click();await page.getByText('圧縮・コピー・貼り付け',{exact:true}).click();
   const backup = JSON.stringify({
     felix: 2,
     lens: [purchase],
@@ -523,7 +523,7 @@ test('My Settings keeps its frames and storage status visible across open and cl
   expect(hero.width).toBe(390);
   expect(hero.height).toBeCloseTo(390 * 397 / 900, 1);
   await expect(page.locator('#stInfo')).toContainText('資料館');
-  const initial = panels.nth(0);
+  const initial = panels.nth(3);
   const frame = initial.locator('summary');
   const bounds = await frame.boundingBox();
   await frame.click();
@@ -531,18 +531,18 @@ test('My Settings keeps its frames and storage status visible across open and cl
   expect(await frame.boundingBox()).toEqual(bounds);
   await initial.locator('#sk').fill('512');
   await initial.locator('[data-act=saveSet]').click();
-  const ai = panels.nth(1);
+  const ai = panels.nth(4);
   await ai.locator('summary').click();
   await ai.locator('#akp').selectOption('custom');
   await expect(ai.locator('#akb')).toBeVisible();
-  const backup = panels.nth(2);
-  await backup.locator('summary').click();
-  await expect(backup.locator('[data-act=bkSave]')).toBeVisible();
+  const backup = panels.nth(1);
+  await backup.locator(':scope > summary').click();
+  await page.getByText('圧縮・コピー・貼り付け',{exact:true}).click();await expect(backup.locator('[data-act=bkSave]')).toBeVisible();
   await expect(backup.locator('#rsText')).toBeVisible();
   await backup.locator('#rsText').fill('draft');
-  await backup.locator('summary').click();
+  await backup.locator(':scope > summary').click();
   await expect(backup.locator('#rsText')).toBeHidden();
-  await backup.locator('summary').click();
+  await backup.locator(':scope > summary').click();
   await expect(backup.locator('#rsText')).toHaveValue('draft');
   await expect(page.locator('#stInfo')).toBeVisible();
   expect(await page.locator('.fs-footer').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(390);
@@ -552,7 +552,7 @@ test('My Settings keeps its frames and storage status visible across open and cl
     document.querySelector('#nav').getBoundingClientRect().top
   ))).toBeLessThan(1);
   await page.reload();
-  await page.locator('.fs-details summary').first().click();
+  await page.locator('.fs-details > summary').nth(3).click();
   await expect(page.locator('#sk')).toHaveValue('512');
   await openFelix(page, 'pkg');
   await expect(page.locator('html')).not.toHaveClass(/fs-settings-page/);
@@ -580,8 +580,8 @@ test('scan keeps refund requests and cancelled refunds separate from completed r
     [{}, '購入済み'],
     ...['退款关闭','退款取消','已撤销','撤销退款','退款中','退款','申请退款'].map(refund=>[{refund,state:'返金済み'},'購入済み']),
     ...['退款成功','已退款','退款完成'].map(refund=>[{refund,state:'購入済み'},'返金済み']),
-    [{orderStatus:'订单已取消'},'キャンセル'],
-    [{refund:'撤销退款',orderStatus:'订单已取消'},'キャンセル'],
+    [{orderStatus:'订单已取消'},'返金待ち'],
+    [{refund:'撤销退款',orderStatus:'订单已取消'},'返金待ち'],
     [{state:'キャンセル',original:'撤销退款'},'購入済み'],
   ];
   const scanned = cases.map(([raw], i)=>({shop:'試験店',name:'試験商品 '+i,qty:'2',...raw}));
@@ -593,7 +593,7 @@ test('scan keeps refund requests and cancelled refunds separate from completed r
   expect(await page.locator('#drafts select').evaluateAll(nodes=>nodes.map(n=>n.value))).toEqual(cases.map(([,state])=>state));
   await page.locator('#bpkid').fill('TESTDOM123456');
   await page.locator('[data-act=bSave]').click();
-  await expect(page).toHaveURL(/#lens$/);
+  await expect(page.getByText(/件保存しました/).first()).toBeVisible();
   const saved=await refundFixture(page);
   expect(saved.purchases.filter(r=>r.state==='返金済み')).toHaveLength(3);
   expect(saved.packages[0].items).toHaveLength(9);
@@ -628,7 +628,7 @@ test('Panda excludes quantities once and allocates freight only to shippable and
   await expect(review).toContainText('合計6点 · 1点 10元');
   await review.getByRole('button',{name:'一致した荷物に反映'}).click();
   await expect(page.locator('#plist')).toContainText('中身 4点');
-  await expect(page.locator('#plist')).toContainText('返金・注文キャンセル 9点は除外');
+  await expect(page.locator('#plist')).toContainText('返金済み・返金待ち 9点は除外');
   expect((await refundFixture(page)).studio.boxExtras.TESTBOX123CN).toBe(2);
   await page.locator('.grp [data-act=boxStage][data-stage=arrived]').click();
   await expect(page.locator('.grp')).toContainText('開封済み 0点／4点');
@@ -641,7 +641,7 @@ test('Squishy File keeps its compact search and filters available while scrollin
     qty:'1',price:'30',state:'購入済み',
   }))});
   await openFelix(page,'lens');
-  await expect(page.locator('#lcount')).toHaveText('150 / 150 商品');
+  await expect(page.locator('#lcount')).toHaveText('150 / 150');
   const toolbar=page.locator('.lens-sticky');
   const fixedPaper=toolbar.locator('.paper-top');
   const initial=await fixedPaper.boundingBox();
@@ -649,7 +649,7 @@ test('Squishy File keeps its compact search and filters available while scrollin
   await expect(title).toBeVisible();
   await expect(title).toHaveCSS('font-family',/Felix Caveat/);
   const titleBox=await title.boundingBox();
-  await expect(page.locator('#nav button')).toHaveText(['ホーム','購入商品','写真','定型文','設定']);
+  await expect(page.locator('#nav button')).toHaveText(['Home','Items','Library','Edit','Notes','Setup']);
   await page.locator('#nav [data-go="home"]').click();
   await expect(page.locator('.home-shortcuts button')).toHaveText(['利益計算','海外送料','為替換算','売上・利益']);
   await page.locator('.home-shortcuts [data-go="stats"]').click();
@@ -778,6 +778,7 @@ test('Cloud Journal scoped OAuth and explicit backup', async ({page})=>{
   await page.route('https://www.googleapis.com/drive/v3/files?**',route=>route.fulfill({json:{files:[upload.file]}}));
   await page.route('https://www.googleapis.com/drive/v3/files/test-file?**',route=>route.fulfill({body:Buffer.from('bad'),contentType:'application/octet-stream'}));
   await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+  await page.locator('#drivePanel summary').filter({hasText:'保存先・Googleアカウント'}).click();await page.locator('#drivePanel summary').filter({hasText:'完全ZIPの保存'}).click();
   await page.locator('[data-act=cloudSave]').click();await expect(page.locator('#cloudStatus')).toContainText('接続し直');expect(upload.starts).toBe(0);
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
@@ -964,7 +965,7 @@ test('Cloud Journal saves in a verified folder, retains history and blocks inacc
   const upload = await mockDriveUpload(page, id);
   await page.route('https://www.googleapis.com/drive/v3/files?**', route => {
     const params = new URL(route.request().url()).searchParams;
-    if (params.get('fields') === 'nextPageToken,files(parents)') {
+    if (params.get('pageSize') === '30') {
       expect(params.get('pageSize')).toBe('30');
       return route.fulfill({json:{files:[]}});
     }
@@ -974,6 +975,7 @@ test('Cloud Journal saves in a verified folder, retains history and blocks inacc
     return route.fulfill({json:{files:[upload.file],nextPageToken:'older'}});
   });
   await openFelix(page,'setup');await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+  await page.locator('#drivePanel summary').filter({hasText:'保存先・Googleアカウント'}).click();await page.locator('#drivePanel summary').filter({hasText:'完全ZIPの保存'}).click();
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');
   await page.locator('[data-act=cloudConnect]').click();await expect(page.locator('#cloudStatus')).toContainText('接続済み');
   await page.locator('[data-act=cloudFolder]').click();await page.locator('#cloudFolderInput').fill('https://drive.google.com/drive/folders/'+id);await page.locator('#cloudFolderUse').click();
@@ -1048,7 +1050,7 @@ test('receipt recovery preserves completed cards and retries only unfinished ori
   await page.reload();
   await expect(page.locator('.draft textarea').first()).toHaveValue('ふわふわ');
   await page.click('[data-act=bSave]');
-  await expect(page).toHaveURL(/#lens$/);
+  await expect(page.getByText(/件保存しました/).first()).toBeVisible();
   const {purchases,packages}=await refundFixture(page);
   expect(purchases.map(r=>r.name)).toEqual(['A','B','C','D']);
   expect(purchases[0].source.felixSharedImage).toBeTruthy();
@@ -1098,7 +1100,7 @@ test('receipt recovery registration rolls back and rejects stale tabs',async({pa
   const before=await refundFixture(page);
   expect(before.purchases||[]).toHaveLength(0);
   expect(before.packages||[]).toHaveLength(0);
-  await page.click('[data-act=bSave]');await expect(page).toHaveURL(/#lens$/);
+  await page.click('[data-act=bSave]');await expect(page.getByText(/件保存しました/).first()).toBeVisible();
   await other.fill('#bintl','DIFFERENT');
   await expect(other.locator('[role=alert]').first()).toContainText('別の画面');
   expect((await refundFixture(page)).purchases).toHaveLength(1);
@@ -1135,6 +1137,7 @@ test('Drive remembers the local login hint and suggests a verified parent withou
   const connect=async()=>{
     await openFelix(page,'setup');
     await page.locator('.fs-details summary').filter({hasText:'Cloud Journal'}).click();
+  await page.locator('#drivePanel summary').filter({hasText:'保存先・Googleアカウント'}).click();await page.locator('#drivePanel summary').filter({hasText:'完全ZIPの保存'}).click();
     await page.locator('[data-act=cloudConnect]').click();
     await expect(page.locator('#cloudStatus')).toContainText('準備完了');
     await page.locator('[data-act=cloudConnect]').click();
@@ -1185,7 +1188,7 @@ test('Empty installation cannot export or send backups through any route', async
   await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){o.callback({access_token:'fake',expires_in:600})}}}}}}`}));
   await openFelix(page,'setup');
   const summary=name=>page.locator('.fs-details summary').filter({hasText:name});
-  await summary('Backup Journal').click();
+  await summary('Backup Journal').click();await page.getByText('圧縮・コピー・貼り付け',{exact:true}).click();
   for(const op of ['bkSave','bkZip','bkGzip','bkCopy']){
     const button=page.locator('[data-act='+op+']');
     await page.locator('#backupProtection').evaluate(el=>{el.hidden=true});
@@ -1194,6 +1197,7 @@ test('Empty installation cannot export or send backups through any route', async
     await expect(page.locator('#backupProtection')).toContainText('0件');
   }
   await summary('Backup Journal').click();await summary('Cloud Journal').click();
+  await page.locator('#drivePanel summary').filter({hasText:'保存先・Googleアカウント'}).click();await page.locator('#drivePanel summary').filter({hasText:'完全ZIPの保存'}).click();
   const connect=page.locator('[data-act=cloudConnect]');
   await connect.click();await expect(page.locator('#cloudStatus')).toContainText('準備完了');await connect.click();
   await page.locator('[data-act=cloudSave]').click();
