@@ -8,7 +8,7 @@ function checkedLibrary(v,pattern,lazy){
  });
  return {items,trash:v.trash,favorites:v.favorites,rev:crypto.randomUUID()}
 }
-function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,closeM,zOpen,go,saveFile,get,sharedWrite,lazyImageId,readSharedBlob,sharedImagePattern,d2b,V,AFTER,photoAtelier,p1Capacity,readReceiptOriginal,products,stock}){
+function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,closeM,zOpen,go,saveFile,get,sharedWrite,lazyImageId,readSharedBlob,sharedImagePattern,d2b,V,AFTER,photoAtelier,p1Capacity,readReceiptOriginal,products,stock,storedShared,refreshProducts}){
  Object.assign(ICONS,{
   album:'<rect x="5" y="6" width="16" height="15" rx="3"/><path d="M2 16V6a3 3 0 0 1 3-3h12M6 18l4-4 3 3 3-4 5 5"/><circle cx="10" cy="10.5" r="1"/>',
   note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -62,6 +62,7 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    const name=r.jp||r.name||r.shop||tabs[kind],d=day(r.date||r.updated);
    if(!rows.has(id))rows.set(id,{id,src,read,name,types:new Set(),links:new Map(),shops:new Set(),dates:new Set(),date:d,terms:[]});
    const item=rows.get(id);
+   if(kind===2)(item.sources??=[]).push({id:r.id,src,photo:r.photo,hasPhoto:!!r.photoId&&r.photoId!==id});
    item.types.add(kind);if(r.shop)item.shops.add(r.shop);
    if(d)item.dates.add(d);if(d>item.date)item.date=d;
    item.terms.push(norm([r.jp,r.name,r.shop,r.orderId,r.track,d].join(' ')));
@@ -100,7 +101,7 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
     try{
      const id=cache.get(key)||local.get(src)||await digest(await original(src));
      if(key)cache.set(key,id);else local.set(src,id);
-     add(id,src,kind,r,()=>original(src))
+     add(id,src,kind,r,()=>original(src));return id
     }catch{missing++}
    }
    // Explicit allowlist. Never scan packages, incoming parcel photos or the import inbox.
@@ -108,7 +109,7 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
     if(!root.isConnected)return;
     if(rows.size&&rows.size%25===0)$('libCount').textContent='確認中　'+rows.size+'枚';
     const rec={...r,product:true};
-    await index(rec,1,r.photo);await index(rec,2,r.source)
+    rec.photoId=await index(rec,1,r.photo);await index(rec,2,r.source)
    }
    for(const r of stock())await index(r,1,r.photo);
    for(const r of state.items)await index(r,5,r.src);
@@ -134,7 +135,7 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    find('select').textContent=select?'完了':'選択';find('sort').textContent=desc?'新しい順 ↓':'古い順 ↑';
    $('libCount').textContent='端末内　'+list.length+'枚'+(missing?' ・ 読込不可 '+missing+'枚':'');
    const eligible=tab===6?list.filter(disposable).length:0;
-   let out=tab===6?'<p>写真庫専用の写真だけ削除できます。商品写真・注文原本・作品・お気に入りは残ります。</p>'+
+   let out=tab===6?'<p>注文原本は、関連する全商品に別の写真がある場合のみ完全削除できます。商品写真・作品・お気に入りは残ります。</p>'+
     (list.length&&!q.value&&!date.value&&!studio.value?button('purgeAll','すべて完全削除（'+eligible+'枚）','class="libDanger"'+(eligible?'':' disabled')):''):'',last;
    for(const r of list){
     if(last!==r.date){
@@ -147,6 +148,10 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    }
    observer.disconnect();scroll.innerHTML=out+(list.length?'</div>':'<div class="libEmpty">'+ic('album')+'<strong>'+(tab===6?'最近削除した写真はありません':!rows.size?'まだ写真がありません':'該当する写真がありません')+'</strong>'+(tab===0&&!rows.size?'購入商品とAtelierの保存作品の写真がここに並びます。<br>'+button('add','＋ 写真を追加'):button('all','すべての写真へ'))+'</div>');
    scroll.querySelectorAll('[data-project]').forEach(im=>observer.observe(im));scroll.scrollTop=y;
+   updateTools()
+  }
+  function updateTools(){
+   if(!selected.size&&tab===6)$('libCount').textContent='端末内　'+scroll.querySelectorAll('.libTile').length+'枚'+(missing?' ・ 読込不可 '+missing+'枚':'');
    tools.hidden=!select;tools.innerHTML='<span>'+selected.size+'枚</span>'+button('save','保存')+(tab===6?button('restore','元に戻す')+button('purge','選択して完全削除','class="libDanger"'):button('edit','写真加工')+button('trash','削除'));
    tools.querySelectorAll('button').forEach(b=>b.disabled=!selected.size);
    if(tab===6&&select){
@@ -155,14 +160,18 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
     if(selected.size)$('libCount').textContent='削除可 '+n+'枚 ・ 保護 '+(selected.size-n)+'枚'
    }
   }
-  async function write(change,removed){
+  async function write(change,removed,release){
    const next=structuredClone(state);change(next);
    const old=new Set(state.trash),at=Date.now();
    next.trashAt=Object.fromEntries(next.trash.map(id=>[id,old.has(id)?state.trashAt?.[id]:at]).filter(([,v])=>Number.isSafeInteger(v)));
    next.rev=crypto.randomUUID();
-   await sharedWrite([['library44',next]],[],false,{guardKey:removed?'projectIndexV2':undefined,guard:(roots,index)=>roots.get('library44')?.rev===state.rev&&(!removed||(
-    !!state.rev&&root.isConnected&&!(index||[]).some(p=>p.hashes?.some(h=>removed.has(h)))
+   const entries=[['library44',next]];
+   if(release)entries.push(['lens',release.updated]);
+   await sharedWrite(entries,[],false,{guardKey:removed?'projectIndexV2':undefined,guard:(roots,index)=>roots.get('library44')?.rev===state.rev&&(!removed||(
+    !!state.rev&&root.isConnected&&
+    (!release||(products()===release.base&&JSON.stringify(roots.get('lens'))===JSON.stringify(storedShared(release.stored))))&&!(index||[]).some(p=>p.hashes?.some(h=>removed.has(h)))
    ))});
+   if(release)refreshProducts(release.base,release.updated);
    state=await get('library44')
   }
   async function importPhotos(files){
@@ -225,25 +234,47 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    if(!r||!hidden(r.id))return '確認不可';
    if(fav(r.id))return 'お気に入り';
    if(r.types.has(1))return '商品写真';
-   if(r.types.has(2))return '注文原本';
    if(r.types.has(3))return '作品';
+   if(r.types.has(2))return r.sources?.every(p=>p.hasPhoto)?'':'注文原本を保護';
    if(r.types.size!==1||!r.types.has(5)||!state.items.some(x=>x.id===r.id&&x.src===r.src))return '確認不可';
    return ''
   }
   function disposable(r){return !protectedBy(r)}
   async function purge(list){
    if(tab!==6||!list.length)return;
-   const ids=new Set();
+   const ids=new Set(),linked=new Map(),base=products(),verified=new Set();
+   const stored=list.some(r=>disposable(r)&&r.sources)?await get('lens'):null;
+   let originals=0;
    for(const r of list.filter(disposable)){
-    try{if(await digest(await r.read())===r.id)ids.add(r.id)}catch{}
+    try{
+     if(await digest(await r.read())!==r.id)continue;
+     if(r.sources){
+      const sources=new Set(r.sources.map(p=>p.src));
+      const matches=stored.filter(p=>sources.has(p.source));
+      if(matches.length!==r.sources.length||matches.some(p=>!p.photo||!r.sources.some(x=>x.id===p.id&&x.src===p.source&&x.photo===p.photo)))continue;
+      for(const p of matches){
+       if(verified.has(p.photo))continue;
+       const blob=await original(p.photo);
+       if(!blob?.size||await digest(blob)===r.id)throw Error();
+       const url=URL.createObjectURL(blob);
+       try{const img=new Image();img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
+       verified.add(p.photo)
+      }
+      for(const p of matches)linked.set(p,p.source);
+      originals++
+     }
+     ids.add(r.id)
+    }catch{}
    }
-   if(!ids.size)return toast('商品写真・注文原本・作品・お気に入りは保護しています');
+   if(!ids.size)return toast('削除できる写真がありません。商品写真や原本の使用先を確認してね');
    const kept=list.length-ids.size;
-   if(!await ask('写真庫専用の'+ids.size+'枚を完全に削除しますか？ 元に戻せません。'+(kept?' 保護対象の'+kept+'枚は残ります。':''),'完全削除する')||!root.isConnected)return;
+   const notice=originals?' 注文原本'+originals+'枚は、関連する商品'+linked.size+'件の原本欄からも消えます。商品写真と記録は残ります。':'';
+   if(!root.isConnected||!await ask(ids.size+'枚を完全に削除しますか？'+notice+' 元に戻せません。'+(kept?' 保護対象の'+kept+'枚は残ります。':''),'完全削除する')||!root.isConnected)return;
+   const release=linked.size?{base,stored,updated:stored.map(p=>linked.has(p)?{...p,source:''}:p)}:null;
    await write(s=>{
     s.items=s.items.filter(x=>!ids.has(x.id));
     s.trash=s.trash.filter(h=>!ids.has(h))
-   },ids);
+   },ids,release);
    for(const h of ids){
     rows.delete(h);
     if(urls.has(h)){URL.revokeObjectURL(urls.get(h));urls.delete(h)}
@@ -298,6 +329,78 @@ function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,clos
    press=null
   }
   const tileOf=e=>e.target.closest('.libTile [data-lib="view"]');
+  let sweep=null,frame=0,suppress=false;
+  function finishSweep(cancel=false){
+   cancelAnimationFrame(frame);frame=0;
+   const s=sweep;sweep=null;
+   if(!s?.active)return;
+   suppress=true;
+   if(cancel&&s.first.isConnected){
+    selected.clear();s.before.forEach(id=>selected.add(id));render()
+   }
+  }
+  function startSweep(e,p){
+   suppress=false;
+   const first=tileOf(e);
+   if(!select||busy||!ready||!first)return;
+   sweep={first,x:p.clientX,y:p.clientY}
+  }
+  function paintSweep(s,end){
+   if(end<0||end===s.end&&s.painted)return;s.painted=true;
+   const low=Math.min(s.start,end,s.end),high=Math.max(s.start,end,s.end);
+   s.end=end;
+   for(let i=low;i<=high;i++){
+    const tile=s.tiles[i],id=tile.dataset.id;
+    const on=i>=Math.min(s.start,end)&&i<=Math.max(s.start,end)?s.add:s.before.has(id);
+    if(selected.has(id)===on)continue;
+    if(on)selected.add(id);else selected.delete(id);
+    tile.setAttribute('aria-pressed',String(on));tile.querySelector('b').textContent=on?'✓':''
+   }
+   updateTools()
+  }
+  function sweepFrame(){
+   frame=0;
+   const s=sweep;
+   if(!s?.active||!s.first.isConnected||!select||busy)return finishSweep();
+   const b=scroll.getBoundingClientRect(),edge=Math.min(44,b.height/5);
+   const speed=Math.min(14,Math.max(-14,(Math.min(0,s.py-b.top-edge)+Math.max(0,s.py-b.bottom+edge))/4));
+   const prev=scroll.scrollTop;
+   if(speed)scroll.scrollTop+=speed;
+   const t=document.elementFromPoint(Math.max(b.left+1,Math.min(b.right-1,s.px)),Math.max(b.top+2,Math.min(b.bottom-2,s.py)))?.closest('.libTile');
+   if(t)paintSweep(s,s.tiles.indexOf(t.querySelector('[data-lib="view"]')));
+   else if(speed&&scroll.scrollTop===prev&&(s.py<=b.top||s.py>=b.bottom))paintSweep(s,speed<0?0:s.tiles.length-1);
+   if(scroll.scrollTop!==prev)frame=requestAnimationFrame(sweepFrame)
+  }
+  function moveSweep(e,p){
+   const s=sweep;if(!s)return;
+   if(!s.first.isConnected||busy||!select)return finishSweep();
+   if(!s.active){
+    const dx=Math.abs(p.clientX-s.x),dy=Math.abs(p.clientY-s.y);
+    if(Math.max(dx,dy)<6)return;
+    if(dy>=dx||!e.cancelable)return finishSweep();
+    s.tiles=Array.from(scroll.querySelectorAll('[data-lib="view"]'));
+    s.start=s.tiles.indexOf(s.first);s.end=s.start;
+    s.before=new Set(selected);s.active=true;s.add=!selected.has(s.first.dataset.id);
+    paintSweep(s,s.start)
+   }
+   if(e.cancelable)e.preventDefault();
+   s.px=p.clientX;s.py=p.clientY;
+   if(frame)cancelAnimationFrame(frame);sweepFrame()
+  }
+  scroll.addEventListener('touchstart',e=>{
+   if(e.touches.length===1)startSweep(e,e.touches[0]);else finishSweep(true)
+  },{passive:true});
+  scroll.addEventListener('touchmove',e=>{if(e.touches.length===1)moveSweep(e,e.touches[0])},{passive:false});
+  scroll.addEventListener('touchend',()=>finishSweep());
+  scroll.addEventListener('touchcancel',()=>finishSweep(true));
+  scroll.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='mouse'&&e.button===0){startSweep(e,e);if(sweep)sweep.first.setPointerCapture(e.pointerId)}
+  });
+  scroll.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&e.buttons===1)moveSweep(e,e)});
+  scroll.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')finishSweep(true)});
+  scroll.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')finishSweep()});
+  scroll.addEventListener('dragstart',e=>{if(select)e.preventDefault()});
+  scroll.addEventListener('click',e=>{if(suppress&&e.detail){suppress=false;e.preventDefault();e.stopImmediatePropagation()}},true);
   root.addEventListener('pointerdown',e=>{
    cancelPress();blocked=null;
    const tile=tileOf(e);

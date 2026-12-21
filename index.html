@@ -29,6 +29,7 @@ small,.mute{color:var(--mute);font-size:13px}p{margin:6px 0}.pre{white-space:pre
 button,.pick{font:inherit;color:inherit;border:0;border-radius:14px;background:var(--pink);padding:10px 14px;min-height:44px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
 button.pri{background:var(--berry);color:#fff}button.ghost{background:#fff;border:1px solid var(--line)}button.wide,.pick.wide{width:100%}button:disabled{opacity:.45;cursor:default}button:active:not(:disabled){transform:scale(.98)}
 :focus-visible{outline:3px solid #e8a2b7;outline-offset:2px}
+#lib :is(#libQ,#libStudio,#libDay):focus{outline:none;box-shadow:none}#lib .libSearch label:focus-within,#lib #libFilter :focus{border-color:#a38872}@media(forced-colors:active){#lib :is(#libQ,#libStudio,#libDay):focus{outline:2px solid Highlight}}
 label{display:block;font-size:14px;font-weight:700;margin:12px 0 4px}label.inl{display:flex;align-items:center;gap:8px;margin:8px 0}
 input,select,textarea{width:100%;font-size:16px;font-family:inherit;color:inherit;background:#fff;border:1px solid #ead0d6;border-radius:12px;padding:11px;min-height:44px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--berry)}input[type=range]{padding:0;border:0;background:none;accent-color:var(--berry)}input[type=color]{padding:3px;height:44px;width:56px;flex:none}
@@ -1035,7 +1036,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 </style>
 
 <link rel="stylesheet" href="library.css?v=1797858001">
-<script src="library.js?v=1797871101"></script>
+<script src="library.js?v=1797872501"></script>
 <script src="photo-frames.js?v=1797858001"></script>
 <script src="storage.js?v=1797869901"></script>
 <script src="backup-zip.js?v=1797858001"></script>
@@ -4184,7 +4185,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797871101';
+const BUILD='1797872501';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
@@ -4212,7 +4213,7 @@ const {
   buildVersion:()=>BUILD, RATIOS:photoAtelier.RATIOS, PD:photoAtelier.PD, PhotoFrames, stampSets:photoAtelier.stampSets, presetShape:photoAtelier.presetShape, projectShape:photoAtelier.projectShape
 });
 Object.assign(ACT, backupActions);
-installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,closeM,zOpen,go,saveFile,get,sharedWrite,lazyImageId,readSharedBlob,sharedImagePattern,d2b,V,AFTER,photoAtelier,p1Capacity,readReceiptOriginal,products:()=>L,stock:()=>S.items});
+installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,closeM,zOpen,go,saveFile,get,sharedWrite,lazyImageId,readSharedBlob,sharedImagePattern,d2b,V,AFTER,photoAtelier,p1Capacity,readReceiptOriginal,products:()=>L,stock:()=>S.items,storedShared,refreshProducts:(base,updated)=>{if(L===base)L=updated.map(clean)}});
 startLazyImages();
 // Never start a second, empty session when the primary database is unavailable.
 function storageEvents(){
