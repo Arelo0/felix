@@ -316,6 +316,16 @@ function createFelixStorage(device) {
        if(affectsBackup||captured.some(([k])=>k==='driveReceipt1'))window.dispatchEvent(new Event('felix-backup-state'));
      };tx.onabort=tx.onerror=()=>reject(tx.error||Error('shared write'));
      if(affectsBackup)kv.put(crypto.randomUUID(),'driveRevision1');
+     // Keep the first local change time in the same transaction as the revision.
+     const receipt=packed.find(([key])=>key==='driveReceipt1');
+     if(affectsBackup||receipt||options.initDriveClock){
+      const revision=kv.get('driveRevision1'),last=kv.get('driveReceipt1'),clock=kv.get('driveDirtySince1');
+      clock.onsuccess=()=>{
+       const rev=revision.result||'initial',saved=receipt?receipt[1]:last.result,now=Date.now();
+       if(saved?.revision===rev||(!saved&&rev==='initial'))kv.delete('driveDirtySince1');
+       else if(!Number.isFinite(clock.result)||clock.result<=0||clock.result>now)kv.put(now,'driveDirtySince1');
+      };
+     }
      const changed=packed.some(([k])=>sharedRoots.has(k));
      // The draft and roots are checked under the same lock as registration.
      const guardRead=options.guardKey?kv.get(options.guardKey):null;

@@ -1016,34 +1016,46 @@ function createFelixBackup({
       return (moved?moved+'件をゴミ箱に移しました。':'')+'履歴の整理を停止しました。次回の保存後に再試行します。'
     }
   }
-  let badgeSeq=0;
+  let badgeSeq=0,badgeTimer;
   const driveRevision=()=>get('driveRevision1').then(v=>v||'initial').catch(()=>null);
   async function rememberDrive(revision,at){
     if(!revision||!hasDatabase())return;
     try{await put('driveReceipt1',{revision,at})}catch{}
   }
   async function paintBackupBadge(){
+    clearTimeout(badgeTimer);
     const node=$('homeBackup');
     if(!node)return;
     const seq=++badgeSeq;
-    let state='unknown',label='保存を確認';
+    let state='unknown',label='保存を確認',next=0,urgent=false;
     try{
-      const [rev,last,previous]=await Promise.all([driveRevision(),get('driveReceipt1'),get('cloudBackupLastV1')]);
+      const [rev,last,previous,first]=await Promise.all([driveRevision(),get('driveReceipt1'),get('cloudBackupLastV1'),get('driveDirtySince1')]);
       const at=Date.parse(last?.at||previous);
       if(rev&&hasDatabase()){
         if(last?.revision===rev&&Number.isFinite(at)){
-          const days=Math.floor((Date.now()-at)/86400000);
-          if(days>=3){state='due';label='保存から'+days+'日'}
-          else{state='ok';label='保存済み'}
+          state='ok';label='保存済み';
         }else if(last||rev!=='initial'){
-          state='dirty';label='未保存';
+          const now=Date.now();
+          let since=first;
+          if(!Number.isFinite(since)||since<=0||since>now){
+            // Older builds recorded revisions without a timestamp. Start at first observation.
+            await sharedWrite([],[],false,{initDriveClock:true});
+            since=await get('driveDirtySince1');
+            if(!Number.isFinite(since)||since<=0||since>Date.now())return;
+          }
+          const age=now-since;
+          if(age<dayMs){state='updated';label='更新あり';next=since+dayMs}
+          else if(age<3*dayMs){state='dirty';label='未保存';next=since+3*dayMs}
+          else{state='dirty';label='(˘•̥⧿•̥˘ )';urgent=true}
         }else if(!previous)label='初回の保存';
       }
     }catch{}
     if(seq!==badgeSeq||!node.isConnected)return;
+    if(next)badgeTimer=setTimeout(paintBackupBadge,Math.max(1,next-Date.now()));
     node.dataset.state=state;
+    node.dataset.urgent=String(urgent);
     node.querySelector('span').textContent=label;
-    node.setAttribute('aria-label','Google Drive・'+label+'・'+node.querySelector('small').textContent+'。スマート保存を開く');
+    node.setAttribute('aria-label','Google Drive・'+(urgent?'要保存':label)+'・'+node.querySelector('small').textContent+'。スマート保存を開く');
   }
   window.addEventListener('felix-backup-state',paintBackupBadge);
   window.addEventListener('focus',paintBackupBadge);

@@ -1332,3 +1332,42 @@ test('Orders use Items registration order even for backdated and grouped purchas
  await expect(cards).toHaveText([/Newest/,/Second/,/Oldest/]);
  expect((await refundFixture(page)).purchases).toEqual(lens);
 });
+
+test('Drive badge counts from first change and resets only for a matching receipt',async({page})=>{
+  const badge=page.locator('#homeBackup'),label=badge.locator('span');
+  const start=Date.now(),day=86400000;
+  const at=async delta=>{
+    await page.clock.setFixedTime(new Date(start+delta));
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  };
+  await expect(badge).toBeVisible();
+  await at(0);
+  await page.evaluate(async()=>{
+    const device={};
+    const storage=createFelixStorage(device);
+    device.idb=await storage.openDB();
+    window.testStore=storage;
+    window.testReceipt=async()=>storage.put('driveReceipt1',{revision:await storage.get('driveRevision1'),at:new Date().toISOString()});
+    await storage.put('gloss',[]);
+    await window.testReceipt();
+  });
+  await expect(label).toHaveText('保存済み');
+  await page.evaluate(()=>window.testStore.put('pkgs',[]));
+  await expect(label).toHaveText('更新あり');
+  await at(day-1);
+  await page.evaluate(()=>window.testStore.put('gloss',[]));
+  expect(await page.evaluate(()=>window.testStore.get('driveDirtySince1'))).toBe(start);
+  await at(day);
+  await expect(label).toHaveText('未保存');
+  await at(3*day-1);
+  await expect(label).toHaveText('未保存');
+  await at(3*day);
+  await expect(label).toHaveText('(˘•̥⧿•̥˘ )');
+  await expect(badge).toHaveAccessibleName(/要保存/);
+  await page.evaluate(()=>window.testReceipt());
+  await expect(label).toHaveText('保存済み');
+  await at(7*day);
+  await expect(label).toHaveText('保存済み');
+  await page.evaluate(()=>window.testStore.put('gloss',[]));
+  await expect(label).toHaveText('更新あり');
+});
