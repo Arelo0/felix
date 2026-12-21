@@ -981,18 +981,39 @@ function createFelixBackup({
     const due=!latestFull||!(Date.now()-Date.parse(latestFull.createdTime)<30*dayMs)||!await smartVerified(latestFull,latestFull.appProperties.digest);
     return {last,prior,packs,reuse,missing,groups,due,same:prior?.fingerprint===now.fingerprint&&!missing.length&&prior.packs.every(p=>p.images.every(h=>reuse.get(h)?.id===p.id))}
   }
-  async function smartCleanup(dirs){
-    // Only independently replaceable files from this feature. Packs are shared.
-    for(const [parent,kind,keep] of [[dirs.records,'record',10],[dirs.full,'complete',3]]){
-      const files=await smartList(parent,kind);
-      if(files.length<=keep)continue;
-      for(const f of files.slice(0,keep))smartError(await smartVerified(f,f.appProperties.digest));
-      for(const f of files.slice(keep)){
-        if(!(Date.now()-Date.parse(f.createdTime)>30*dayMs))continue;
-        const item=await smartMeta(f.id);
-        smartError(item.parents?.includes(parent)&&smartKind(item)===kind&&item.appProperties.felixBackup==='1'&&await smartVerified(item,f.appProperties.digest));
-        await cloudFetch(smartUrl(item.id)+'?fields=id,trashed',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})
+  // Use Drive's publication time for both age checks and the per-folder schedule.
+  async function weeklyCleanup(dirs,published){
+    let moved=0;
+    try{
+      if(!hasDatabase()||await get('smartWeeklyOff1')===true)return '';
+      const key='smartWeekly1:'+dirs.root,at=Date.parse(published.createdTime),week=7*dayMs;
+      const last=await get(key);
+      smartError(Number.isFinite(at));
+      if(Number.isFinite(last)&&at-last<week)return '';
+      const candidates=[];
+      for(const [parent,kind,keep] of [[dirs.records,'record',10],[dirs.full,'complete',3]]){
+        const files=await smartList(parent,kind);
+        const belongs=f=>validId(f.id)&&!f.trashed&&f.parents?.length===1&&f.parents[0]===parent&&smartKind(f)===kind&&f.appProperties.felixBackup==='1'&&f.appProperties.base===dirs.parent&&Number.isFinite(Date.parse(f.createdTime));
+        smartError(files.length&&files.every(belongs)&&new Set(files.map(f=>f.id)).size===files.length);
+        files.sort((a,b)=>Date.parse(b.createdTime)-Date.parse(a.createdTime));
+        if(kind==='record')smartError(files[0].id===published.id);
+        for(const f of files.slice(0,keep))smartError(await smartVerified(f,f.appProperties.digest));
+        for(const f of files.slice(keep)){
+          if(at-Date.parse(f.createdTime)>week)candidates.push({f,belongs})
+        }
       }
+      if(candidates.length)cloudStatus('保存完了 ♡ 古い履歴を整理中…');
+      for(const {f,belongs} of candidates){
+        const item=await smartMeta(f.id);
+        smartError(item.id===f.id&&belongs(item)&&item.createdTime===f.createdTime&&await smartVerified(item,f.appProperties.digest));
+        const result=await(await cloudFetch(smartUrl(item.id)+'?fields=id,trashed',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})).json();
+        smartError(result.id===item.id&&result.trashed===true);
+        moved++
+      }
+      await put(key,at);
+      return moved?'🧹 古い履歴'+moved+'件をゴミ箱に移しました':'🧹 今週の整理対象はありません'
+    }catch{
+      return (moved?moved+'件をゴミ箱に移しました。':'')+'履歴の整理を停止しました。次回の保存後に再試行します。'
     }
   }
   let badgeSeq=0;
@@ -1032,8 +1053,6 @@ function createFelixBackup({
     cloudStatus(text)
   }
   async function smartRun(write){
-    const tidy=write&&$('smartTidy')?.checked;
-    if(tidy)$('smartTidy').checked=false;
     if($('smartNote'))$('smartNote').textContent='確認中… 画面を開いたままにしてください。';
     cloudStatus('端末の記録を確認中…');
     // Capture before exporting so a later edit cannot be marked as saved.
@@ -1055,7 +1074,7 @@ function createFelixBackup({
       await publishSmart(complete,'complete');sent+=zip.size
     }
     if(same&&!due){
-      return smartMessage(summary+'。変更がないため送信を省きました ♡'+(tidy?' 履歴の整理も行っていません。':''))
+      return smartMessage(summary+'。変更がないため送信を省きました ♡')
     }
     const cache=new Map(packs.map(p=>[p.sha256Checksum||p.appProperties.digest,p]));
     const hintKey='smartPacks1:'+dirs.media;
@@ -1095,8 +1114,7 @@ function createFelixBackup({
     await put('cloudBackupLastV1',at).catch(()=>{});
     if($('cloudLast'))$('cloudLast').textContent='前回のクラウド保存：'+new Date(at).toLocaleString('ja-JP');
     clearCloudHistory();
-    let note='';
-    if(tidy)try{await smartCleanup(dirs)}catch{note=' 履歴の整理は途中で停止しました。'}
+    const note=await weeklyCleanup(dirs,published);
     smartMessage([
       '保存完了 ♡',
       '商品'+now.data.lens.length+'件・荷物'+now.data.pkgs.length+'件',
