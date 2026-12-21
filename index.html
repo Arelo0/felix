@@ -953,7 +953,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <link rel="stylesheet" href="library.css?v=1797858001">
 <script src="library.js?v=1797858001"></script>
 <script src="photo-frames.js?v=1797858001"></script>
-<script src="storage.js?v=1797858001"></script>
+<script src="storage.js?v=1797858003"></script>
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797858002"></script>
 <script src="calculations.js?v=1797858001"></script>
@@ -1889,6 +1889,49 @@ function orderDeliveryStatus(r,k,info){
  if(k&&!k.autoTrack&&Number(k.kg)>0&&!state)return '入庫済み';
  return '配送状況未確認'
 }
+// Keep the scan links intact for repeat imports. Only the order view is filtered.
+function orderViewRows(hidden=false){
+ const ids=new Set(p1Prefs.hiddenOrders);
+ return L.filter(r=>ids.has(r.id)===hidden)
+}
+function orderViewButtons(rows,restore=false){
+ const groups=new Map();
+ for(const r of rows){
+  const key=r.orderId?'order:'+r.orderId:'row:'+r.id;
+  if(!groups.has(key))groups.set(key,r)
+ }
+ return [...groups.values()].map(r=>{
+  const label=[restore?r.shop:'',r.name||r.jp||r.original||'商品',r.orderId?'…'+r.orderId.slice(-4):r.date].filter(Boolean).join(' ・ ');
+  return '<div style="text-align:right;margin:8px 0;overflow-wrap:anywhere">'+
+   (restore||groups.size>1?'<small>'+esc(label)+'</small> ':'')+
+   '<button type="button" class="ghost" style="min-height:40px;font-size:14px" data-act="'+(restore?'returnOrder':'hideOrder')+'" data-id="'+esc(r.id)+'">'+(restore?'一覧に戻す':'一覧から削除')+'</button></div>'
+ }).join('')
+}
+function removedOrders(){
+ const rows=orderViewRows(true);
+ return rows.length?'<details class="removedOrders" style="padding:12px" id="removedOrders"><summary>一覧から削除した注文</summary>'+orderViewButtons(rows,true)+'</details>':''
+}
+async function saveOrderPrefs(next){
+ const previous=p1Prefs;
+ if(idb)await sharedWrite([['p1Prefs',next]],[],false,{guardKey:'p1Prefs',guard:(_,v)=>JSON.stringify(p1Settings(v))===JSON.stringify(previous)});
+ else await put('p1Prefs',next);
+ p1Prefs=next
+}
+async function changeOrderView(id,restore){
+ const rows=orderViewRows(restore),r=rows.find(x=>x.id===id);
+ if(!r)return;
+ const members=orderMembers(r,rows);
+ const label=[r.shop,r.orderId?'注文 …'+r.orderId.slice(-4):r.date,r.name||r.jp||r.original].filter(Boolean).join(' ・ ');
+ if(!restore&&!await ask(label+'（'+members.length+'明細）を注文一覧から削除しますか？\n購入商品・写真・Panda Express・照合履歴は残ります。注文一覧の下から戻せます。','一覧から削除'))return;
+ const hidden=new Set(p1Prefs.hiddenOrders);
+ for(const x of members)if(restore)hidden.delete(x.id);else hidden.add(x.id);
+ try{await saveOrderPrefs({...p1Prefs,hiddenOrders:L.filter(x=>hidden.has(x.id)).map(x=>x.id)})}
+ catch{return toast('保存できませんでした。再読み込みして確認してください')}
+ if(cur==='orders'){offset27=0;show('orders')}
+ toast(restore?'注文を一覧に戻しました':'注文一覧から削除しました')
+}
+ACT.hideOrder=id=>changeOrderView(id,false);
+ACT.returnOrder=id=>changeOrderView(id,true);
 function packetFeed(data,db,products,packages,stages){
  feed27=null;
  const groups=scannedPackets(data,db,products,packages);
@@ -1973,7 +2016,7 @@ function packetFeed(data,db,products,packages,stages){
    <span class="joinPhotos feedStrip">${pics.slice(0,5).map((r,i)=>'<span class="p1shot">'+photo(r)+p1Mark(r)+(i===4&&pics.length>5?'<span class="p1more">＋'+(pics.length-5)+'</span>':'')+'</span>').join('')}</span>
    <span class="feedBottom"><span class="feedTotals">${g.no&&members.length>1?'<span>同梱</span>':''}<b>${feedPieces(members,amount.pieces)}</b>${amount.missing?'金額要確認':p1Yuan(amount.cents)}</span>
    <span class="feedNo">${esc(members[0].date||'')}</span><span class="feedToggle">明細</span></span></summary>
-   <div class="feedLines">${p1Receipt(amount)}${manualLines(members)}</div></details>`
+   <div class="feedLines">${p1Receipt(amount)}${manualLines(members)}${orderViewButtons(members)}</div></details>`
   }
   const {no,k,info}=g,orders=[...g.orders.values()];
   const items=orders.flatMap(o=>o.rows).concat((g.extra||[]).map(r=>({r,reason:['返金済み','返金待ち','キャンセル'].includes(r.state)?r.state:''})));
@@ -2005,7 +2048,7 @@ function packetFeed(data,db,products,packages,stages){
    <div class="feedLines">${p1Receipt(amount)}${g.excluded?'<small>返金済み・返金待ち '+g.excluded+'点は合計から除外</small>':''}
     ${orders.map(o=>`<div class="feedOrder">注文 …${esc(o.id.slice(-4))}　${o.n}点${!one?"　"+p1Yuan(p1Amount(o.rows.map(x=>x.r),db).cents):""}${!one&&!intl&&!delivered?p1Packet(o.id,no,true):''}</div>${p1Packet(o.id,no,false)}`+
      o.rows.map(({r,reason,qty,adj,i})=>`<button class="stageItem" data-act="feedDetail" data-id="${esc(r.id)}"><span class="stagePhoto">${photo(r)}${p1Mark(r,adj)}</span><span class="notr" translate="no">${esc(r.original?.trim()||r.name||r.jp)}<small>${esc(adj?p1Note(adj):reason||r.texture||r.textureJP||'')}</small></span><b>×${qty}</b></button>${orderTools(r,`<button class="p1edit" data-act="p1Edit" data-id="${o.id}:${i}">返金を管理</button>`)}${p1PendingButtons(o.id,i,r,adj)}`).join('')).join('')}
-    ${manualLines(g.extra||[])}
+    ${manualLines(g.extra||[])}${orderViewButtons(items.map(x=>x.r))}
    </div></details>`
  };
  // The archive is a projection of Panda's live checks, never another copy.
@@ -2206,7 +2249,7 @@ ACT.stageOpen=id=>{
  const tabs=document.querySelectorAll('.receivePage [aria-controls="stagePanel"]');
  for(const t of tabs)t.setAttribute('aria-expanded',String(open&&t.dataset.id===id));
  panel.hidden=!open;panel.dataset.current=open?id:'';
- panel.innerHTML=open?stageContents(id,directStages(FelixImport.inspect(inbox,G),inbox,L,PK)[id]):'';
+ panel.innerHTML=open?stageContents(id,directStages(FelixImport.inspect(inbox,G),inbox,orderViewRows(),PK)[id]):'';
  if(!open)Array.from(tabs).find(t=>t.dataset.id===id)?.focus({preventScroll:true});
  const bar=document.querySelector('.directTabs');
  if(bar.getBoundingClientRect().top<0||open&&panel.getBoundingClientRect().top>window.innerHeight*.65)bar.scrollIntoView({block:'start'})
@@ -2230,6 +2273,7 @@ const p1Defaults={wait:30,route:7,refund:7};
 let p1Prefs={...p1Defaults,start:today()},p1Query='',p1Mode='',p1Sort='new';
 function p1Settings(value){
  const p={...p1Defaults,start:/^\d{4}-\d\d-\d\d$/.test(value?.start)?value.start:today()};
+ p.hiddenOrders=Array.isArray(value?.hiddenOrders)?[...new Set(value.hiddenOrders.filter(id=>typeof id==='string'&&id))]:[];
  for(const k of Object.keys(p1Defaults))if(Number.isInteger(value?.[k])&&value[k]>=0&&value[k]<=3650)p[k]=value[k];
  return p
 }
@@ -2360,7 +2404,7 @@ function p1Mount(){
  if(!$('p1Limits'))return;
  $('p1Limits').onsubmit=async e=>{
   e.preventDefault();const form=e.currentTarget,next={...p1Prefs,...Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]))};
-  try{await put('p1Prefs',next);p1Prefs=next;if(cur==='orders'){show('orders');$('p1Extras').open=true;document.querySelector('.p1tools').open=true;$('p1Limits').scrollIntoView({block:'nearest'})}toast('日数を保存しました')}catch{toast('日数を保存できませんでした')}
+  try{await saveOrderPrefs(next);if(cur==='orders'){show('orders');$('p1Extras').open=true;document.querySelector('.p1tools').open=true;$('p1Limits').scrollIntoView({block:'nearest'})}toast('日数を保存しました')}catch{toast('日数を保存できませんでした')}
  };
 }
 function mountScanTools(){
@@ -2559,14 +2603,15 @@ V.bridge=()=>{
 };
 
 V.orders=()=>{
- const data=FelixImport.inspect(inbox,G),stages=directStages(data,inbox,L,PK);
+ const data=FelixImport.inspect(inbox,G),visible=orderViewRows(),stages=directStages(data,inbox,visible,PK);
  return `<article class="receivePage paper-chapter purchasePaper floralHeader"><div class="paper-body"><div class="paper-top"></div>
  <header class="paper-head"><h1 class="paper-title-text" lang="en">Squishy File</h1>
  <button class="scanShortcut" data-go="bridge" aria-label="Felix Lensでスキャン">${ic('scan')}</button></header>
  ${purchaseTabs('orders')}
  <div role="status" class="p1Low" id="p1Low" hidden></div>
  ${directTabs(stages)}
- ${packetFeed(data,inbox,L,PK,stages)}
+ ${packetFeed(data,inbox,visible,PK,stages)}
+ ${removedOrders()}
  <details id="p1Extras"><summary>照合・経過日数の設定</summary>
  <details class="receiveHistory"><summary>照合履歴<small>注文 ${inbox.o.length}件　配送 ${inbox.s.length}件　入庫履歴 ${inbox.w.length}件</small></summary>`+
  '</details>'+
@@ -3530,7 +3575,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797858002';
+const BUILD='1797858003';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

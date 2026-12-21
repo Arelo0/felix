@@ -342,7 +342,11 @@ function createFelixStorage(device) {
        }
       }catch{tx.abort()}
      };
-     if(!changed){commit(new Map());if(restored.size)dropThumbs(kv,[...restored]);return}
+     if(!changed){
+      const save=()=>{commit(new Map());if(restored.size)dropThumbs(kv,[...restored])};
+      if(guardRead)guardRead.onsuccess=save;else save();
+      return
+     }
      const roots=[...sharedRoots],old=new Map();let pending=roots.length;
      for(const key of roots){const req=kv.get(key);req.onsuccess=()=>{old.set(key,req.result);if(!--pending)commit(old)}}
     });
