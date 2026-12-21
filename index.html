@@ -416,7 +416,7 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .receivePage header .paper-title-text{margin-bottom:4px}
 .receivePage header>span{position:absolute;top:12px;left:0;font-size:11px;border:1px solid #e4c5ae;border-radius:18px;padding:2px 7px;background:#fff9edba}
 .receiveArt{display:flex;position:relative;align-items:center;justify-content:center;flex-direction:column;aspect-ratio:862/266;min-height:90px;margin:0 -4%;padding-top:5%;background:url(home-art/scan.webp) center/100% 100% no-repeat;color:#874457;font-size:clamp(15px,4vw,19px)}
-/* Feather only the paper around the ornament, keeping the paste target intact. */
+/* Feather only the paper around the ornament, keeping the Direct button intact. */
 .receivePage .receiveArt{background:none;isolation:isolate}
 .receivePage .receiveArt::before{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
@@ -438,9 +438,9 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .receivePage .scanPair a[data-scan-site="zt"]::before{width:20px;background:url(home-art/zt-official.png) left center/327.5% auto no-repeat}
 .receiveArt small,.receiveNote{font-size:12px;color:#805c55}
 .receiveNote{display:block;text-align:center;margin:4px 0 14px}
-#directPaste{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;resize:none;font-size:16px;color:transparent;caret-color:#97485f}
-#directPaste:focus,#directPaste:focus-visible{outline:none;box-shadow:none}
-.receiveArt:focus-within strong{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#995a48}
+#directPaste{display:block;width:100%;margin:6px 0;padding:12px;border:1px solid #daa8b7;border-radius:14px;background:#fff0f4;font-size:16px;color:transparent;caret-color:#97485f;resize:none}
+#directPaste[hidden]{display:none}
+#directPaste::placeholder{color:#874457;text-align:center}
 @media(forced-colors:active){#directPaste:focus-visible{outline:2px solid Highlight}}
 #directState:not(:empty){padding:12px;border-radius:13px;background:#fff9efbc;font-size:15px}
 .receiveNav{display:flex;align-items:center;justify-content:space-evenly}
@@ -715,9 +715,9 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .listQty input{width:68px}
 </style><style>.p1Compare{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:tabular-nums}.p1Compare td{text-align:right;padding:6px 3px;border-bottom:1px dashed #ebd2c9;overflow-wrap:anywhere}.p1Compare td:first-child{text-align:left}.p1Compare td:last-child{background:#fff0f4;color:#844358;font-weight:bold}.p1Compare tr:first-child{background:#fbeced;font-weight:bold}#mbox [data-plan]{margin-block:6px}#p1Undo[hidden]{display:none}</style><style>
 .purchasePaper:has(#lcards) .lens-sticky .lens-filters{display:block}
-.purchasePaper button.directImport{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:7px;width:fit-content;max-width:100%;min-height:38px;margin:2px auto 6px;padding:6px 18px;border-radius:20px;border:1px solid #e4b9be;background:#fbe5e5;color:#804355;font-size:14px;font-weight:600;line-height:1.3;box-shadow:0 1px 2px #99504a12}
-.purchasePaper button.directImport:active{background:#f4cfd8}
-.purchasePaper button.directImport svg{width:17px;height:17px}
+#directBox button.directImport{width:108%;margin:0 -4%;padding:5% 0 0;border:0;box-shadow:none;background:none;cursor:pointer;touch-action:manipulation;color:#874457;font-size:clamp(15px,4vw,19px)}
+#directBox button.directImport:active{opacity:.8}
+#directBox:has(#shippingReview:not([hidden])) button.directImport{display:none}
 .purchasePaper .orderShortcut{flex:none;min-height:34px;width:auto;margin:0;padding:0 9px;border-radius:9px;border:1px solid #e4c4b5;background:#fff8eb;color:#785750;font-size:12px;font-weight:600;box-shadow:none}
 .purchasePaper .lens-filter-menu .lens-filter-pair{z-index:6;max-height:55dvh;overflow:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
 .statusGroup,.lens-filter-menu .p1Views{grid-column:1/-1}
@@ -1354,9 +1354,6 @@ ACT.archiveView=id=>{archivedOnly=id==='past';offset27=0;p1FilterFeed()};
 function purchaseRows(records,state=''){
  const excluded=['返金済み','返金待ち','返品済み'];
  return excluded.includes(state)?records.filter(r=>r.state===state):records.filter(r=>!excluded.includes(r.state))
-}
-function directImportButton(){
- return '<button type="button" class="directImport" data-act="directScan">'+ic('scan')+'<span>Directから取り込む</span></button>'
 }
 function purchaseTabs(page){
  return '<div class="p1Views" role="group" aria-label="購入商品の表示">'+[['lens','商品一覧'],['orders','注文一覧']].map(([id,label])=>
@@ -2589,11 +2586,10 @@ V.bridge=()=>{
  ${scanDictionaries()}
  <section id="directBox">
  <div role="status" class="p1Low" id="p1Low" hidden></div>
+ <button type="button" class="receiveArt directImport" data-act="directScan"><strong>Directから読み取る</strong></button>
  <div id="directEntry">
- <div class="receiveArt"><strong>長押しで「ペースト」</strong>
- <textarea id="directPaste" rows="2" aria-label="FelixDirect の貼り付け欄" spellcheck="false" autocorrect="off"></textarea></div>
- <small class="receiveNote">ショートカット実行後、5分以内に取り込んでね</small></div>
- ${directImportButton()}
+ <small class="receiveNote">ショートカット実行後、5分以内に取り込んでね</small>
+ <textarea hidden id="directPaste" rows="2" placeholder="ここを長押しして「ペースト」" aria-label="FelixDirect の貼り付け欄" spellcheck="false" autocorrect="off"></textarea></div>
  <div id="scanReceipt"></div>
  <p role="status" style="font-weight:bold;color:#823e58;white-space:pre-line;margin:6px 0" id="directState"></p><section id="shippingReview" hidden></section>
 
@@ -2696,11 +2692,14 @@ async function takeDirect(t){
  receiving=true;$('scanReceipt')?.replaceChildren();state.textContent='写真と明細を確認中…';
  try{
   if(t==null){
-   try{t=await navigator.clipboard.readText();if(!state.isConnected)return}catch{
-
-    state.textContent='ピンクの枠を長押しして「ペースト」を選んでください';return
+   try{t=await navigator.clipboard.readText()}catch{t=''}
+   if(!state.isConnected)return;
+   if(!t){
+    $('directPaste').hidden=false;
+    state.textContent='読み取れませんでした。上の入力欄を長押しして「ペースト」を選んでください';return
    }
   }
+  $('directPaste').hidden=true;
   const {packet,images,at}=await LabFile.direct(t);
   if(!state.isConnected||busyImport)return;
   state.textContent='';
@@ -3591,7 +3590,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797858005';
+const BUILD='1797858006';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
