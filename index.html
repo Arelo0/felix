@@ -818,9 +818,10 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #ls .lr label{white-space:nowrap;display:flex;align-items:center;gap:4px}
 #ls [hidden]{display:none!important}
 #ls .lsTitleBox{position:relative}
-#ls #lsTitle{padding-right:40px}
+#ls #lsTitle,#ls #lsBody{padding-right:40px}
 #ls #lsQuick{position:absolute;right:1px;top:50%;transform:translateY(-50%);width:38px;height:40px}
-#ls #lsQuick svg{width:21px;height:21px}
+#ls #lsBodyQuick{position:absolute;right:1px;top:2px;width:38px;height:40px}
+#ls #lsQuick svg,#ls #lsBodyQuick svg{width:21px;height:21px}
 
 </style></head><body>
 <main>
@@ -1485,7 +1486,7 @@ ACT.prepareListing=id=>{
  <button class="mini" id="lsRebuild">この表記でタイトルと本文を作り直す</button>
  <small>保存したスタジオ名と素材の表記は次の同じ原文にも使用します。</small></details>
  <div class="lr"><b>商品説明</b><select id="lsTpl" aria-label="商品用の定型文"><option value="">定型文</option>${templates.map((t,i)=>'<option value="'+i+'">'+esc(t.name)+'</option>').join('')}</select></div>
- <textarea id="lsBody" rows="5" aria-label="商品説明"></textarea>
+ <div class="lsTitleBox"><textarea id="lsBody" rows="5" aria-label="商品説明"></textarea><button type="button" id="lsBodyQuick" class="mini" aria-label="本文をコピー">${ic("letterCopy")}</button></div>
  <button id="lsMore" class="mini">全文を見る ﹀</button><small id="lsNotice"></small>
  <div class="calc"><label class="lr"><b>販売価格（円）</b><input id="lsPrice" type="number" inputmode="numeric" min="1" max="99999999" placeholder="未入力"></label>
  <button id="lsOffer" class="mini"></button>
@@ -1497,7 +1498,6 @@ ACT.prepareListing=id=>{
  <button id="lsDefault" class="mini">国内送料・梱包費を利益計算の初期値に戻す</button>
  <button id="lsResetCosts" class="mini">最新の仕入れ・海外送料で再計算</button></details>
  <div class="lr amount">予想利益<b id="lsProfit"></b></div></div>
- <div class="pair"><button id="lsCT">タイトルをコピー</button><button id="lsCB">本文をコピー</button></div>
  <div class="pair"><button id="lsSave">下書き保存</button><button class="done" id="lsDone">出品完了</button></div>
  <small>出品先で掲載後に点数を記録。自動投稿はしません。</small>
  <div id="lsConfirm" hidden><label>両サイトで同じ商品は1点として、出品中の合計を入力<input type="number" inputmode="numeric" min="0" step="1" id="lsQty"></label><button id="lsCommit">点数を確定</button></div>
@@ -1583,7 +1583,7 @@ ACT.prepareListing=id=>{
   if(!a.value.trim()||a.value.includes('【要確認】')){a.focus();return toast('未入力の項目を確認してね')}
   try{await navigator.clipboard.writeText(a.value);toast('コピーしました ♡')}catch{a.focus();a.select();toast('選択した文章をコピーしてね')}
  }
- on('Quick',()=>clip('Title'));on('CT',()=>clip('Title'));on('CB',()=>clip('Body'));
+ on('BodyQuick',()=>clip('Body'));on('Quick',()=>clip('Title'));
  let selected=0;
  function tile(src,i){
   const b=document.createElement('button');b.setAttribute('aria-label','写真 '+(i+1));
@@ -3946,7 +3946,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797862201';
+const BUILD='1797862301';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
