@@ -2245,7 +2245,7 @@ ACT.p1CopyPacket=no=>copy(no);
 const pageSize27=24;
 let feed27=null,offset27=0;
 function deliveryBadge(status){
- const tone=({'国際輸送中':'sky','中台へ配送中':'rose','中台の入庫待ち':'rose','入庫済み':'mint','到着済み':'done','発送待ち':'plain','集荷待ち':'plain'})[status]||'soft';
+ const tone=({'国際輸送中':'sky','中台へ配送中':'rose','入庫済み':'mint','到着済み':'done','発送待ち':'plain','集荷待ち':'plain'})[status]||'soft';
  return '<span class="feedBadge '+tone+'">'+esc(status)+'</span>'
 }
 function orderDeliveryStatus(r,k,info){
@@ -2256,9 +2256,9 @@ function orderDeliveryStatus(r,k,info){
  if(k&&pandaExpress.confirmedInbound(k))return '入庫済み';
  const state=info?.state||k?.status;
  if(['発送待ち','集荷待ち'].includes(state))return state;
- if(state==='配達済み')return '中台の入庫待ち';
+ if(['配達済み','中台の入庫待ち','入庫待ち'].includes(state))return '中台へ配送中';
  if(['発送済み','集荷済み','引受済み','輸送中','配送中','配達中','中台へ配送中'].includes(state)||(k&&pandaExpress.deliveryStage(k)==='toWarehouse'))return '中台へ配送中';
- if(k?.track&&!state)return '中台の入庫待ち';
+ if(k?.track&&!state)return '中台へ配送中';
  return '配送状況未確認'
 }
 // Keep the scan links intact for repeat imports. Only the order view is filtered.
@@ -4166,7 +4166,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797878113';
+const BUILD='1797878214';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

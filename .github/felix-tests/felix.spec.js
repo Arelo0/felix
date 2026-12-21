@@ -1285,7 +1285,7 @@ test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude conten
 
 test('Panda warehouse requires full unique scanned intake and a matching purchase',async({page})=>{
  const lens=Array.from({length:8},(_,i)=>({id:'r'+i,name:'item'+i,shop:'Test'+i,track:'JT00000000000'+i,qty:'1',price:'12',state:'購入済み'}));
- const pkgs=lens.map((r,i)=>({id:'p'+i,track:r.track,status:i===0?'':'入庫済み',intl:i===7?'TESTBOX000001':'',items:[{lensId:r.id,name:r.name,qty:'1'}],shots:[]}));
+ const pkgs=lens.map((r,i)=>({id:'p'+i,track:r.track,status:i===0?'':i===1?'配達済み':'入庫済み',intl:i===7?'TESTBOX000001':'',items:[{lensId:r.id,name:r.name,qty:'1'}],shots:[]}));
  const scan=i=>({no:lens[i].track,state:1,kg:'1.1'});
  const w=[scan(2),{...scan(3),state:3},{...scan(4),statusCarried:true},scan(5),scan(5),{...scan(6),kg:0},{...scan(0),no:'XX'+lens[0].track}];
  const privateScan={o:[],s:[],w,ems:[],links:{},owners:{},rev:0};
@@ -1306,6 +1306,7 @@ test('Panda warehouse requires full unique scanned intake and a matching purchas
  await openFelix(page,'orders');
  await expect(page.locator('#p1Cards')).toContainText(lens[0].track);
  await expect(page.locator('#p1Cards')).toContainText(lens[1].track);
+ for(const i of [0,1,2])await expect(page.locator('#p1Cards .feedCard').filter({hasText:lens[i].track}).locator('.feedBadge')).toHaveText(i===2?'入庫済み':'中台へ配送中');
  const stored=await refundFixture(page);
  expect(stored.packages).toEqual(pkgs);
  expect(stored.purchases).toEqual(lens);
