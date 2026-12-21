@@ -90,6 +90,7 @@ const badge=()=>$('homeBackup')?.dataset.state;
 check(badge()==='ok','saved '+badge());
 const letterTest=async (dirty,label)=>{
 const b=$('homeBackup'); b.parentNode.style.width='280px';const rect=b.getBoundingClientRect(),p=b.parentNode.getBoundingClientRect();
+check(b.querySelector('.sealed').getCTM().b===0&&b.querySelector('.opened').getCTM().b===0,'upright envelope '+label);
 check(Math.abs(rect.right-p.right)<1&&rect.left>=p.left&&b.scrollWidth<=b.clientWidth+1&&b.querySelector('small').textContent==='購入1件'&&b.querySelector('span').textContent===label&&getComputedStyle(b.querySelector(dirty?'.opened':'.sealed')).display!=='none'&&getComputedStyle(b.querySelector(dirty?'.sealed':'.opened')).display==='none','letter '+dirty+' '+rect.width+' '+b.textContent.trim().slice(-24));
 };
 await letterTest(false,'保存済み');
@@ -97,7 +98,7 @@ const rec=await get('driveReceipt1');
 await put('driveReceipt1',{...rec,at:new Date(Date.now()-4*864e5).toISOString()});await pause();check(badge()==='ok','unchanged backup stays saved');
 await put('driveReceipt1',rec);await put('cloudBackupLastV1',rec.at);await pause();check(badge()==='ok','metadata ignored');
 await put('lens',L);await pause();check(badge()==='updated','recent '+badge());
-await letterTest(false,'更新あり');
+await letterTest(true,'更新あり');
 await put('driveDirtySince1',Date.now()-864e5);await paintBackupBadge();
 check(badge()==='dirty','dirty '+badge());
 await letterTest(true,'未保存');

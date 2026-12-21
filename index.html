@@ -774,8 +774,8 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 #homeBackup::after{content:"";position:absolute;inset:-5px 0;border-radius:18px}
 #homeBackup .wash{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #homeBackup .mail{width:2.45em;height:2.45em;flex:none;max-height:34px}
-#homeBackup .opened,#homeBackup[data-state="dirty"] .sealed{display:none}
-#homeBackup[data-state="dirty"] .opened{display:inline}
+#homeBackup .opened,#homeBackup[data-state="updated"] .sealed,#homeBackup[data-state="dirty"] .sealed{display:none}
+#homeBackup[data-state="updated"] .opened,#homeBackup[data-state="dirty"] .opened{display:inline}
 #homeBackup[data-state="dirty"] span{color:#95445a}
 #homeBackup[data-state="updated"] .wash stop:first-child{stop-color:#ecd5ad}
 #homeBackup[data-state="updated"] .wash stop:last-child{stop-color:#f3e4cb}
@@ -1366,7 +1366,7 @@ V.home=()=>{return `
 <svg class="mail" aria-hidden="true" viewBox="0 0 40 40" stroke="#995532" stroke-linejoin="round" stroke-width="1.1">
  <defs><linearGradient id="paperGold" x2=".35" y2="1"><stop stop-color="#ffe6af"/><stop offset=".52" stop-color="#fff9e5"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
  <path id="loveSeal" fill="#ff948a" stroke="#c75549" stroke-width=".8" d="M0 3C-10-3-3-7 0-3C3-7 10-3 0 3Z"/></defs>
- <g class="sealed" transform="rotate(-9 20 21)">
+ <g class="sealed">
  <rect x="3" y="11" width="34" height="22" rx="1.6" fill="#c97841" opacity=".23"/>
  <rect x="3" y="10" width="34" height="22" rx="1.6" fill="url(#paperGold)"/>
  <path d="M4 31L20 18 36 31" fill="url(#paperGold)" stroke="#dc9d65"/>
@@ -4186,7 +4186,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797903401';
+const BUILD='1797904802';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
