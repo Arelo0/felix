@@ -1,0 +1,285 @@
+// The gallery references P1 records. Only direct imports own an image here.
+function checkedLibrary(v,pattern,lazy){
+ const hash=h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h);
+ if(!Array.isArray(v.items)||!['trash','favorites'].every(k=>Array.isArray(v[k])&&v[k].every(hash)))throw Error('写真庫の形式が不正です');
+ const items=v.items.map(({id,name,date,src})=>{
+  if(!hash(id)||typeof name!=='string'||typeof date!=='string'||typeof src!=='string'||!(pattern.test(src)||lazy(src)))throw Error('写真庫の画像が不正です');
+  return {id,name,date,src}
+ });
+ return {items,trash:v.trash,favorites:v.favorites,rev:crypto.randomUUID()}
+}
+function installLibrary({journalHeader,$,esc,ic,ICONS,today,toast,ask,openM,closeM,zOpen,go,saveFile,get,sharedWrite,lazyImageId,readSharedBlob,sharedImagePattern,d2b,V,AFTER,photoAtelier,p1Capacity,readReceiptOriginal,products,stock}){
+ Object.assign(ICONS,{
+  album:'<rect x="5" y="6" width="16" height="15" rx="3"/><path d="M2 16V6a3 3 0 0 1 3-3h12M6 18l4-4 3 3 3-4 5 5"/><circle cx="10" cy="10.5" r="1"/>',
+  note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  findPic:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  tunePic:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+  likePic:'<path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z"/>'
+ });
+ const tabs=['すべて','商品写真','注文','Atelier','お気に入り','未分類','最近削除'];
+ const button=(act,label,extra='')=>'<button type="button" data-lib="'+act+'" '+extra+'>'+label+'</button>';
+ const prior=AFTER.photo;
+ let incoming;
+ AFTER.photo=(...args)=>{prior?.(...args);if(incoming){const files=incoming;incoming=null;photoAtelier.addPhotos(files).catch(()=>toast('写真を読み込めませんでした'))}};
+ const cache=new Map();
+ async function digest(blob){
+  const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+ }
+ const original=src=>lazyImageId(src)?readSharedBlob(lazyImageId(src)):d2b(src);
+ const day=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d/.test(d)?d.slice(0,10):d&&Number.isFinite(+new Date(d))?new Date(+new Date(d)-new Date(d).getTimezoneOffset()*60000).toISOString().slice(0,10):'';
+ const norm=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
+ V.library=()=>'<section id="lib" class="paper-chapter purchasePaper"><div class="paper-body">'+
+ '<section class="lens-sticky floralHeader" aria-label="Photo Library">'+journalHeader('Photo Library')+'<div class="libHead">'+
+ '<div class="libSearch"><label>'+ic('findPic')+'<input id="libQ" type="search" placeholder="写真を検索" aria-label="商品名・スタジオ・注文番号・日付"></label>'+
+ button('filter',ic('tunePic'),'aria-label="絞り込み"')+button('select','選択')+'</div>'+
+ '<div id="libFilter" hidden><label>日付<input type="date" id="libDay"></label><label>スタジオ<select id="libStudio"><option value="">すべて</option></select></label>'+button('reset','解除')+'</div>'+
+ '<div class="libTabs">'+tabs.map((v,i)=>button('tab',v,'data-i="'+i+'"')).join('')+'</div>'+
+ '<div class="libBar"><span id="libCount" role="status">端末内を確認中…</span>'+button('sort','新しい順 ↓')+button('add','＋','aria-label="写真を追加"')+'<input hidden type="file" id="libFile" accept="image/*" multiple></div></div>'+
+ '</section><div id="libScroll" class="lens-scroll"></div><div id="libTools" hidden></div></div></section>';
+ AFTER.library=()=>{
+  const root=$('lib'),scroll=$('libScroll'),q=$('libQ'),date=$('libDay'),studio=$('libStudio'),file=$('libFile'),tools=$('libTools');
+  const rows=new Map(),selected=new Set(),urls=new Map();
+  let state,tab=0,desc=true,select=false,busy=false,ready=false,missing=0;
+  const watcher=new MutationObserver(()=>{if(!root.isConnected){cancelPress();watcher.disconnect();urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();observer.disconnect()}});
+  watcher.observe($('view'),{childList:true});
+  const observer=new IntersectionObserver(async entries=>{
+   for(const e of entries)if(e.isIntersecting){
+    const im=e.target;observer.unobserve(im);
+    try{
+     const row=rows.get(im.dataset.project);
+     if(!urls.has(row.id)){
+      const b=await row.read();if(!im.isConnected||!b)continue;
+      if(!urls.has(row.id))urls.set(row.id,URL.createObjectURL(b))
+     }
+     im.src=urls.get(row.id)
+    }catch{im.alt='読込エラー'}
+   }
+  },{root:scroll,rootMargin:'180px'});
+  const find=k=>root.querySelector('[data-lib="'+k+'"]');
+  const fav=id=>state.favorites.includes(id),hidden=id=>state.trash.includes(id);
+  function add(id,src,kind,r,read){
+   const name=r.jp||r.name||r.shop||tabs[kind],d=day(r.date||r.updated);
+   if(!rows.has(id))rows.set(id,{id,src,read,name,types:new Set(),links:new Map(),shops:new Set(),dates:new Set(),date:d,terms:[]});
+   const item=rows.get(id);
+   item.types.add(kind);if(r.shop)item.shops.add(r.shop);
+   if(d)item.dates.add(d);if(d>item.date)item.date=d;
+   item.terms.push(norm([r.jp,r.name,r.shop,r.orderId,r.track,d].join(' ')));
+   if(r.product)item.links.set(r.id,{name,shop:r.shop,date:d,order:r.orderId,variant:r.textureJP||r.texture})
+  }
+  async function load(){
+   state=await get('library44')||{items:[],favorites:[],trash:[]};
+   const local=new Map();
+   async function index(r,kind,src){
+    const key=lazyImageId(src);
+    if(!key&&!sharedImagePattern.test(src))return;
+    try{
+     const id=cache.get(key)||local.get(src)||await digest(await original(src));
+     if(key)cache.set(key,id);else local.set(src,id);
+     add(id,src,kind,r,()=>original(src))
+    }catch{missing++}
+   }
+   // Explicit allowlist. Never scan packages, incoming parcel photos or the import inbox.
+   for(const r of products()){
+    if(!root.isConnected)return;
+    if(rows.size&&rows.size%25===0)$('libCount').textContent='確認中　'+rows.size+'枚';
+    const rec={...r,product:true};
+    await index(rec,1,r.photo);await index(rec,2,r.source)
+   }
+   for(const r of stock())await index(r,1,r.photo);
+   for(const r of state.items)await index(r,5,r.src);
+   for(const p of await get('projectIndexV2')||[])for(const id of p.hashes||[]){
+    if(/^[0-9a-f]{64}$/.test(id))add(id,'',3,p,()=>get('projectImageV2:'+id))
+   }
+   if(!root.isConnected)return;
+   for(const s of [...new Set([...rows.values()].flatMap(r=>[...r.shops]))].sort())studio.add(new Option(s,s));
+   ready=true;render()
+  }
+  function render(reset=false){
+   if(!root.isConnected||!ready)return;
+   const words=norm(q.value).split(/\s+/);
+   const list=[...rows.values()].filter(r=>hidden(r.id)===(tab===6)&&
+    (!tab||tab===6||(tab===4?fav(r.id):r.types.has(tab)))&&(!date.value||r.dates.has(date.value))&&
+    (!studio.value||r.shops.has(studio.value))&&words.every(w=>r.terms.some(t=>t.includes(w))))
+    .sort((a,b)=>(desc?-1:1)*a.date.localeCompare(b.date));
+   const y=reset?0:scroll.scrollTop;
+   root.querySelectorAll('[data-i]').forEach(el=>el.setAttribute('aria-pressed',+el.dataset.i===tab));
+   find('filter').setAttribute('aria-pressed',!!(date.value||studio.value));
+   find('select').textContent=select?'完了':'選択';find('sort').textContent=desc?'新しい順 ↓':'古い順 ↑';
+   $('libCount').textContent='端末内　'+list.length+'枚'+(missing?' ・ 読込不可 '+missing+'枚':'');
+   let out=tab===6?'<p>写真庫で非表示にした写真です。元の記録は残ります。</p>':'',last;
+   for(const r of list){
+    if(last!==r.date){
+     out+=(last!==undefined?'</div>':'')+'<h3>'+(r.date?r.date.replace(/-(\d\d)-(\d\d)/,(_,m,d)=>'年'+Number(m)+'月'+Number(d)+'日'):'日付なし')+'</h3><div class="libGrid">';last=r.date
+    }
+    const a='data-id="'+r.id+'"',on=selected.has(r.id);
+    out+='<div class="libTile">'+button('view','<img loading="lazy" alt="'+esc(r.name)+'" '+(r.src?'src="'+esc(r.src)+'"':'data-project="'+r.id+'"')+'>'+favoriteMark(r.id)+(select?'<b>'+(on?'✓':'')+'</b>':''),a+(select?' aria-pressed="'+on+'"':''))+
+'</div>'
+   }
+   observer.disconnect();scroll.innerHTML=out+(list.length?'</div>':'<div class="libEmpty">'+ic('album')+'<strong>'+(tab===6?'最近削除した写真はありません':!rows.size?'まだ写真がありません':'該当する写真がありません')+'</strong>'+(tab===0&&!rows.size?'購入商品とAtelierの保存作品の写真がここに並びます。<br>'+button('add','＋ 写真を追加'):button('all','すべての写真へ'))+'</div>');
+   scroll.querySelectorAll('[data-project]').forEach(im=>observer.observe(im));scroll.scrollTop=y;
+   tools.hidden=!select;tools.innerHTML='<span>'+selected.size+'枚</span>'+button('save','保存')+(tab===6?button('restore','戻す'):button('edit','写真加工')+button('trash','削除'));
+   tools.querySelectorAll('button').forEach(b=>b.disabled=!selected.size)
+  }
+  async function write(change){
+   const next=structuredClone(state);change(next);next.rev=crypto.randomUUID();
+   await sharedWrite([['library44',next]],[],false,{guard:roots=>roots.get('library44')?.rev===state.rev});
+   state=await get('library44')
+  }
+  async function importPhotos(files){
+   if(!files.length)return;
+   const note=await p1Capacity(files.reduce((n,f)=>n+f.size,0)*2);
+   if(note)return toast(note);
+   const fresh=new Map(),restore=new Set();
+   for(const f of files){
+    if(!root.isConnected)return;
+    const id=await digest(f);
+    if(hidden(id))restore.add(id);
+    else if(!rows.has(id)&&!fresh.has(id))fresh.set(id,{id,src:await readReceiptOriginal(f),name:f.name,date:today()})
+   }
+   if(!fresh.size&&!restore.size)return toast('すでに写真庫にあります');
+   await write(s=>{s.items.push(...fresh.values());s.trash=s.trash.filter(id=>!restore.has(id))});
+   for(const r of state.items)if(fresh.has(r.id))add(r.id,r.src,5,r,()=>original(r.src));
+   resetAll();toast(fresh.size+'枚追加'+(restore.size?'・'+restore.size+'枚復元':'')+' ♡')
+  }
+  function resetAll(){q.value=date.value=studio.value='';tab=0;select=false;selected.clear();render(true)}
+  function purchaseLink(r){
+   if(!r.links.size)return '';
+   const [first]=r.links.keys();
+   return r.links.size===1
+    ?button('product','購入商品へ','data-product="'+esc(first)+'"')
+    :button('choose','購入商品へ（'+r.links.size+'件）')
+  }
+  function choosePurchase(r){
+   const same=[...r.links.values()].every(p=>norm(p.name)===norm(r.name));
+   const links=[...r.links].map(([id,p],i)=>{
+    const meta=[p.date,p.shop,p.variant,p.order&&'注文 …'+String(p.order).slice(-6)].filter(Boolean);
+    const label=[same?'':p.name,...meta].filter(Boolean).join(' ・ ');
+    return button('product','<b>'+(i+1)+'</b><span>'+esc(label||'購入記録')+'</span>','data-product="'+esc(id)+'"')
+   }).join('');
+   openM('<div class="libChoose"><h3>購入記録を選択</h3>'+(same?'<strong>'+esc(r.name)+'</strong>':'')+links+button('back','写真に戻る')+'</div>');
+   $('mbox').querySelector('.libChoose').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    closeM();
+    if(b.dataset.product)location.hash='lens/'+encodeURIComponent(b.dataset.product);
+    else run(()=>detail(r))
+   }
+  }
+  async function detail(r){
+   const blob=await r.read();if(!root.isConnected||!blob)throw Error();
+   if(!urls.has(r.id))urls.set(r.id,URL.createObjectURL(blob));
+   const src=urls.get(r.id);
+   openM('<div class="libDetail"><div class="libDetailBar">'+(tab===6?'':button('heart',ic('likePic'),'aria-label="お気に入り" aria-pressed="'+fav(r.id)+'"'))+button('close','閉じる')+'</div><img alt="拡大" src="'+src+'"><strong>'+esc(r.name)+'</strong><small>'+[...r.types].map(i=>tabs[i]).join(' ・ ')+'　'+esc(r.date)+'</small><div>'+button('save','保存')+(tab===6?button('restore','戻す'):button('edit','写真加工')+button('trash','写真庫から削除'))+'</div>'+purchaseLink(r)+'</div>');
+   $('mbox').querySelector('img').onclick=()=>zOpen(src);
+   $('mbox').querySelector('.libDetail').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.lib==='heart')return run(async()=>{
+     await toggleFavorite(r.id);
+     b.setAttribute('aria-pressed',fav(r.id))
+    });
+    if(b.dataset.lib==='choose')return choosePurchase(r);
+    closeM();if(b.dataset.product)location.hash='lens/'+encodeURIComponent(b.dataset.product);
+    else if(b.dataset.lib!=='close')run(()=>action(b.dataset.lib,[r]))
+   }
+  }
+  async function action(k,list){
+   if(!list.length)return;
+   const ids=list.map(r=>r.id);
+   if(k==='trash'||k==='restore'){
+    if(k==='trash'&&!await ask(list.length+'枚を「最近削除」に移しますか？\n購入商品や作品の写真はそのまま残ります。','移動する'))return;
+    await write(s=>s.trash=k==='trash'?[...new Set([...s.trash,...ids])]:s.trash.filter(id=>!ids.includes(id)));
+    selected.clear();select=false;render();return
+   }
+   if(k==='edit'){
+    if(list.length+photoAtelier.currentPhotos().length>12)return toast('編集中の写真と合わせて12枚までです');
+    const files=await Promise.all(list.map(r=>r.read()));
+    if(!root.isConnected||files.some(b=>!b))throw Error();
+    incoming=files;go('photo')
+   }
+   if(k==='save')for(const r of list){
+    const b=await r.read();if(!b||!root.isConnected)throw Error();
+    const ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/heic':'heic','image/gif':'gif'})[b.type]||'img';
+    if(!await saveFile('Felix_'+r.id.slice(0,12)+'.'+ext,b))return toast('写真を拡大して長押しで保存してください')
+   }
+  }
+  async function run(fn){
+   if(busy||!ready)return;
+   busy=true;root.setAttribute('aria-busy','true');
+   try{await fn()}catch{toast('処理できませんでした。写真庫を開き直して、空き容量も確認してください。')}
+   finally{busy=false;root.removeAttribute('aria-busy')}
+  }
+  function favoriteMark(id){
+   return fav(id)?'<span class="libFavorite" role="img" aria-label="お気に入り">♥</span>':''
+  }
+  async function toggleFavorite(id){
+   const remove=fav(id);
+   await write(s=>{s.favorites=remove?s.favorites.filter(h=>h!==id):[id,...s.favorites]});
+   if(!root.isConnected)return;
+   if(tab===4){render(false);return}
+   const tile=scroll.querySelector('[data-lib="view"][data-id="'+id+'"]');
+   if(!tile)return;
+   tile.querySelector('.libFavorite')?.remove();
+   if(fav(id))tile.insertAdjacentHTML('beforeend',favoriteMark(id))
+  }
+  // Long press toggles the same saved flag as the detail button.
+  let press=null,blocked=null;
+  function cancelPress(){
+   if(!press)return;
+   clearTimeout(press.timer);
+   press=null
+  }
+  const tileOf=e=>e.target.closest('.libTile [data-lib="view"]');
+  root.addEventListener('pointerdown',e=>{
+   cancelPress();blocked=null;
+   const tile=tileOf(e);
+   if(!tile||!e.isPrimary||e.button!==0||select||tab===6||busy||!ready)return;
+   const id=tile.dataset.id;
+   const hold=press={pointer:e.pointerId,x:e.clientX,y:e.clientY,tile};
+   hold.timer=setTimeout(()=>{
+    if(press!==hold)return;
+    cancelPress();
+    if(!tile.isConnected||!root.isConnected||document.hidden||select||tab===6||busy||!rows.has(id)||hidden(id))return;
+    blocked=tile;
+    run(async()=>{
+     await toggleFavorite(id);
+     if(root.isConnected)toast(fav(id)?'お気に入りに追加しました ♡':'お気に入りを解除しました')
+    })
+   },500)
+  });
+  root.addEventListener('pointermove',e=>{
+   if(press&&press.pointer===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)cancelPress()
+  },{passive:true});
+  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture']){
+   root.addEventListener(event,cancelPress)
+  }
+  scroll.addEventListener('scroll',cancelPress,{passive:true});
+  scroll.addEventListener('contextmenu',e=>{if(tileOf(e)&&!select&&tab!==6)e.preventDefault()});
+  root.addEventListener('click',e=>{
+   if(blocked&&e.detail!==0&&(tileOf(e)===blocked||!blocked.isConnected)){
+    blocked=null;e.preventDefault();e.stopImmediatePropagation()
+   }
+  },true);
+  file.onchange=()=>{const files=[...file.files];file.value='';run(()=>importPhotos(files))};
+  q.oninput=date.onchange=studio.onchange=()=>{selected.clear();render(true)};
+  root.onclick=e=>{
+   const b=e.target.closest('[data-lib]');if(!b)return;
+   run(async()=>{
+    const k=b.dataset.lib,id=b.dataset.id;
+    if(k==='add')return file.click();
+    if(k==='filter'){$('libFilter').hidden=!$('libFilter').hidden;return}
+    if(k==='all')return resetAll();
+    if(k==='reset'){date.value=studio.value='';selected.clear()}
+    if(k==='tab'){tab=+b.dataset.i;selected.clear()}
+    if(k==='sort')desc=!desc;
+    if(k==='select'){select=!select;selected.clear()}
+    if(k==='view'){
+     if(!select)return detail(rows.get(id));
+     if(selected.has(id))selected.delete(id);else selected.add(id)
+    }
+    if(['trash','restore','edit','save'].includes(k))return action(k,[...selected].map(h=>rows.get(h)));
+    render(k==='tab'||k==='sort'||k==='reset')
+   })
+  };
+  load().catch(()=>{if(root.isConnected)$('libCount').textContent='読込失敗・開き直してください'})
+ }
+}

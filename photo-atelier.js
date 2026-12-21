@@ -153,13 +153,13 @@ async function applyProject(p){
  if(!Object.hasOwn(PhotoFrames.choices,settings.frame))settings.frame='none';
  const photos=[];
  try{for(const row of p.photos){const stored=await projectRead(projectImageKey(row.hash));if(!(stored instanceof Blob))throw Error('missing image');const url=URL.createObjectURL(stored.type===row.mime?stored:new Blob([stored],{type:row.mime})),im=new Image();photos.push({url,im,x:row.x,y:row.y,z:row.z,rot:row.rot});im.src=url;await im.decode()}
- const text=JSON.parse(JSON.stringify(p.text));clearTimeout(savePT.t);clearTimeout(saveTX.t);
- if(appState.database)await appState.writeFullBackup([['photo',settings],['ptext',text]]);else{await put('photo',settings);await put('ptext',text)}
+ const text=JSON.parse(JSON.stringify(p.text));cancelDraft();clearTimeout(savePT.t);clearTimeout(saveTX.t);
+ if(appState.database)await appState.writeFullBackup([[draftKey,await draftRows(photos)],['photo',settings],['ptext',text]]);else{await put('photo',settings);await put('ptext',text)}
  const previousPhotos=PH;PH=photos;resetPhotoHistory(previousPhotos);P=settings;TX=text;SEL=null;TSEL=null;activeProject=p.id;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo');
  }catch(e){for(const v of photos)if(!PH.includes(v))URL.revokeObjectURL(v.url);throw e}
 }
 ACT.projectOpen=async id=>{if(projectBusy)return;const p=projects.find(v=>v.id===id);if(!p)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','再開する'))return;if(projectBusy)return;projectBusy=true;try{await applyProject(await projectRead(projectKey(p.id)))}catch{toast('作品を読み込めませんでした')}finally{projectBusy=false}};
-ACT.projectNew=async()=>{if(projectBusy)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','新しく作る'))return;if(projectBusy)return;projectBusy=true;try{clearTimeout(savePT.t);clearTimeout(saveTX.t);if(appState.database)await appState.writeFullBackup([['photo',{...PD}],['ptext',[]]]);else{await put('photo',{...PD});await put('ptext',[])}const previousPhotos=PH;PH=[];resetPhotoHistory(previousPhotos);P={...PD};TX=[];SEL=null;TSEL=null;activeProject=null;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo')}catch{toast('新しい作品を作れませんでした')}finally{projectBusy=false}};
+ACT.projectNew=async()=>{if(projectBusy)return;if(PH.length&&!await ask('現在の編集内容は保存しましたか？ 保存していない変更は失われます。','新しく作る'))return;if(projectBusy)return;projectBusy=true;try{cancelDraft();clearTimeout(savePT.t);clearTimeout(saveTX.t);if(appState.database)await appState.writeFullBackup([[draftKey,[]],['photo',{...PD}],['ptext',[]]]);else{await put('photo',{...PD});await put('ptext',[])}const previousPhotos=PH;PH=[];resetPhotoHistory(previousPhotos);P={...PD};TX=[];SEL=null;TSEL=null;activeProject=null;adjLut=null;photoBaseKey='';photoFrameKey='';PT='ph';show('photo')}catch{toast('新しい作品を作れませんでした')}finally{projectBusy=false}};
 ACT.projectDelete=async id=>{if(projectBusy||!await ask('保存した作品を削除しますか？','削除する'))return;if(projectBusy)return;projectBusy=true;try{const next=projects.filter(p=>p.id!==id);await projectWrite([[projectIndexKey,next]],[projectKey(id),...projectUnused(projects,next)]);projects=next;if(activeProject===id)activeProject=null;projectMenu()}catch{toast('作品を削除できませんでした')}finally{projectBusy=false}};
 
 // Session-only edits. Keep original decoded photos by URL and snapshot only their placement.
@@ -195,6 +195,7 @@ function recordPhotoEdit(group=null){
  fixTpl();
  const state=capturePhotoEdit(),history=photoHistory;
  if(history.current?.key===state.key)return;
+ scheduleDraft();
  if(history.current&&(!group||group!==history.group)){
   history.past.push(history.current);
   if(history.past.length>30)history.past.shift();
@@ -232,7 +233,7 @@ ACT.pClearCanvas=()=>{
 };
 
 const RATIOS=['1:1','4:5','3:4','2:3','9:16','3:2','4:3'],NCOLS=['#ed8e9e','#b96e83','#f2a65a','#f4c84b','#7fb38a','#7aa6d6','#9b86c9','#6b4743','#ffffff'],BGS=['#ffffff','#fff3e6','#fbe1e9','#ece4f6','#e3eedc','#353535'];
-const savePT=()=>{clearTimeout(savePT.t);savePT.t=setTimeout(()=>put('photo',P).catch(()=>{}),400)};
+const savePT=()=>{scheduleDraft();clearTimeout(savePT.t);savePT.t=setTimeout(()=>put('photo',P).catch(()=>{}),400)};
 const ADJ=['exp','bri','con','hil','sha','sat','warm'];let adjLut=null,adjT=0;
 const adjOn=()=>ADJ.some(k=>+P[k]);
 function mkLut(){const L=new Uint8ClampedArray(256),e=Math.pow(2,(+P.exp||0)/50),g=Math.pow(2,-(+P.bri||0)/100),cc=1+(+P.con||0)/100,h=(+P.hil||0)/100,sh=(+P.sha||0)/100,sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};for(let i=0;i<256;i++){let v=Math.min(1,i/255*e);v=Math.pow(v,g);v=(v-.5)*cc+.5;v+=h*.3*sm(.5,1,v);v+=sh*.3*(1-sm(0,.5,v));L[i]=Math.round(Math.max(0,Math.min(1,v))*255)}return L}
@@ -399,7 +400,8 @@ function draw(){const cv=$('cv');if(!cv)return;
 const tplSvg=t=>{const[a,b]=P.ratio.split(':').map(Number),W=60,H=Math.round(60*b/a),r=rects(t,W,H,3,3),n=cells();return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="#f6eef0"/>${r.map(([x,y,w,h],i)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${i<n?'#e5c6cf':'#f6eef0'}" ${i<n?'':'stroke="#e5c6cf" stroke-dasharray="2 2"'}/>`).join('')}</svg>`};
 const rng=(k,l,min,max,st,u='%')=>`<label class="rv" for="p_${k}">${l}<span id="pv_${k}" data-for="p_${k}" class="numtap">${P[k]}${u}</span></label><input type="range" id="p_${k}" data-p="${k}" data-u="${u}" min="${min}" max="${max}" step="${st}" value="${P[k]}">`;
 const swatch=(k,list)=>`<div class="sw">${list.map(cl=>`<button data-act="pSw" data-id="${k}|${cl}" class="${P[k].toLowerCase()===cl?'on':''}" style="background:${cl}" aria-label="${cl}"></button>`).join('')}<input type="color" data-p="${k}" value="${P[k]}" aria-label="色を選ぶ"></div>`;
-V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1;min-width:0"></small><div class="photo-history">
+let expandedAtelier=false;
+V.photo=()=>`<section class="card psticky"><div id="cvw"><canvas id="cv" width="1600" height="1600"></canvas><div id="th" hidden><button class="thb" data-act="xMenu" data-h="tl" aria-label="編集">•••</button><button class="thb" data-act="xDelNow" data-h="tr" aria-label="削除">✕</button><button class="thb" data-act="xDup" data-h="bl" aria-label="複製">+1</button><button class="thb" id="throt" data-h="br" aria-label="回転・拡大">⟳</button></div></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><small id="pstat" style="flex:1;min-width:0"></small><button id="atelierExpand" type="button" aria-pressed="${expandedAtelier}" aria-label="写真の表示を拡大">${expandedAtelier?'戻す':'拡大'}</button><div class="photo-history">
  <button type="button" data-act="pClearCanvas" aria-label="キャンバスを全消去" title="キャンバスを全消去"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>
  <button type="button" id="pUndo" data-act="pUndo" aria-label="戻る" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h11a5 5 0 0 1 0 10h-3"/></svg></button>
  <button type="button" id="pRedo" data-act="pRedo" aria-label="やり直す" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></svg></button>
@@ -473,6 +475,13 @@ function revealPhotoTab(){
 window.addEventListener('resize',revealPhotoTab);
 sideTools.addEventListener('change',()=>{placePhotoTools();setDrawerExpanded(false)});
 function bindPhotoDrawer(){
+ const expand=$('atelierExpand');
+ expand.onclick=()=>{
+  expandedAtelier=!expandedAtelier;
+  expand.setAttribute('aria-pressed',String(expandedAtelier));
+  expand.textContent=expandedAtelier?'戻す':'拡大';
+  requestAnimationFrame(()=>{if(expand.isConnected){posHandles();revealPhotoTab();if($('photoDrawer')?.dataset.open==='true')setDrawerExpanded(true)}})
+ };
  placePhotoTools();
  const drawer=$('photoDrawer'),panel=$('photoSettings'),handle=$('photoDrawerToggle');
  const opened=()=>drawer.dataset.open==='true';
@@ -606,7 +615,7 @@ ACT.erasePhoto=i=>{
 };
 function paintThumbs(){$('eraseList').innerHTML=PH.map((p,i)=>`<button data-act="erasePhoto" data-id="${i}"><img src="${p.url}" width="66" height="66" style="object-fit:cover" alt="写真${i+1}を補修"></button>`).join('')||'写真を追加するとここに表示されます';$('pthumbs').innerHTML=PH.map((p,i)=>`<div class="pt"><img src="${p.url}" alt="写真${i+1}"><b>${(+P.start||0)+i}</b><div class="row">${i?`<button data-act="pLeft" data-id="${i}" aria-label="前へ">←</button>`:''}<button data-act="pDel" data-id="${i}" aria-label="外す">×</button></div></div>`).join('')}
 function paintTpl(){const l=fixTpl();$('ptg').innerHTML=l.map(t=>`<button class="${t===P.tpl?'on':''}" data-act="pTpl" data-id="${t}" aria-label="レイアウト ${t}">${tplSvg(t)}</button>`).join('')}
-function paintPhoto(){if(appState.page!=='photo')return;if(SEL!=null&&!PH[SEL])SEL=null;paintThumbs();paintTpl();paintSel();paintTx();if(PT==='adj')paintLookShelf();draw()}
+function paintPhoto(){scheduleDraft();if(appState.page!=='photo')return;if(SEL!=null&&!PH[SEL])SEL=null;paintThumbs();paintTpl();paintSel();paintTx();if(PT==='adj')paintLookShelf();draw()}
 function paintSel(){const el=$('psel');if(!el)return;const p=PH[SEL];if(!p){el.innerHTML='<small>写真をタップすると、回転・サイズ変更・入れ替えができます ♡</small>';return}el.innerHTML=`<div class="row" style="justify-content:space-between"><b style="flex:1">写真 ${(+P.start||0)+SEL} を編集</b><button class="pri" style="flex:none;min-height:38px" data-act="sNone">完了</button></div><div class="g2" style="margin-top:8px"><button data-act="sRot" data-id="-90">↺ 左に回転</button><button data-act="sRot" data-id="90">↻ 右に回転</button><button data-act="sMove" data-id="-1" ${SEL?'':'disabled'}>← 前と入れ替え</button><button data-act="sMove" data-id="1" ${SEL<PH.length-1?'':'disabled'}>次と入れ替え →</button></div><label class="rv" for="szr">写真のサイズ<span id="szv" data-for="szr" class="numtap">${Math.round(p.z*100)}%</span></label><input type="range" id="szr" min="50" max="300" step="1" value="${Math.round(p.z*100)}"><button class="ghost wide" data-act="sReset" style="margin-top:8px">位置・サイズ・回転を元に戻す</button>`;$('szr').oninput=e=>{p.z=e.target.value/100;$('szv').textContent=e.target.value+'%';draw()}}
 ACT.sRot=d=>{const p=PH[SEL];if(!p)return;p.rot=((p.rot||0)+(+d)+360)%360;p.x=p.y=0;draw()};
 ACT.sMove=d=>{const j=SEL+(+d);if(!PH[SEL]||!PH[j])return;[PH[SEL],PH[j]]=[PH[j],PH[SEL]];SEL=j;paintThumbs();paintSel();draw()};
@@ -781,7 +790,7 @@ function posHandles(){
  });
 }
 function hitTxAll(q,W,H){const out=[];for(let i=TX.length-1;i>=0;i--){const T=TX[i];if(!T._b)continue;const a=-(T.rot||0)*Math.PI/180,dx=q.x-T.x*W,dy=q.y-T.y*H,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=T._b.w/2+W*.01&&Math.abs(ly)<=T._b.h/2+W*.01)out.push(T)}return out}
-const saveTX=()=>{clearTimeout(saveTX.t);saveTX.t=setTimeout(()=>put('ptext',TX.map(({_b,...t})=>t)).catch(()=>{}),400)};
+const saveTX=()=>{scheduleDraft();clearTimeout(saveTX.t);saveTX.t=setTimeout(()=>put('ptext',TX.map(({_b,...t})=>t)).catch(()=>{}),400)};
 TS.push({n:'いちごハート',jelly:true,f:'maru',w:900,fill:'#fff',bg:{t:'chars',s:'heart',c:'#ef86a9',colors:['#f6a3be','#ec82a5','#f899b8','#de7198']}});
 // Append new designs so existing projects keep their original style IDs.
 const firstPlainTextStyle=TS.length;
@@ -1279,7 +1288,59 @@ function capturePhotoBackup(){
 
 function currentPhotos(){return PH}
 
+// Keep original blobs with their transform. Never encode a canvas preview.
+const draftKey='atelierDraft43',draftSources=new WeakMap();
+let draftVersion=0,draftQueue=Promise.resolve(),draftTimer,draftDirty=false;
+async function draftRows(photos){
+ return Promise.all(photos.map(async({url,im,x,y,z,rot})=>{
+  let blob=draftSources.get(im);
+  if(!blob){
+   if(!/^(blob:|data:image\/)/.test(url))throw Error('invalid draft');
+   const response=await fetch(url);
+   if(!response.ok)throw Error('photo');
+   blob=await response.blob();
+   draftSources.set(im,blob)
+  }
+  return {blob,x,y,z,rot}
+ }))
+}
+function scheduleDraft(){
+ if(!appState.database)return;
+ draftDirty=true;clearTimeout(draftTimer);
+ draftTimer=setTimeout(flushDraft,320)
+}
+function flushDraft(){
+ clearTimeout(draftTimer);
+ if(!draftDirty)return draftQueue;
+ draftDirty=false;
+ const version=++draftVersion,settings=structuredClone(P),text=structuredClone(TX.map(({_b,...t})=>t));
+ const task=draftRows(PH);
+ draftQueue=task.then(rows=>{
+  if(version===draftVersion)return sharedWrite([[draftKey,rows],['photo',settings],['ptext',text]])
+ }).catch(()=>{
+  if(version===draftVersion){draftDirty=true;toast('編集中の写真を保存できません。空き容量を確認してください')}
+ });
+ return draftQueue
+}
+function cancelDraft(){
+ clearTimeout(draftTimer);draftDirty=false;draftVersion++
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDraft()});
+window.addEventListener('pagehide',flushDraft);
+async function reopenDraft(){
+ const rows=await get(draftKey);if(!rows?.length)return;
+ const loaded=[];
+ try{
+  for(const {blob,x,y,z,rot} of rows){
+   const url=URL.createObjectURL(blob),im=new Image();
+   loaded.push({im,url,x,y,z,rot});draftSources.set(im,blob);im.src=url;await im.decode()
+  }
+  PH=loaded;resetPhotoHistory([])
+ }catch(e){for(const p of loaded)URL.revokeObjectURL(p.url);throw e}
+}
+
 async function loadPhotoDraft(){
+ try{await reopenDraft()}catch{toast("編集中の写真を開けませんでした")}
   try{
     P={...PD,...(await get('photo')||{})};
     if(!Object.hasOwn(PhotoFrames.choices,P.frame))P.frame='none';
@@ -1295,8 +1356,9 @@ async function loadPhotoLibrary(){
 async function applyPhotoBackup(x,settings,photos,faces,entries,applyRecords){
   const nextTX=x.ptext.map(({_b,...t})=>t);
   const projectPrepared=x.projects===undefined?null:await projectPrepareAll(x.projects);
-  clearTimeout(savePT.t);clearTimeout(saveTX.t);
-  await projectWrite([...entries,['photo',settings],['ptext',nextTX],...(x.presets===undefined?[]:[['presetsV1',x.presets]]),...(projectPrepared?projectPrepared.entries:[]),['studioFontList',faces.map(({key,name})=>({key,name}))],...faces.map(f=>['studioFont:'+f.key,f.bytes])],projectPrepared?['projects',...projects.filter(p=>!projectPrepared.index.some(v=>v.id===p.id)).map(p=>projectKey(p.id)),...projectUnused(projects,projectPrepared.index)]:[]);
+  cancelDraft();clearTimeout(savePT.t);clearTimeout(saveTX.t);
+  const draft=await draftRows(photos);
+  await projectWrite([[draftKey,draft],...entries,['photo',settings],['ptext',nextTX],...(x.presets===undefined?[]:[['presetsV1',x.presets]]),...(projectPrepared?projectPrepared.entries:[]),['studioFontList',faces.map(({key,name})=>({key,name}))],...faces.map(f=>['studioFont:'+f.key,f.bytes])],projectPrepared?['projects',...projects.filter(p=>!projectPrepared.index.some(v=>v.id===p.id)).map(p=>projectKey(p.id)),...projectUnused(projects,projectPrepared.index)]:[]);
   const previousPhotos=PH;
   PH=photos;
   resetPhotoHistory(previousPhotos);
@@ -1314,8 +1376,8 @@ async function applyPhotoBackup(x,settings,photos,faces,entries,applyRecords){
 }
 
   return {
-    PD, presetShape, projectExport, projectShape, RATIOS, releasePhotoRenderCaches,
-    syncTextViewport, stampSets, capturePhotoBackup, currentPhotos, loadPhotoDraft,
+    addPhotos, PD, presetShape, projectExport, projectShape, RATIOS, releasePhotoRenderCaches,
+    syncTextViewport, stampSets, flushDraft, capturePhotoBackup, currentPhotos, loadPhotoDraft,
     loadPhotoLibrary, applyPhotoBackup
   };
 }

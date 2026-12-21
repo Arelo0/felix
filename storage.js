@@ -1,7 +1,7 @@
 function createFelixStorage(device) {
   /* ---------- storage: IndexedDB with localStorage fallback ---------- */
   const openDB=()=>new Promise(res=>{try{const r=indexedDB.open('FelixApp',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');device.journal?.created()};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
-  const sharedRoots=new Set(['studio','lens','pkgs']);
+  const sharedRoots=new Set(['studio','lens','pkgs','library44']);
   const sharedImageKey=id=>'sharedImageV1:'+id;
   const sharedImagePattern=/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i;
   const sharedRef=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&typeof v.felixSharedImage==='string'&&/^[a-f0-9]{64}$/.test(v.felixSharedImage);
@@ -207,7 +207,7 @@ function createFelixStorage(device) {
    state.onError=()=>{if(state.url)fail()};
    img.addEventListener('error',state.onError);
    try{
-    const list=img.closest('#lcards');
+    const list=img.closest('#lcards,.joinPhotos,.stagePhoto,.packet-photo,.packet-cover,.opening-item,.pbig,.lens-tile-photo,.libGrid');
     const blob=list?await listImage(state.id,img):await readSharedBlob(state.id);
     if(!current())return;
     if(!blob?.size){fail();return}
@@ -315,6 +315,15 @@ function createFelixStorage(device) {
      const commit=old=>{
       try{
        if(options.guard&&!options.guard(old,guardRead?.result)){tx.abort();return}
+       // A second P1 tab can change records while the comparison is open.
+       if(changed||packed.some(([k])=>['studio','ptext','photo','atelierDraft43','gloss','p1Prefs'].includes(k)||k.startsWith('project'))){
+        const checkpoint=packed.find(([k])=>k==='p1Undo43')?.[1];
+        if(checkpoint){
+         const check=kv.get('p1DataRevision43');
+         check.onsuccess=()=>{if((check.result??null)!==checkpoint.expected)tx.abort()}
+        }
+        kv.put(crypto.randomUUID(),'p1DataRevision43')
+       }
        const next=new Map(old);for(const [k,v] of packed)if(sharedRoots.has(k))next.set(k,v);
        const before=new Set(),after=new Set();
        for(const v of old.values())for(const h of sharedRefs(v))before.add(h);

@@ -2,7 +2,7 @@
 function createFelixBackup({
   $, put, get, toast, ask, today, esc, saveFile, openM, closeM,
   d2b, storageFmt, materializeShared, backupDataURL, lazyImageId, readSharedBlob, projectExport, sharedWrite,
-  storageEvent=()=>{}, cleanStudioTemplates, captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
+  p1Amount, storageEvent=()=>{}, cleanStudioTemplates, captureBackup, currentPhotos, applyFullBackup, restoreLegacy, hasDatabase,
   buildVersion, RATIOS, PD, PhotoFrames, stampSets, presetShape, projectShape
 }) {
   const backupActions = {};
@@ -56,7 +56,7 @@ function createFelixBackup({
       for(const k of Object.keys(v))v[k]=await decode(v[k],shared);
       return v;
     }
-    for(const k of Object.keys(data))data[k]=await decode(data[k],['studio','lens','pkgs'].includes(k));
+    for(const k of Object.keys(data))data[k]=await decode(data[k],['studio','lens','pkgs','library44'].includes(k));
     if(used.size!==images.length)throw Error('unused images');
     zipMedia.set(data,media);
     if(inspectBackupStructure(data).errors.length)throw Error('ZIPの記録に異常があります');
@@ -116,6 +116,18 @@ function createFelixBackup({
    };
    const lens=array(x.lens,'lens'),pkgs=array(x.pkgs,'pkgs'),studio=obj(x.studio)?x.studio:{};
    if(!obj(x.studio))error('studio','記録がありません');
+   if(x.library44!==undefined){
+     const lib=x.library44,items=array(lib?.items,'library44.items');
+     ids(items,'library44.items');
+     for(const k of ['favorites','trash'])if(array(lib?.[k],'library44.'+k).some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h)))error('library44.'+k,'写真IDが不正です');
+     for(const item of items){
+       const src=item?.src;
+       if(!/^[a-f0-9]{64}$/.test(item?.id)||typeof item?.name!=='string'||typeof item?.date!=='string'||!(
+         typeof src==='string'&&(pattern.test(src)||zipMedia.get(x)?.has('sharedImageV1:'+lazyImageId(src)))||
+         version===4&&obj(src)&&Number.isInteger(src.felixImage)&&table[src.felixImage]
+       ))error('library44.items','写真庫の画像が不正です')
+     }
+   }
    const purchaseIds=ids(lens,'lens');ids(pkgs,'pkgs');
    lens.forEach((v,i)=>{if(!obj(v)||!v.shop||!v.name)error('lens['+i+']','商品名またはショップ名がありません',v?.id)});
    pkgs.forEach((p,i)=>{if(!obj(p)||!Array.isArray(p.items)){error('pkgs['+i+']','荷物の商品一覧が不正',p?.id);return}p.items.forEach((v,j)=>{if(v?.lensId&&!purchaseIds.has(v.lensId))warnings.push({path:'pkgs['+i+'].items['+j+']',reason:'購入記録にない商品リンク（復元後の整理対象）'})})});
@@ -156,8 +168,9 @@ function createFelixBackup({
 
   /* Full portable backup: explicit allowlist, no credentials. */
   let backupBusy=false;
-  async function backupSnapshot(inline){
+  async function backupSnapshot(inline,allowEmpty=false){
    const captured=JSON.parse(JSON.stringify(captureBackup()));
+   captured.library44=await get('library44')||{items:[],favorites:[],trash:[]};
    const snapshot=inline?await materializeShared(captured):captured;
    const photos=currentPhotos().map(async ({url,z,x,y,rot})=>{
     const response=await fetch(url);if(!response.ok)throw Error('photo');
@@ -172,8 +185,8 @@ function createFelixBackup({
    // Settings alone are present even on a fresh install. Check all user content
    // after projects, photos and fonts are collected, before any file or upload.
    const {studio}=snapshot;
-   if(![snapshot.lens,snapshot.pkgs,snapshot.gloss,studio?.items,studio?.shipments,studio?.templates,
-     snapshot.ptext,snapshot.photos,snapshot.presets,snapshot.projects,snapshot.fonts]
+   if(!allowEmpty&&![snapshot.lens,snapshot.pkgs,snapshot.privateScan?.w,snapshot.privateScan?.ems,snapshot.gloss,studio?.items,studio?.shipments,studio?.templates,
+     snapshot.library44?.items,snapshot.ptext,snapshot.photos,snapshot.presets,snapshot.projects,snapshot.fonts]
      .some(rows=>Array.isArray(rows)&&rows.length)){
      const message='保存する記録が0件のため、バックアップを停止しました。以前のバックアップはそのままです。';
      storageEvent('空のバックアップを停止');
@@ -207,7 +220,7 @@ function createFelixBackup({
    if(!hasDatabase())throw Error('IndexedDB required');
    await sharedWrite(entries);
   }
-  async function restoreFull(x){
+  async function restoreFull(x,checkpoint=[],undo=false,merge=false){
    if(x.presets!==undefined&&(!Array.isArray(x.presets)||!x.presets.every(presetShape)||new Set(x.presets.map(p=>p.id)).size!==x.presets.length))return toast('デザインデータの形式が正しくありません');
    if(x.projects!==undefined&&(!Array.isArray(x.projects)||!x.projects.every(projectShape)||new Set(x.projects.map(p=>p.id)).size!==x.projects.length))return toast('作品データの形式が正しくありません');
    if(backupBusy)return;
@@ -216,8 +229,8 @@ function createFelixBackup({
    if(!obj(x.studio)||!list(x.studio.items)||!list(x.studio.shipments)||!list(x.studio.templates)||!list(x.lens)||!list(x.gloss)||!list(x.pkgs)||!obj(x.fx)||!obj(x.photo)||!list(x.ptext)||!list(x.photos)||x.photos.length>12||!list(x.fonts)||x.lens.some(r=>!obj(r)||!r.shop||!r.name)||x.ptext.some(t=>!obj(t)||typeof t.id!=='string'||!Number.isFinite(t.x)||!Number.isFinite(t.y)||!Number.isFinite(t.s)||t.s<=0||(!t.stamp&&typeof t.text!=='string')||(t.stamp&&(!Array.isArray(t.stamp)||!stampSets[t.stamp[0]]?.[1]?.[t.stamp[1]]))))return toast('バックアップの形式が正しくありません');
    if(!hasDatabase())return toast('完全復元には通常のSafariなどの保存領域が必要です');
    const incoming=cleanStudioTemplates?await cleanStudioTemplates(x.studio):x.studio;
-   const templateNote=incoming.templates.length?'定型文 '+incoming.templates.length+'件で現在の定型文を置き換えます。':'現在の定型文はそのまま残します。';
-   const ok=await ask('完全バックアップを復元します。現在の購入記録・売上・写真編集などを置き換えます。必要なら先に現在のバックアップを保存してください。\n購入 '+x.lens.length+'件 / 荷物 '+x.pkgs.length+'件 / 編集写真 '+x.photos.length+'枚 / フォント '+x.fonts.length+'個\n'+templateNote+'\nAPIキーと配送サービス接続は変更しません。','復元する');if(!ok||backupBusy)return;
+   const templateNote=undo?'変更前の定型文も復元します。':incoming.templates.length?'定型文 '+incoming.templates.length+'件で現在の定型文を置き換えます。':'現在の定型文はそのまま残します。';
+   const ok=merge?await ask('比較画面の優先順で統合します。変更前の控えは直近1回分だけ残ります。','統合する'):undo?await ask('現在のFelixと変更前の控えを入れ替えます。','元に戻す'):await ask('完全バックアップを復元します。現在の購入記録・売上・写真編集などを置き換えます。必要なら先に現在のバックアップを保存してください。\n購入 '+x.lens.length+'件 / 荷物 '+x.pkgs.length+'件 / 編集写真 '+x.photos.length+'枚 / フォント '+x.fonts.length+'個\n'+templateNote+'\nAPIキーと配送サービス接続は変更しません。','復元する');if(!ok||backupBusy)return;
    backupBusy=true;const photos=[],faces=[];
    try{
     const settings={...PD,...x.photo};if(!RATIOS.includes(settings.ratio)||![800,1200,1600,2000].includes(+settings.size))throw Error('settings');if(!Object.hasOwn(PhotoFrames.choices,settings.frame))settings.frame='none';
@@ -230,8 +243,8 @@ function createFelixBackup({
      if(!obj(f)||!/^FelixFont[a-f0-9]{32}$/i.test(f.key)||seen.has(f.key)||typeof f.name!=='string'||!/^data:application\/octet-stream;base64,/.test(f.data))throw Error('font');
      seen.add(f.key);const bytes=await d2b(f.data).arrayBuffer(),face=new FontFace(f.key,bytes);await face.load();faces.push({key:f.key,name:f.name,bytes,face});
     }
-    await applyFullBackup(x,settings,photos,faces,zipMedia.get(x));return true;
-   }catch(e){for(const p of photos)if(!currentPhotos().includes(p))URL.revokeObjectURL(p.url);toast('復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
+    await applyFullBackup(x,settings,photos,faces,checkpoint,undo);return true;
+   }catch(e){for(const p of photos)if(!currentPhotos().includes(p))URL.revokeObjectURL(p.url);toast(e?.name==='QuotaExceededError'?'容量不足で復元できませんでした。端末の空きを確認してください。':'復元できませんでした。ファイルと空き容量を確認してね')}finally{backupBusy=false}
   }
   function showBackupCopy(data){
    openM('<h2>バックアップをコピー</h2><p class="mute">ボタンでコピーできない場合は、テキスト欄を長押しして「すべてを選択」→「コピー」を選んでね。</p><textarea id="backupCopyText" aria-label="コピーするバックアップ" readonly></textarea><div class="acts"><button id="backupCopyNow" class="pri">コピー</button><button id="backupCopyFile">ファイルとして保存</button></div>');
@@ -287,10 +300,164 @@ function createFelixBackup({
    try{const data=JSON.parse(field.value);await restore(data)}catch{toast('バックアップ内容を読み込めません。コピーが途中で切れていないか確認してね')}finally{if(btn)btn.disabled=false}
   };
 
-  function restore(x){if(x?.felix===4){try{if(!Array.isArray(x.imageTable)||!x.imageTable.every(v=>typeof v==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)))throw Error('images');const table=x.imageTable;const decode=v=>{if(Array.isArray(v))return v.map(decode);if(v&&typeof v==='object'){if(Object.keys(v).length===1&&Object.hasOwn(v,'felixImage')){if(!Number.isInteger(v.felixImage)||!table[v.felixImage])throw Error('image reference');return table[v.felixImage]}return Object.fromEntries(Object.entries(v).map(([k,y])=>[k,decode(y)]))}return v};const {imageTable,...body}=x;return restoreFull({...decode(body),felix:3})}catch{return toast('画像データが正しくありません')}}if(x?.felix===3)return restoreFull(x);return restoreLegacy(x)}
-
-
-  // Google Drive: user-initiated OAuth, short-lived token held only in memory.
+  const undoKey='p1Undo43';
+  let previewBusy=false;
+  const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+  function mergeBackup(a,b){
+    const conflicts=[],z={...a},st=z.studio={...a.studio};
+    let same=0;
+    function join(label,left=[],right=[],key=v=>v.id){
+      const rows=left.slice(),index=new Map(rows.map(r=>[key(r),r]));
+      for(const row of right){
+        const id=key(row);
+        if(!id)throw Error(label+'の識別情報がありません');
+        if(index.has(id)){
+          if(canonical(index.get(id))!==canonical(row))conflicts.push(label+' '+String(id).slice(-16));
+          else same++;
+        }else{index.set(id,row);rows.push(row)}
+      }
+      return rows
+    }
+    // Different identifiers can describe different units even when the photo matches.
+    const purchased=new Map(a.lens.map(p=>[p.id,p]));
+    const identity=p=>p.orderId&&canonical([p.orderId,p.shop,p.name,p.texture||'']);
+    const known=new Set(a.lens.map(identity).filter(Boolean));
+    for(const p of b.lens){
+      if(!purchased.has(p.id)&&known.has(identity(p)))throw Error('同じ注文・商品に別のIDがあります。誤統合を防ぐため中止しました');
+      const prev=purchased.get(p.id);
+      if(prev&&prev.orderId&&p.orderId&&prev.orderId!==p.orderId)throw Error('商品IDと注文番号が一致しません');
+    }
+    z.lens=join('商品',a.lens,b.lens);
+    const trackKey=k=>String(k.track||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    const tracks=new Map();
+    for(const k of a.pkgs)if(k.track){const key=trackKey(k);if(!tracks.has(key))tracks.set(key,[]);tracks.get(key).push(k)}
+    const packets=new Map(a.pkgs.map(k=>[k.id,k]));
+    for(const k of b.pkgs){
+      if(k.track&&!packets.has(k.id)&&tracks.get(trackKey(k))?.some(old=>{const x=parcelShops(old,a.lens),y=parcelShops(k,b.lens);return x.size!==1||y.size!==1||x.has([...y][0])}))throw Error('同一パケットに別のIDがあります。箱を確認してください');
+      if(packets.has(k.id)&&packets.get(k.id).track!==k.track)throw Error('同じ箱IDに別のパケット番号があります');
+    }
+    z.pkgs=join('荷物',a.pkgs,b.pkgs).map(k=>({...k}));
+    const byBox=new Map(z.pkgs.map(k=>[k.id,k]));
+    for(const k of b.pkgs)if(packets.has(k.id)){
+      const old=byBox.get(k.id);
+      old.items=join('箱内商品',old.items,k.items,i=>i.lensId||i.id||canonical(i))
+    }
+    for(const k of ['items','shipments'])st[k]=join(k==='items'?'売上・在庫':'送料',a.studio[k],b.studio[k],r=>r.id||canonical(r));
+    for(const k of ['boxExtras','boxNumberHistory'])st[k]={...b.studio[k],...a.studio[k]};
+    st.templates=join('定型文',a.studio.templates,b.studio.templates,r=>canonical([r.name,r.text,r.category??0]));
+    z.gloss=join('用語',a.gloss,b.gloss,r=>r.zh);
+    z.fonts=join('フォント',a.fonts,b.fonts,r=>r.key);
+    z.presets=join('デザイン',a.presets,b.presets);
+    z.projects=join('作品',a.projects,b.projects);
+    if(b.photos?.length||b.ptext?.length){
+      if(!a.photos.length&&!a.ptext.length)Object.assign(z,{photos:b.photos,ptext:b.ptext,photo:b.photo});
+      else if(canonical([a.photo,a.photos,a.ptext])!==canonical([b.photo,b.photos,b.ptext]))conflicts.push('写真の編集中データ')
+    }
+    if(b.privateScan){
+      const l=a.privateScan||{},r=b.privateScan,d=z.privateScan={...l};
+      for(const k of ['o','w','s','ems'])d[k]=join('スキャン',l[k],r[k],v=>k==='o'?v.id:k==='ems'?v.codes[0]:v.no);
+      for(const k of ['links','owners','watch','manual','confirmed','adjust']){
+        for(const key of Object.keys(r[k]||{}))if(Object.hasOwn(l[k]||{},key)&&canonical(l[k][key])!==canonical(r[k][key])){
+          if(['links','owners'].includes(k))throw Error('注文の紐付けが異なるため統合できません');
+          conflicts.push('注文情報 '+key.slice(-10))
+        }
+        d[k]={...r[k],...l[k]}
+      }
+      d.directAt=Math.max(l.directAt||0,r.directAt||0);
+      d.rev=Math.max(l.rev||0,r.rev||0)+1;
+      if(l.boxes||r.boxes)d.boxes=join('箱',l.boxes,r.boxes);
+      delete d.list;delete d.user;
+      FelixImport.inspect(d,[])
+    }
+    if(b.library44){
+      const left=a.library44||{},right=b.library44;
+      const union=k=>[...new Set([...(left[k]||[]),...(right[k]||[])])];
+      z.library44={items:join('写真庫',left.items,right.items),favorites:union('favorites'),trash:union('trash')};
+    }
+    return {data:z,conflicts,same}
+  }
+  function figures(x){
+    const photos=new Set();
+    function walk(v){
+      if(typeof v==='string'&&v.startsWith('data:image/'))photos.add(v);
+      else if(v&&typeof v==='object')Object.values(v).forEach(walk)
+    }
+    walk(x);
+    const total=p1Amount(x.lens,x.privateScan||{});
+    return [x.lens.length,total.pieces,x.pkgs.length,photos.size,x.projects?.length||0,x.photos.length,x.studio.items.filter(r=>r.sold).length,x.studio.templates.length,x.gloss.length,x.fonts.length,(total.cents/100).toFixed(2),total.missing,x.library44?.items.length||0,x.library44?.favorites.length||0]
+  }
+  function preview(a,b,plan,undo,reason,old,source){
+    const current=figures(a),incoming=figures(b),merged=plan&&figures(plan.data);
+    const names=['商品','購入点数','荷物','画像（重複除外）','保存作品','編集中の写真','売却記録','定型文','用語','フォント','商品代（元）','単価不明','写真庫への追加','お気に入り'];
+    const row=values=>'<tr>'+values.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+    return new Promise(resolve=>{
+      openM('<h2>'+(undo?'変更前に戻す':'取り込み前の確認')+'</h2>'+(source?'<p style="overflow-wrap:anywhere">P1 ・ '+esc(source)+'</p><small>Felixだけの記録も残します。現在の件数が違う場合はやめてください。</small>':'')+'<table class="p1Compare">'+row(['項目','現在',undo?'戻した後':'読込元',...(merged?['統合後']:[])])+names.map((n,i)=>row([n,current[i],incoming[i],...(merged?[merged[i]]:[])])).join('')+'</table><small>商品代は返金済み・返金待ちを除く概算。送料は含みません。</small>'+
+       (plan?'<p>重複 '+plan.same+'件 ・ 差異 '+plan.conflicts.length+'件</p><small>統合では設定と同じIDの記録は'+(source?'P1':'現在のFelix')+'を優先します。'+esc(plan.conflicts.slice(0,6).join(' ／ '))+'</small><button class="pri wide" data-plan="merge">重複を除いて統合</button>':reason?'<p>'+esc(reason)+'</p>':'')+
+       (source?'':old?'<p>旧形式は統合のみ対応します。</p>':(undo?'<p>現在の内容と入れ替えます。</p>':'<p>置き換えると現在の注文や出品情報も読込元の内容になります。変更前の控えは端末に直近1回分だけ残ります。</p>')+
+       '<button class="wide" data-plan="replace">'+(undo?'この状態に戻す':'読込元で置き換える')+'</button>')+'<button class="wide ghost" data-plan="cancel">やめる</button>');
+      $('m').onclick=e=>{const el=e.target.closest('[data-plan]');if(!el&&e.target!==$('m'))return;closeM();resolve(el?.dataset.plan||'cancel')}
+    })
+  }
+  async function inlineBackup(x){
+    function expand(v,lookup){
+      const ref=lookup(v);
+      if(ref!==undefined)return ref;
+      if(Array.isArray(v))return v.map(item=>expand(item,lookup));
+      if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([key,item])=>[key,expand(item,lookup)]));
+      return v
+    }
+    const media=zipMedia.get(x);
+    if(media){
+      const table=new Map();
+      for(const [k,v] of media)table.set('data:,felix-shared-'+k.split(':')[1],await backupDataURL(v));
+      return expand(x,v=>table.get(v))
+    }
+    if(x.felix!==4)return x;
+    const {imageTable,...body}=x;
+    return expand({...body,felix:3},v=>v&&typeof v==='object'&&Object.hasOwn(v,'felixImage')?imageTable[v.felixImage]:undefined)
+  }
+  async function restore(x,undo=false,source=""){
+    if(backupBusy||previewBusy)return;
+    previewBusy=true;
+    try{
+      if(!hasDatabase())throw Error('安全な復元には端末の保存領域が必要です');
+      if(!x)throw Error('バックアップがありません');
+      const expected=(await get('p1DataRevision43'))??null;
+      const a=await backupSnapshot(true,true);
+      const old=x.felix===2||Array.isArray(x)||Array.isArray(x.records)||(!x.felix&&x.items&&x.templates);
+      if(old){
+        const lens=Array.isArray(x)?x:x.records||x.lens||[];
+        const studio=x.studio||(!x.felix&&x.items?x:null);
+        if(!lens.length&&!studio&&!x.gloss?.length)throw Error('旧形式の内容を確認してください');
+        x={felix:3,lens,studio:studio||{items:[],shipments:[],templates:[]},pkgs:x.pkgs||[],gloss:x.gloss||[],fx:{},photo:PD,photos:[],fonts:[],ptext:[]}
+      }
+      const check=await inspectBackupFile(null,x);
+      if(check.errors.length)throw Error('検査で異常が見つかりました。'+check.errors[0].reason);
+      const b=await inlineBackup(x);
+      if(b.privateScan)FelixImport.inspect(b.privateScan,[]);
+      let plan,reason='';
+      if(!undo)try{plan=source?mergeBackup(b,a):mergeBackup(a,b)}catch(e){reason='統合不可 ・ '+e.message}
+      if((old||source)&&!plan)throw Error(reason);
+      const mode=await preview(a,b,plan,undo,reason,old,source);
+      if(source&&mode!=="merge")return false;
+      if(mode==='cancel')return false;
+      const next=mode==='merge'?plan.data:b;
+      const verified=await inspectBackupFile(null,next);
+      if(verified.errors.length)throw Error(verified.errors[0].reason);
+      if(verified.warnings.length&&!await ask('注意 '+verified.warnings.length+'件 ・ '+verified.warnings[0].reason+'。続けますか？','続ける'))return false;
+      const snapshot=await FelixZip.pack(a,u=>d2b(u),()=>{});
+      await zipRead(snapshot);
+      const ok=await restoreFull(next,[[undoKey,{blob:snapshot,at:Date.now(),expected}]],undo,mode==='merge');
+      if(!ok)return false;
+      return true
+    }catch(e){if(source)throw e;toast('変更しませんでした。'+e.message);return false}
+    finally{previewBusy=false}
+  }
+  backupActions.p1Undo=async()=>{
+    const saved=await get(undoKey);
+    if(!saved)return toast('変更前の控えがありません');
+    try{await restore(await readBackupFile(saved.blob),true)}catch{toast('控えを読み込めませんでした')}
+  };
   const cloudClientId='838871443449-sprasaharar33l4jjqtnjoi8ba7d0ipj.apps.googleusercontent.com';
   let cloudToken='',cloudUntil=0,cloudBusy=false,cloudClient=null,cloudFiles=new Map(),cloudEver=false,cloudPending=false,cloudTimer=0,cloudLoadPromise=null;
   let cloudHistoryNext = '', recentBackupCount = 0;
@@ -346,13 +513,17 @@ function createFelixBackup({
     if(localRead(emailKey)==='off'){rememberHint(null);learnHint(cloudToken)}
     else rememberHint('off');
   };
-  function cloudRefresh(){paintHint();refreshFolder();cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
+  function cloudRefresh(){
+
+    get(undoKey).then(v=>{const b=$('p1Undo');if(b){b.hidden=!v;if(v)b.textContent='変更前に戻す ・ '+new Date(v.at).toLocaleString('ja-JP')}}).catch(()=>{});
+    paintHint();refreshFolder();cloudPaint();if(cloudValid())cloudStatus('接続済み ♡');else if(cloudEver)cloudStatus('Googleに再接続してください');}
   document.addEventListener('visibilitychange',cloudPaint);
   window.addEventListener('focus',cloudPaint);
   function cloudSchedule(){clearTimeout(cloudTimer);if(cloudValid())cloudTimer=setTimeout(()=>{cloudPaint();cloudSchedule()},Math.min(30000,Math.max(1,cloudUntil-Date.now())))}
   backupActions.cloudPrepare=async()=>{try{await cloudLoad();cloudStatus('準備完了。「Googleに接続」を押してね')}catch(e){cloudStatus(e.message)}};
   function cloudConnect(force=false){
     if(cloudBusy||cloudPending)return;
+
     if(!window.google?.accounts?.oauth2){backupActions.cloudPrepare();return}
     cloudPending=true;cloudPaint();
     const fail=message=>{cloudPending=false;cloudPaint();cloudStatus(message)};
@@ -668,8 +839,53 @@ function createFelixBackup({
   backupActions.cloudHistoryNext=(_,btn)=>{
     if(cloudHistoryNext)return cloudRun(btn,()=>loadCloudHistory(10,cloudHistoryNext));
   };
+  function productionNote(t){const n=$('productionNote');if(n)n.textContent=t;else toast(t)}
+  let productionBusy=false;
+  async function productionImport(file,name){
+    if(productionBusy||backupBusy||previewBusy)return;
+    productionBusy=true;
+    try{
+      productionNote('P1のZIPを検査しています…');
+      if(!file.size||!(await file.slice(0,2).text()==='PK'))throw Error('P1のZIPを解凍せずに選んでください。');
+      const data=await readBackupFile(file);
+      if(!data.privateScan&&!data.library44)throw Error('通常のP1で作成した最新の完全ZIPを選んでください。');
+      if(!Array.isArray(data.lens)||!data.studio)throw Error('P1の完全バックアップを選んでください。');
+      const ok=await restore(data,false,name||'P1のZIP');
+      productionNote(ok?'統合しました。購入商品と荷物を確認し、Felixの新しいZIPを保存してください。':'統合していません。');
+    }catch(e){productionNote('統合を停止しました。'+e.message)}
+    finally{productionBusy=false}
+  }
+  backupActions.productionZip=f=>productionImport(f,f.name);
+  backupActions.productionHistory=(_,btn)=>{
+    const list=$('productionList');list.replaceChildren();
+    if(!cloudValid())return productionNote('Driveの履歴にはP1と同じGoogle接続設定が必要です。設定なしで進めるには、DriveでP1ZIPをダウンロードし「P1ZIPを選んで比較」を押してください。');
+    return cloudRun(btn,async()=>{
+      try{
+        productionNote('P1のバックアップを検索中…');
+        const params=new URLSearchParams({q:"trashed = false and appProperties has { key='felixP1Backup' and value='1' }",fields:'files(id,name,size,createdTime)',orderBy:'createdTime desc',pageSize:'10'});
+        const data=await (await cloudFetch(cloudBase+'?'+params)).json();
+        if(!list.isConnected)return;
+        for(const f of data.files||[]){
+          if(!/\.zip$/i.test(f.name)||!Number(f.size))continue;
+          const b=document.createElement('button');
+          b.type='button';b.className='wide ghost';b.style.cssText='overflow-wrap:anywhere;margin-top:8px;white-space:normal';
+          b.textContent=f.name+' ・ '+storageFmt(Number(f.size))+'　比較する';
+          b.onclick=()=>cloudRun(b,async()=>{
+            try{
+              productionNote('P1ZIPを読み込み中…');
+              const file=await (await cloudFetch(cloudBase+'/'+encodeURIComponent(f.id)+'?alt=media')).blob();
+              if(file.size!==Number(f.size))throw Error('サイズが一致しません。');
+              if(list.isConnected)await productionImport(file,f.name)
+            }catch(e){productionNote(e.message)}
+          });
+          list.append(b)
+        }
+        productionNote(list.childElementCount?'新しい順に最大10件です。ファイル名と日時を確認してください。':'P1ZIPが見つかりません。DriveからダウンロードしたZIPを選んでください。')
+      }catch(e){productionNote(e.message)}
+    })
+  };
   backupActions.cloudRestore=(id,btn)=>cloudRun(btn,async()=>{
-    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const parsed=await readBackupFile(blob);const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}await restore(parsed);cloudStatus('復元処理終了。画面の通知を確認してください');
+    const f=cloudFiles.get(id);if(!f)throw Error('履歴を再取得してください');cloudStatus('ダウンロード・検査中…');const r=await cloudFetch(cloudBase+'/'+encodeURIComponent(id)+'?alt=media');const blob=await r.blob();if(Number(f.size)!==blob.size)throw Error('ファイルサイズが一致しません');const parsed=await readBackupFile(blob);const report=await inspectBackupFile(blob,parsed);if(report.errors.length)throw Error('検査で異常が見つかりました。復元しません');if(report.warnings.length&&!await ask('検査で '+report.warnings.length+' 件の注意事項があります。続けますか？','続ける')){cloudStatus('復元を中止しました');return}if(!await ask('現在のデータは別途バックアップ済みですか？ 復元すると現在の記録が置き換わります。','確認済み')){cloudStatus('復元を中止しました');return}const done=await restore(parsed);cloudStatus(done?'復元しました':'復元は行われませんでした');
   });
 
   return {actions: backupActions, runBackupInspection, readBackupFile, restore, writeFullBackup,
