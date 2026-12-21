@@ -1042,7 +1042,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797866501"></script>
 <script src="calculations.js?v=1797876105"></script>
-<script src="panda-express.js?v=1797858001"></script>
+<script src="panda-express.js?v=1797877206"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -2252,12 +2252,12 @@ function orderDeliveryStatus(r,k,info){
  if(String(k?.intl||r.intl||'').trim()||k?.status==='国際輸送中')return '国際輸送中';
  if(info?.state==='返送済み'||k?.status==='返送済み')return '返送済み';
  if(info?.historical)return '配送状況未確認';
- if(info?.inbound||['入庫済み','倉庫内の荷物','在庫中'].includes(k?.status))return '入庫済み';
+ if(info?.inbound||(k&&pandaExpress.confirmedInbound(k)))return '入庫済み';
  const state=info?.state||k?.status;
  if(['発送待ち','集荷待ち'].includes(state))return state;
  if(state==='配達済み')return '中台の入庫待ち';
  if(['発送済み','集荷済み','引受済み','輸送中','配送中','配達中','中台へ配送中'].includes(state)||(k&&pandaExpress.deliveryStage(k)==='toWarehouse'))return '中台へ配送中';
- if(k&&!k.autoTrack&&Number(k.kg)>0&&!state)return '入庫済み';
+ if(k?.track&&!state)return '中台の入庫待ち';
  return '配送状況未確認'
 }
 // Keep the scan links intact for repeat imports. Only the order view is filtered.
@@ -2312,6 +2312,9 @@ function packetFeed(data,db,products,packages,stages){
   return isImg(src)?'<img loading="lazy" decoding="async" alt="" src="'+esc(src)+'">':'<span class="feedFallback">'+ic('bag')+'</span>'
  };
  const alerts=p1Warnings(p1Timers(db,products,packages,data,p1Prefs.start,stages),today());
+ // The Items registration order is authoritative, including same-day additions.
+ const addedRank=new Map(products.map((r,i)=>[r.id,products.length-i]));
+ const rankOf=r=>addedRank.get(r.id)||0;
  const registered=new Map(data.map(o=>[o.id,Number(o.at)||0]));
  const waiting=new Map();
  for(const box of stages.wait.groups.values())for(const {order,r} of box.items){
@@ -2326,7 +2329,7 @@ function packetFeed(data,db,products,packages,stages){
    const at=registered.get(o.id)||0;
    return days.length?Math.min(...days)+at/1e7:at
   });
-  return {g,shop:[...new Set(orders.map(o=>o.shop))].join('・'),new:Math.max(...times),old:Math.min(...times),
+  return {g,added:Math.max(0,...orders.flatMap(o=>o.rows.map(x=>rankOf(x.r)))),shop:[...new Set(orders.map(o=>o.shop))].join('・'),new:Math.max(...times),old:Math.min(...times),
    since:Math.min(...orders.map(o=>waiting.get(o.id)??Infinity)),
    lookup:[g.no,...orders.flatMap(o=>[o.shop,o.id])].map(p1Key).join('|')}
  });
@@ -2343,6 +2346,7 @@ function packetFeed(data,db,products,packages,stages){
  }
  for(const members of manual.values()){
   const amount=p1Amount(members,db),no=feedTrack(members[0].track);
+  const added=Math.max(0,...members.map(rankOf));
   const dates=members.map(r=>Date.parse(r.date)).filter(Number.isFinite);
   const newest=Math.max(0,...dates),oldest=dates.length?Math.min(...dates):0;
   const shop=[...new Set(members.map(r=>r.shop))].join('・');
@@ -2358,8 +2362,8 @@ function packetFeed(data,db,products,packages,stages){
    g.total+=amount.pieces;
    row.shop=[...new Set([...Array.from(g.orders.values(),o=>o.shop),...members.map(r=>r.shop)].filter(Boolean))].join('・');
    row.lookup+='|'+lookup;
-   row.new=Math.max(row.new,newest);row.old=Math.min(row.old,oldest||row.old);
-  }else rows.push({shop,lookup,new:newest,old:oldest,since:Infinity,g:{no,members,amount,waiting:waitingCount,adjusted}})
+   row.added=Math.max(row.added,added);row.new=Math.max(row.new,newest);row.old=Math.min(row.old,oldest||row.old);
+  }else rows.push({shop,lookup,added,new:newest,old:oldest,since:Infinity,g:{no,members,amount,waiting:waitingCount,adjusted}})
  }
  // Only use explicit product links. Two shops can share a tracking string.
  const assigned=new Map();
@@ -2435,7 +2439,7 @@ function packetFeed(data,db,products,packages,stages){
  feed27={rows,render};
  const utility='<small class="p1Counts"></small>';
  return '<section class="feed" aria-label="注文一覧"><div class="fileTools" id="archiveTools"><button data-act="archiveView" data-id="now">進行中 '+rows.filter(r=>!r.archived).length+'</button><button data-act="archiveView" data-id="past">アーカイブ '+rows.filter(r=>r.archived).length+'</button></div>'+
-  '<div class="p1search lens-search-row"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input type="search" id="p1Query" aria-label="スタジオ名・パケットID・注文番号で検索" placeholder="店名・パケットID・注文番号" autocomplete="off"></div><details class="lens-filter-menu" id="p1Filters"><summary>絞り込み</summary><div class="p1bar"><label for="p1Sort">並び替え</label><select id="p1Sort"><option value="new">新しい注文順</option><option value="old">古い注文順</option><option value="wait">発送待ちが長い順</option><option value="shop">スタジオ名順</option></select><button data-act="p1Filter" data-id="waiting" aria-pressed="false">返金待ちのみ</button> <button data-act="p1Filter" data-id="refund" aria-pressed="false">返金のある注文</button></div></details></div><div class="p1feedback"><div class="p1result" role="status" aria-live="polite"></div><button type="button" data-act="p1Clear" hidden>解除</button></div>'+utility+'<div id="p1Cards"></div><div id="p1Pages" hidden><button class="ghost" data-act="p1Page" data-id="-1">‹ 前へ</button><small aria-live="polite"></small><button class="ghost" data-act="p1Page" data-id="1">次へ ›</button></div></section>'
+  '<div class="p1search lens-search-row"><div class="lens-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><input type="search" id="p1Query" aria-label="スタジオ名・パケットID・注文番号で検索" placeholder="店名・パケットID・注文番号" autocomplete="off"></div><details class="lens-filter-menu" id="p1Filters"><summary>絞り込み</summary><div class="p1bar"><label for="p1Sort">並び替え</label><select id="p1Sort"><option value="added">追加日（新→古）</option><option value="new">新しい注文順</option><option value="old">古い注文順</option><option value="wait">発送待ちが長い順</option><option value="shop">スタジオ名順</option></select><button data-act="p1Filter" data-id="waiting" aria-pressed="false">返金待ちのみ</button> <button data-act="p1Filter" data-id="refund" aria-pressed="false">返金のある注文</button></div></details></div><div class="p1feedback"><div class="p1result" role="status" aria-live="polite"></div><button type="button" data-act="p1Clear" hidden>解除</button></div>'+utility+'<div id="p1Cards"></div><div id="p1Pages" hidden><button class="ghost" data-act="p1Page" data-id="-1">‹ 前へ</button><small aria-live="polite"></small><button class="ghost" data-act="p1Page" data-id="1">次へ ›</button></div></section>'
 }
 ACT.p1Panda=(id,button,event)=>{
  event?.preventDefault();
@@ -2509,7 +2513,7 @@ function directStages(data,db,products,packages){
    const no=k?.track||r.track||info?.no||'';
    let stage='unknown',note='微店の「查看物流」で配送情報を取り込んでね';
    if(!k&&!no&&!info&&!order.why.includes('保留')){stage='wait';note='パケットID待ち'}else
-   if(k&&(!k.autoTrack||info?.inbound&&info.no===k.track)){
+   if(k&&pandaExpress.confirmedInbound(k)&&(!k.autoTrack||info?.inbound&&info.no===k.track)){
     stage='stock';note=info?.historical?'前回の入庫記録':'倉庫内の荷物';
    }else if(!info||info.no!==no||info.inbound||k){
     if(k||info||order.why.includes('保留'))note='照合履歴で番号と明細を確認';
@@ -2615,7 +2619,7 @@ function p1Packet(id,n,button){
  return  choices.map(s=>`<button class="p1edit" data-act="p1Id" data-id="${id}:${esc(s.no)}">配送スキャンから選ぶ　${esc(s.no)}</button>`).join('')
 }
 const p1Defaults={wait:30,route:7,refund:7};
-let p1Prefs={...p1Defaults,start:today()},p1Query='',p1Mode='',p1Sort='new';
+let p1Prefs={...p1Defaults,start:today()},p1Query='',p1Mode='',p1Sort='added';
 function p1Settings(value){
  const p={...p1Defaults,start:/^\d{4}-\d\d-\d\d$/.test(value?.start)?value.start:today()};
  p.hiddenOrders=Array.isArray(value?.hiddenOrders)?[...new Set(value.hiddenOrders.filter(id=>typeof id==='string'&&id))]:[];
@@ -2666,6 +2670,7 @@ function p1Key(s){return String(s).normalize('NFKC').toLowerCase().replace(/[\s-
 function p1SortFeed(){
  const collator=new Intl.Collator('ja',{numeric:true});
  feed27.rows.sort((x,y)=>{
+  if(p1Sort==='added')return y.added-x.added;
   if(p1Sort==='old')return x.old-y.old;
   if(p1Sort==='shop')return collator.compare(x.shop,y.shop)||y.new-x.new;
   if(p1Sort==='wait')return x.since-y.since||y.new-x.new;
@@ -2701,7 +2706,7 @@ function p1FilterFeed(scroll=false){
  feed27.matches=scope.filter(({lookup,g})=>(!q||lookup.includes(q))&&(!p1Mode||(p1Mode==='waiting'?g.waiting>0:g.adjusted)));
  const count=feed27.matches.length;
  p1DrawPage();
- if(p1Sort!=='new')label=[label,$('p1Sort').selectedOptions[0].textContent].filter(Boolean).join('・');
+ if(p1Sort!=='added')label=[label,$('p1Sort').selectedOptions[0].textContent].filter(Boolean).join('・');
  $('p1Filters').classList.toggle('active',!!label);
  feed.querySelector('[data-act="p1Clear"]').hidden=!p1Query&&!label;
  const status=feed.querySelector('.p1result');
@@ -2709,7 +2714,7 @@ function p1FilterFeed(scroll=false){
  if(scroll&&status.getBoundingClientRect().bottom>window.innerHeight*.58)feed.scrollIntoView({block:'start'})
 }
 ACT.p1Filter=(id)=>{const menu=$('p1Filters');menu.open=false;menu.querySelector('summary').focus({preventScroll:true});offset27=0;p1Mode=p1Mode===id?'':id;p1FilterFeed(true)};
-ACT.p1Clear=()=>{offset27=0;p1Sort=$('p1Sort').value='new';p1SortFeed();p1Query=p1Mode='';$('p1Query').value='';p1FilterFeed(true)};
+ACT.p1Clear=()=>{offset27=0;p1Sort=$('p1Sort').value='added';p1SortFeed();p1Query=p1Mode='';$('p1Query').value='';p1FilterFeed(true)};
 function dismissTools(e){
  for(const menu of [$('p1Filters')])if(menu?.open&&!menu.contains(e.target))menu.open=false
 }
@@ -4160,7 +4165,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797876105';
+const BUILD='1797877206';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

@@ -738,8 +738,13 @@ function boxFreightSummary(intl){
   return '<div class="box-freight-summary"><small>'+esc(matches.length>1?'送料が重複しています':sh?'送料登録済み · '+(sh.cur==='CNY'?sh.orig+'元（'+yen(sh.cost)+'）':yen(sh.cost)):'送料未登録')+'</small>'+(count?'<p class="mute">'+esc(pieceFreightText(sh,count))+'</p>':'')+'<button class="ghost wide" data-act="boxFreight" data-id="'+esc(intl)+'">'+(matches.length>1?'送料の重複を整理':sh?'送料を編集':'送料を登録')+'</button></div>';
 }
 function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3>${ks[0].autoEMS?.length?`<small>全追跡番号　${esc(ks[0].autoEMS.join(" ／ "))}<br>課金重量　${esc(ks[0].chargeKg)} kg</small><br>`:""}<small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金済み・返金待ち ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div><button class="ghost wide" data-act="renameBox" data-id="${esc(intl)}">追跡番号を変更</button>${boxNumberHistory(intl)}${boxStatusBar(intl,stage)}${boxFreightSummary(intl)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
+function confirmedInbound(k){
+ const track=normT(k.track), status=String(k.status||'').trim();
+ if(!track||normT(k.intl)||(k.autoTrack&&normT(k.autoTrack)!==track))return false;
+ return ['入庫済み','倉庫内の荷物','在庫中','已入库','已入庫'].includes(status);
+}
 function packetCloudStage(k){
- return normT(k.intl)?deliveryStage(k):'warehouse';
+ return normT(k.intl)?deliveryStage(k):confirmedInbound(k)?'warehouse':'pending';
 }
 function cloudPackets(){
  return appState.packages.map(k=>({...k,items:boxItems(k)}));
@@ -755,8 +760,14 @@ for(const [id] of deliveryClouds){
   const count=id==='warehouse'?packets.filter(k=>stage(k)==='warehouse').length:[...stages.values()].filter(s=>s===id).length;
   const el=$('cloud-'+id);el.textContent=count+'件';el.parentElement.setAttribute('aria-pressed',String(cloudFilter===id));
 }
-const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else none.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(packetSummary).join('');
-else if(none.length)h+=`<details class="card pkd warehouse-panel" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>倉庫内の荷物</b><small>箱分け前のパケット</small></span><strong class="warehouse-count">${none.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${none.map(packetSummary).join('')}</div></details>`;$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
+const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[],pending=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else if(stage(k)==='warehouse')none.push(k);else pending.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(packetSummary).join('');
+else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け前',none);
+h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
+function packetPanel(key,title,subtitle,rows){
+ if(!rows.length)return '';
+ return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(packetSummary).join('')}</div></details>`;
+}
+$('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
 for(const d of $('plist').querySelectorAll('.box-gallery')){
  const group=G.get(d.dataset.galleryId),grid=d.querySelector('.pgrid');
  const sync=()=>{if(!d.open){grid.replaceChildren();return}if(!grid.hasChildNodes())grid.innerHTML=group?.ks.map(packetGallery).join('')||'<p class="mute">まだ中身がありません</p>'};
@@ -822,6 +833,6 @@ async function initializeTracking(){
 
   return {
     get packageRevision(){return packageRevision}, pandaOpenBox, savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight, previewFreightProfit,
-    checkedProducts, deliveryStage, packetPieces, aiErr, shrink, initializeTracking
+    checkedProducts, deliveryStage, confirmedInbound, packetPieces, aiErr, shrink, initializeTracking
   };
 }

@@ -1282,3 +1282,31 @@ test('Diagnostics stay opt-in, coalesce writes, retry offline and exclude conten
   await expect(page.locator('#storageEvents')).toContainText('起動完了');
   expect(sent.length).toBe(3);
 });
+
+test('Domestic packet ID waits for confirmed intake, with consistent warehouse count',async({page})=>{
+ const pkgs=['','配達済み','入庫済み','国際輸送中'].map((status,i)=>({id:'p'+i,track:'FAKE00000'+i,status,intl:i===3?'TESTBOX000001':'',items:[],shots:[]}));
+ await refundFixture(page,{pkgs});
+ await openFelix(page,'pkg');
+ const waiting=page.locator('.warehouse-panel[data-stage=pending]');
+ const stocked=page.locator('.warehouse-panel[data-stage=warehouse]');
+ await expect(waiting.locator('.packet-summary')).toHaveCount(2);
+ await expect(waiting).toContainText('FAKE000000');
+ await expect(stocked.locator('.packet-summary')).toHaveCount(1);
+ await expect(stocked).toContainText('FAKE000002');
+ await expect(page.locator('#cloud-warehouse')).toHaveText('1件');
+ await expect(page.locator('#cloud-international')).toHaveText('1件');
+ await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
+ await expect(page.locator('#plist')).not.toContainText('FAKE000000');
+ await expect(page.locator('#plist')).toContainText('FAKE000002');
+ expect((await refundFixture(page)).packages).toEqual(pkgs);
+});
+test('Orders use Items registration order even for backdated and grouped purchases',async({page})=>{
+ const lens=['Newest','Second','Oldest','Newest'].map((shop,i)=>({shop,name:'item'+i,id:'manual'+i,track:'FAKE00000'+(i%3),date:i===2?'2026-12-01':'2026-01-01',qty:'1',price:'10',state:'購入済み'}));
+ await refundFixture(page,{lens});
+ await openFelix(page,'orders');
+ await expect(page.locator('#p1Sort')).toHaveValue('added');
+ const cards=page.locator('#p1Cards .feedCard');
+ await expect(cards).toHaveCount(3);
+ await expect(cards).toHaveText([/Newest/,/Second/,/Oldest/]);
+ expect((await refundFixture(page)).purchases).toEqual(lens);
+});
