@@ -16,9 +16,9 @@ test.beforeEach(async ({ page, baseURL }) => {
     return route.continue();
   });
 
-  // Every test starts with a new browser context and dismisses the welcome dialog.
+  // Every test starts with a new browser context.
   await openFelix(page, 'home');
-  await page.locator('#lovex').click();
+  await expect(page.locator('#hero')).toBeVisible();
 });
 
 test('Home is available only in the bottom menu', async ({ page }) => {
