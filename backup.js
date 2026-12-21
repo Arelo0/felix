@@ -535,7 +535,7 @@ function createFelixBackup({
         if(r.error||!r.access_token){fail('接続できませんでした。もう一度試してください');return}
         const seconds=Number(r.expires_in);if(!Number.isFinite(seconds)||seconds<=0){fail('認証期限を確認できませんでした');return}
         if(force&&localRead(emailKey)!=='off')rememberHint(null);
-        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;clearCloudHistory();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');learnHint(cloudToken);refreshFolder();
+        cloudToken=r.access_token;cloudUntil=Date.now()+seconds*1000;cloudEver=true;cloudPending=false;clearCloudHistory();cloudPaint();cloudSchedule();cloudStatus('接続済み ♡');prepareNotice('接続済み ♡ 専用フォルダを準備できます。');learnHint(cloudToken);refreshFolder();
       },error_callback:()=>fail('認証画面が閉じられたか、開けませんでした')});
       cloudClient.requestAccessToken({prompt:force?'select_account':''});
     }catch(e){fail('接続できませんでした')}
@@ -826,15 +826,34 @@ function createFelixBackup({
     }
     return id;
   }
-  backupActions.smartPrepare=(_,btn)=>cloudRun(btn,async()=>{
+  function prepareNotice(message){
+    if($('prepareNotice'))$('prepareNotice').textContent=message;
+  }
+  backupActions.smartPrepare=(_,btn)=>{
+    if(cloudBusy||backupBusy||cloudPending){prepareNotice('別の操作が終わるまでお待ちください。');return}
+    if(!cloudValid()){
+      cloudPaint();
+      prepareNotice('先にGoogleに接続してから、もう一度「専用フォルダだけ準備」を押してください。');
+      document.querySelector('[data-act=cloudConnect]')?.scrollIntoView({block:'center'});
+      cloudStatus('専用フォルダの準備にはGoogleへの接続が必要です。接続後にもう一度準備を押してください。');
+      return;
+    }
+    const original=btn?.textContent;
+    if(btn)btn.textContent='保存先を確認中…';
+    prepareNotice('Google Driveで保存先を確認しています…');
+    const slow=setTimeout(()=>prepareNotice('Google Driveの応答を待っています。もう一度押す必要はありません。'),12000);
+    return cloudRun(btn,async()=>{
     try{
       const folder=await backupDestination();
       smartError(folder,'先に通常のバックアップ用フォルダを指定してください。');
       const target=await smartMeta(folder.id);
       smartError(!smartKind(target)&&target.parents?.length===1,'親フォルダを確認できません。保存先は変更していません。');
+      if(btn)btn.textContent='専用フォルダを準備中…';
       await smartHome(folder.id,target,true,true);
-    }catch(e){smartMessage(e.message)}
-  });
+      prepareNotice($('smartNote')?.textContent||'準備完了 ♡');
+    }catch(e){prepareNotice(e.message);smartMessage(e.message)}
+    }).finally(()=>{clearTimeout(slow);if(btn)btn.textContent=original});
+  };
   async function smartDirs(create){
     const folder=await backupDestination();
     const parent=folder?.id||(await smartMeta('root')).id;
