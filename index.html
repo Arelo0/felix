@@ -1028,7 +1028,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="storage.js?v=1797860201"></script>
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797860801"></script>
-<script src="calculations.js?v=1797858001"></script>
+<script src="calculations.js?v=1797861901"></script>
 <script src="panda-express.js?v=1797858001"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
@@ -1149,7 +1149,7 @@ const saveG=async()=>{try{await put('gloss',G);return true}catch(e){toast('保�
 const saveL=async changed=>{try{if(changed)await saveProducts(L,changed);else await put('lens',L);return true}catch(e){toast('保存できませんでした。容量を確認してね');return false}};
 
 /* ---------- data ---------- */
-const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:5,weights:[50,100,200,300,500,1000]};
+const SET0={rate:24.5,autoRate:true,payFee:2,kg:475,freightDefaultVersion:2,fee:sellingDefaults.fee,weights:[50,100,200,300,500,1000]};
 const SIZES=['極小','小','中','大','特大','超特大'];
 function fixS(x){if(!x||typeof x!=='object')x={};const w=x.settings?.weights;const oldFreight=x.settings?.freightDefaultVersion==null&&Number(x.settings?.kg)===750;return{boxExtras:{...(x.boxExtras||{})},boxNumberHistory:{...(x.boxNumberHistory||{})},items:Array.isArray(x.items)?x.items:[],shipments:Array.isArray(x.shipments)?x.shipments:[],listingDefaultsAdded:true,retiredLettersRemoved:true,emptyPaymentRemoved:true,templates:Array.isArray(x.templates)?x.templates:[],settings:{...SET0,...(x.settings||{}),kg:oldFreight?SET0.kg:(x.settings?.kg??SET0.kg),weights:Array.isArray(w)&&w.length===6?w.map(Number):[...SET0.weights]}}}
 // Match the retired stock text without shipping the original sentences.
@@ -1412,17 +1412,21 @@ ACT.toggleProduct=id=>{
   else if(b.dataset.act==='toggleProduct')b.textContent=pickedProducts.has(id)?'✓ 選択中':'選択'
  }
 };
-function marketFee(y,n){
- if(!y)return Math.floor(n/10);
- const fee=Math.floor((n*454+5000)/10000);
- return fee+Math.floor(fee/10)
+function marketRate(y){
+ if(!y)return sellingDefaults.mercari;
+ const rate=Number(S.settings.fee??sellingDefaults.fee);
+ return rate>=0&&rate<100?rate:sellingDefaults.fee
 }
+function marketFee(y,n){return saleFeeEstimate(n,marketRate(y))}
 function marketSuggestion(n){
  if(!Number.isSafeInteger(n)||n<=0||n>99999999)return 0;
  const net=n-marketFee(false,n);
- let price=Math.ceil(net/10)*10;
- while(price-marketFee(true,price)<net)price+=10;
- return price
+ let lo=1,hi=9999999;
+ while(lo<hi){
+  const mid=Math.floor((lo+hi)/2),price=mid*10;
+  if(price-marketFee(true,price)>=net)hi=mid;else lo=mid+1
+ }
+ return lo*10-marketFee(true,lo*10)>=net?lo*10:0
 }
 function listingCosts(p){
  const box=purchaseShipment(p),pieces=allocatedPieces(box),grams=purchaseGrams(p.weight);
@@ -1444,9 +1448,14 @@ ACT.prepareListing=id=>{
  const original=p.photo||p.source;
  const d=p.saleDraft?.v===1?structuredClone(p.saleDraft):{
   v:1,template:template?.name||'',pattern:template?.text||'{スタジオ名}\n\n- テクスチャ: {素材}',
-  base:costs.base,ship:costs.ship,post:'',photos:original?[original]:[],auto:true,
+  base:costs.base,ship:costs.ship,post:sellingDefaults.domestic,pack:sellingDefaults.pack,photos:original?[original]:[],auto:true,
   sites:[0,1].map(i=>({shop:alias('shop',i)||(i?tr(p.shop):p.shop),texture:alias('texture',i)||(i?p.textureJP||tr(p.texture):p.texture)||'',include:false,name:p.jp||'',price:'',title:null,body:null}))
  };
+ // Earlier drafts stored a single amount for shipping and packaging.
+ if(d.pack==null){
+  if(d.post==null||d.post===''){d.post=sellingDefaults.domestic;d.pack=sellingDefaults.pack}
+  else{d.pack=0;d.legacyPost=true}
+ }
  let y=0,site=d.sites[0],busy=false,dirty=false;
  const title=()=>[site.shop,site.include?site.name:'','スクイーズ 捏捏 squishy'].map(s=>String(s||'').trim()).filter(Boolean).join(' ');
  function body(){
@@ -1474,10 +1483,12 @@ ACT.prepareListing=id=>{
  <button id="lsMore" class="mini">全文を見る ﹀</button><small id="lsNotice"></small>
  <div class="calc"><label class="lr"><b>販売価格（円）</b><input id="lsPrice" type="number" inputmode="numeric" min="1" max="99999999" placeholder="未入力"></label>
  <button id="lsOffer" class="mini"></button>
- <div class="lr">販売手数料（概算）<b id="lsFee"></b></div>
+ <div class="lr"><span id="lsRate"></span><b id="lsFee"></b></div>
  <div class="lr">原価・送料<b id="lsCost"></b></div>
  <details id="lsCosts"><summary>原価・送料を確認する</summary><small>1点分 ／ ${esc(costs.method)}。全項目の入力後に利益を表示。送料なしは0を入力。</small>
- ${field('base','仕入れ（円）',true)}${field('ship','海外送料（円）',true)}${field('post','国内送料・梱包（円）',true)}
+ ${field('base','仕入れ（円）',true)}${field('ship','海外送料（円）',true)}<div class="pair">${field('post','国内送料（円）',true)}${field('pack','梱包費（円）',true)}</div>
+ <small id="lsOld" ${d.legacyPost?'':'hidden'}>旧下書きの合計額を国内送料に引き継ぎました。梱包費は含まれています。</small>
+ <button id="lsDefault" class="mini">国内送料・梱包費を利益計算の初期値に戻す</button>
  <button id="lsResetCosts" class="mini">最新の仕入れ・海外送料で再計算</button></details>
  <div class="lr amount">予想利益<b id="lsProfit"></b></div></div>
  <div class="pair"><button id="lsCT">タイトルをコピー</button><button id="lsCB">本文をコピー</button></div>
@@ -1494,9 +1505,10 @@ ACT.prepareListing=id=>{
   if(d.auto)d.sites[1].price=proposed||'';
   if(y&&d.auto)el('Price').value=site.price;
   const n=+site.price,good=valid(site.price)&&n>0,fee=marketFee(y,n);
-  const ready=[d.base,d.ship,d.post].every(valid),cost=+d.base + +d.ship + +d.post;
+  const ready=[d.base,d.ship,d.post,d.pack].every(valid),cost=+d.base + +d.ship + +d.post + +d.pack;
   el('Offer').textContent=proposed?(y?(d.auto?'自動提案中 ':'提案に戻す '):'ヤフフリ提案 ')+fmt(proposed):'メルカリ価格から自動提案';
   el('Offer').disabled=!proposed;
+  el('Rate').textContent='販売手数料（'+marketRate(y)+'%・概算）';
   el('Fee').textContent=good?fmt(fee):'—';
   el('Cost').textContent=ready?fmt(cost):'送料等を入力';
   el('Profit').textContent=ready&&good?fmt(n-fee-cost):'—'
@@ -1528,12 +1540,13 @@ ACT.prepareListing=id=>{
  on('Offer',()=>{if(y){d.auto=true;dirty=true}else y=1;render()});
  el('Price').oninput=e=>{if(y)d.auto=false;site.price=e.target.value;calc()};
  function costsUI(){
-  for(const k of ['base','ship','post']){
-   el(k).value=d[k];el(k).oninput=e=>{d[k]=e.target.value;calc()}
+  for(const k of ['base','ship','post','pack']){
+   el(k).value=d[k];el(k).oninput=e=>{d[k]=e.target.value;if(k==='post'||k==='pack'){delete d.legacyPost;el('Old').hidden=true}calc()}
   }
-  el('Costs').open=![d.base,d.ship,d.post].every(valid)
+  el('Costs').open=![d.base,d.ship,d.post,d.pack].every(valid)
  }
  costsUI();
+ on('Default',()=>{d.post=sellingDefaults.domestic;d.pack=sellingDefaults.pack;delete d.legacyPost;el('Old').hidden=true;dirty=true;costsUI();el('Costs').open=true;calc()});
  on('ResetCosts',()=>{d.base=costs.base;d.ship=costs.ship;dirty=true;costsUI();calc()});
  root.oninput=()=>dirty=true;
  el('Title').oninput=e=>{site.title=e.target.value;notice()};
@@ -1626,7 +1639,7 @@ ACT.prepareListing=id=>{
   if(busy)return;
   const {available,sold}=listing(p),q=el('Qty').valueAsNumber;
   if(done&&(!Number.isSafeInteger(q)||q<0||q>available))return msg('0〜'+available+'点を指定してね');
-  if([...d.sites.map(s=>s.price),d.base,d.ship,d.post].some(v=>v!==''&&!valid(v)))return msg('金額は0以上の整数で入力してね');
+  if([...d.sites.map(s=>s.price),d.base,d.ship,d.post,d.pack].some(v=>v!==''&&!valid(v)))return msg('金額は0以上の整数で入力してね');
   busy=true;root.firstElementChild.disabled=true;
   try{
    if(!idb)throw Error();
@@ -3923,7 +3936,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797861401';
+const BUILD='1797861901';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
