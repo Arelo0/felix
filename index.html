@@ -1440,19 +1440,20 @@ ACT.prepareListing=id=>{
  countSales();
  const p=byId(id),base=L;
  if(!p||!listing(p).available)return toast('出品できる在庫がありません');
- const templates=S.templates.filter(t=>![1,2].includes(t.category)&&t.text?.trim());
+ const template=S.templates.find(t=>![1,2].includes(t.category)&&String(t.name).trim()==='商品説明文'&&t.text?.trim());
  const recent=L.filter(x=>x.saleDraft?.v===1).sort((a,b)=>b.saleDraft.at-a.saleDraft.at);
- const prev=recent[0]?.saleDraft;
- const template=templates.find(t=>t.name===prev?.template)||templates.find(t=>/テクスチャ|\{素材\}/.test(t.text))||templates[0];
  const alias=(key,i)=>recent.find(x=>p[key]&&x[key]===p[key])?.saleDraft.sites[i][key];
  const tr=s=>G.find(g=>g.zh===s)?.ja||s||'';
  const costs=listingCosts(p);
  const original=p.photo||p.source;
  const d=p.saleDraft?.v===1?structuredClone(p.saleDraft):{
-  v:1,template:template?.name||'',pattern:template?.text||'{スタジオ名}\n\n- テクスチャ: {素材}',
+  v:1,
   base:costs.base,ship:costs.ship,post:sellingDefaults.domestic,pack:sellingDefaults.pack,photos:original?[original]:[],
   sites:[0,1].map(i=>({shop:alias('shop',i)||(i?tr(p.shop):p.shop),texture:alias('texture',i)||(i?p.textureJP||tr(p.texture):p.texture)||'',include:false,name:p.jp||'',price:'',title:null,body:null}))
  };
+ // Refresh generated text on open. Per-market edits remain in site.body.
+ if(template){d.template='商品説明文';d.pattern=template.text}
+ else if(d.template!=='商品説明文'||typeof d.pattern!=='string'){d.template='';d.pattern=''}
  // Earlier drafts stored a single amount for shipping and packaging.
  if(d.pack==null){
   if(d.post==null||d.post===''){d.post=sellingDefaults.domestic;d.pack=sellingDefaults.pack}
@@ -1463,7 +1464,7 @@ ACT.prepareListing=id=>{
   if(typeof entry.manual!=='boolean')entry.manual=+entry.price>0&&!(i===1&&d.auto===true)
  });
  delete d.auto;
- let y=0,site=d.sites[0],busy=false,dirty=false;
+ let y=1,site=d.sites[1],busy=false,dirty=false;
  const title=()=>[site.shop,site.include?site.name:'','スクイーズ 捏捏 squishy'].map(s=>String(s||'').trim()).filter(Boolean).join(' ');
  function body(){
   const values={'スタジオ名':site.shop,'素材':site.texture,'テクスチャ':site.texture,'商品名':site.name,'重量':p.weight};
@@ -1485,7 +1486,8 @@ ACT.prepareListing=id=>{
  ${field('shop','スタジオ名')}${field('name','商品名')}${field('texture','テクスチャ')}
  <button class="mini" id="lsRebuild">この表記でタイトルと本文を作り直す</button>
  <small>保存したスタジオ名と素材の表記は次の同じ原文にも使用します。</small></details>
- <div class="lr"><b>商品説明</b><select id="lsTpl" aria-label="商品用の定型文"><option value="">定型文</option>${templates.map((t,i)=>'<option value="'+i+'">'+esc(t.name)+'</option>').join('')}</select></div>
+ <div class="lr"><b>商品説明</b></div>
+ ${template?'':'<small>Notesの「商品用」に「商品説明文」を登録すると自動で反映されます。</small>'}
  <div class="lsTitleBox"><textarea id="lsBody" rows="5" aria-label="商品説明"></textarea><button type="button" id="lsBodyQuick" class="mini" aria-label="本文をコピー">${ic("letterCopy")}</button></div>
  <button id="lsMore" class="mini">全文を見る ﹀</button><small id="lsNotice"></small>
  <div class="calc"><label class="lr"><b>販売価格（円）</b><input id="lsPrice" type="number" inputmode="numeric" min="1" max="99999999" placeholder="未入力"></label>
@@ -1524,7 +1526,6 @@ ACT.prepareListing=id=>{
   el('Profit').textContent=ready&&good?fmt(n-fee-cost):'—'
  }
  function notice(){
-  el('Tpl').options[0].textContent=d.template||'定型文';
   el('Chars').textContent=Array.from(el('Title').value).length+'字';
   el('Notice').textContent=y?'ヤフフリ用の漢字・付属品を確認してね。':'付属品と素材を確認してね。'
  }
@@ -1573,10 +1574,6 @@ ACT.prepareListing=id=>{
   notice()
  };
  on('Rebuild',()=>confirmChange('この出品先の手入力を置き換えますか？',()=>{site.title=site.body=null;dirty=true;render()}));
- el('Tpl').onchange=e=>{
-  const t=templates[e.target.value];e.target.value='';
-  if(t)confirmChange('両方の本文を「'+t.name+'」で作り直しますか？',()=>{d.template=t.name;d.pattern=t.text;d.sites.forEach(s=>s.body=null);dirty=true;render()})
- };
  on('More',()=>{const a=el('Body');a.rows=a.rows===5?Math.max(10,Math.ceil(a.scrollHeight/23)):5;el('More').textContent=a.rows===5?'全文を見る ﹀':'折りたたむ ︿'});
  async function clip(k){
   const a=el(k);
@@ -3946,7 +3943,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797862501';
+const BUILD='1797862601';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
