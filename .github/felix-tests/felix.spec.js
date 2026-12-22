@@ -1378,6 +1378,11 @@ test('Direct checkout updates existing products, preserves IDs and reconciles th
  const old=await page.evaluate(p=>FelixImport.apply({lens:[],pkgs:[],gloss:[]},[p],'2026-01-01'),packet);
  old.lens[0].memo='keep this';
  await refundFixture(page,{privateScan:old.db,lens:old.lens,pkgs:[]});
+ await openFelix(page,'orders');
+ const prices=page.locator('.feedLines .stageItem .orderDiscount');
+ await expect(prices.first()).toHaveText('34.00元 × 2 ＝ 68.00元');
+ await expect(prices.nth(1)).toHaveText('35.00元');
+ await expect(prices.first()).toHaveCSS('display','block');
  packet.checkout={paid:25110,off:2790,freight:0};
  for(let n=0;n<2;n++){
   await openFelix(page,'bridge');
@@ -1395,6 +1400,7 @@ test('Direct checkout updates existing products, preserves IDs and reconciles th
  await openFelix(page,'orders');
  await expect(page.locator('.feedTotals').first()).toContainText('251.10元');
  await expect(page.locator('.feedLines').first()).toContainText('27.90元');
+ await expect(prices.first()).toHaveText('割引前 68.00元 → 61.20元 （2点）');
  const checks=await page.evaluate(p=>{
   const run=(state,packet,edit)=>FelixImport.apply(state,packet?[packet]:[],'2026-01-01',{},edit);
   const saved=run({},p);

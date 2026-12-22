@@ -1960,6 +1960,16 @@ function checkoutReceipt(order){
  ${t.freight?'<br>中国国内送料　＋'+p1Yuan(t.freight)+'（商品原価に含めず）':''}
  <br><b>注文時の実払い　${p1Yuan(t.paid)}</b></div>`;
 }
+function feedPriceLine(order,i){
+ const line=order?.lines?.[i];
+ if(!line)return '';
+ const [,,unit,q]=line;
+ if(!Number.isSafeInteger(unit)||unit<0||!Number.isSafeInteger(q)||q<1)return '';
+ const discount=checkoutLine(order,i);
+ if(discount)return discount;
+ const amount=q===1?p1Yuan(unit):'<span>'+p1Yuan(unit)+' × '+q+'</span> <span>＝ '+p1Yuan(unit*q)+'</span>';
+ return '<small class="orderDiscount">'+amount+'</small>';
+}
 function checkoutLine(order,i){
  const cut=order?.checkout?.shares[i];
  if(!cut)return '';
@@ -2592,7 +2602,7 @@ function packetFeed(data,db,products,packages,stages){
    </summary>
    <div class="feedLines">${p1Receipt(amount)}${g.excluded?'<small>返金済み・返金待ち '+g.excluded+'点は合計から除外</small>':''}
     ${orders.map(o=>`<div class="feedOrder">注文 …${esc(o.id.slice(-4))}　${o.n}点${!one?"　"+p1Yuan(p1Amount(o.rows.map(x=>x.r),db).cents):""}${!one&&!intl&&!delivered?p1Packet(o.id,no,true):''}</div>${p1Packet(o.id,no,false)}${checkoutReceipt(db.o.find(v=>v.id===o.id))}${photoRecovery(db.o.find(v=>v.id===o.id),o.rows.map(x=>x.r),db)}`+
-     o.rows.map(({r,reason,qty,adj,i})=>`<button class="stageItem" data-act="feedDetail" data-id="${esc(r.id)}"><span class="stagePhoto">${photo(r)}${p1Mark(r,adj)}</span><span class="notr" translate="no">${esc(r.original?.trim()||r.name||r.jp)}<small>${esc(adj?p1Note(adj):reason||r.texture||r.textureJP||'')}</small>${checkoutLine(db.o.find(v=>v.id===o.id),i)}</span><b>×${qty}</b></button>${orderTools(r,`<button class="p1edit" data-act="p1Edit" data-id="${o.id}:${i}">返金を管理</button>`)}${p1PendingButtons(o.id,i,r,adj)}`).join('')).join('')}
+     o.rows.map(({r,reason,qty,adj,i})=>`<button class="stageItem" data-act="feedDetail" data-id="${esc(r.id)}"><span class="stagePhoto">${photo(r)}${p1Mark(r,adj)}</span><span class="notr" translate="no">${esc(r.original?.trim()||r.name||r.jp)}<small>${esc(adj?p1Note(adj):reason||r.texture||r.textureJP||'')}</small>${feedPriceLine(db.o.find(v=>v.id===o.id),i)}</span><b>×${qty}</b></button>${orderTools(r,`<button class="p1edit" data-act="p1Edit" data-id="${o.id}:${i}">返金を管理</button>`)}${p1PendingButtons(o.id,i,r,adj)}`).join('')).join('')}
     ${manualLines(g.extra||[])}${orderViewButtons(items.map(x=>x.r))}
    </div></details>`
  };
@@ -4346,7 +4356,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797928501';
+const BUILD='1797929101';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
