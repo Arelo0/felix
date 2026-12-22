@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
 <title>Felix ♡</title><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; connect-src 'self' blob: data: https:; worker-src blob:; form-action 'none'; base-uri 'none'; frame-src 'self' https://accounts.google.com/gsi/ https://docs.google.com https://drive.google.com">
-<script src="felix-local.js?v=1797858001"></script><script src="integrate.js?v=1797923801"></script><script src="lab-file.js?v=1797858002"></script>
+<script src="felix-local.js?v=1797858001"></script><script src="integrate.js?v=1797923801"></script><script src="lab-file.js?v=1797926401"></script>
 
 
 <link rel="stylesheet" href="maru/fonts.css">
@@ -537,6 +537,11 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .receivePage .joinInfo small,.joinSaved>small{display:block;font-weight:400;color:#795c50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
 .joinPhotos{display:flex;gap:6px}
 .scanSaved{position:relative;background:#fffcf6ed;border:1px solid #ecd9cf;border-radius:17px;padding:12px 14px;margin:10px 0 14px;box-shadow:0 4px 14px #aa786e12}
+.photoRecovery{margin:9px 0;padding:10px 12px;border-radius:14px;background:#fff2e6;color:#794d40;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.photoRecovery .photoIssue{margin:5px 0;font-size:12px}
+.photoRecovery .photoIssue b{display:block;color:#95445a}
+.photoRecovery a{display:inline-flex;align-items:center;min-height:40px;margin:5px 0;padding:0 11px;background:#f9dbe2;border:1px solid #eabdc6;border-radius:16px;color:#843b55;font-weight:bold;text-decoration:none}
+.photoRecovery small{display:block}
 .scanSaved strong{display:block;color:#84505b;font-size:15px;overflow-wrap:anywhere;padding-right:24px}
 .scanSaved small{display:block;margin:3px 0;color:#805c55;line-height:1.5}
 .scanSaved .joinPhotos{margin:9px 0;align-items:center;color:#8c5f63;font-size:13px}
@@ -2110,6 +2115,24 @@ let inbox=FelixImport.empty(),busyImport=false;
 function orderJump(r){
  return `<button type="button" class="orderJump" data-act="showOrder" data-id="${esc(r.id)}">この注文を見る ›</button>`
 }
+function missingPhotos(order,rows,db){
+ if(!order)return [];
+ const links=db.links?.[order.id]||[];
+ return rows.filter(r=>!r.photo&&links.includes(r.id)).map(r=>{
+  const i=links.indexOf(r.id),url=order.lines[i]?.[4];
+  const code=order.photoIssues?.[i]||(!url?'noUrl':'unknown');
+  return {r,i,url,code,reason:LabFile.explain(code)};
+ });
+}
+function photoRecovery(order,rows,db){
+ const list=missingPhotos(order,rows,db);
+ if(!list.length)return '';
+ const keys=[...new Set(list.filter(v=>FelixImport.safeImg(v.url)&&!['singleSize','small','large'].includes(v.code)).map(v=>LabFile.photoKey(v.url)))];
+ const link=keys.length?'<a href="scriptable:///run/FelixDirect?felixPhotos='+keys.join(',')+'">不足写真を優先</a><small>更新版のScriptable「FelixDirect」で設定後、微店の注文詳細を再スキャンしてね。</small>':'';
+ return '<div class="photoRecovery"><b>写真がない商品　'+list.length+'件</b>'+
+ list.map(({r,reason})=>'<div class="photoIssue">'+esc(r.name||r.jp||'商品')+'<b>'+esc(reason)+'</b></div>').join('')+
+ link+'<small>写真を直接追加する場合は、商品を開いて「編集」→「写真を選ぶ」へ。</small></div>';
+}
 function showScanReceipt(rows,updated=false){
  const box=$('scanReceipt');
  if(!box||!rows.length)return;
@@ -2121,14 +2144,14 @@ function showScanReceipt(rows,updated=false){
  <strong>${esc(shops.join('・'))}</strong>
  <small>${updated?'登録内容を確認しました':'登録しました'}　購入 ${feedPieces(rows,qty)}${photos.length===rows.length?'':' ／ 写真なし '+(rows.length-photos.length)+'件'}</small>
  ${photos.length?'<div class="joinPhotos">'+photos.slice(0,5).map(r=>'<img alt="'+esc(r.jp||r.name||'商品写真')+'" src="'+esc(r.photo)+'">').join('')+(photos.length>5?'＋'+(photos.length-5):'')+'</div>':''}
- ${single&&first.orderId?checkoutReceipt(inbox.o.find(v=>v.id===first.orderId)):''}${single?orderJump(first):''}</section>`
+ ${single&&first.orderId?checkoutReceipt(inbox.o.find(v=>v.id===first.orderId)):''}${single&&first.orderId?photoRecovery(inbox.o.find(v=>v.id===first.orderId),rows,inbox):''}${single?orderJump(first):''}</section>`
 }
 ACT.dismissSaved=()=>{
  $('scanReceipt').replaceChildren();
  $('directState').textContent='';
  $('directEntry').hidden=false
 };
-async function ingest(batch,{images={},directAt=0,join=null,review=null}={}){
+async function ingest(batch,{images={},directAt=0,join=null,review=null,report=null}={}){
  if(!directAt&&!join)return;
  if(busyImport)return;
  busyImport=true;
@@ -2151,8 +2174,21 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null}={}){
       !await ask('注文割引が '+p1Yuan(previous.off)+' から '+p1Yuan(p.checkout.off)+' に変わります。実払い '+p1Yuan(p.checkout.paid)+' を確認してね。','更新する'))return;
    }
    x.db.directAt=directAt;
-   const missing=p.kind==='O'?x.lens.filter(r=>r.orderId===p.id&&!r.photo).length:0;
-   if(missing&&!await ask('写真が未取得の商品が '+missing+' 行あります。再スキャンで写真を追加できます。','明細を保存'))return;
+   if(p.kind==='O'){
+    const order=x.db.o.find(o=>o.id===p.id);
+    const missing=missingPhotos(order,x.lens,x.db);
+    if(missing.length){
+     order.photoIssues={};
+     const notes=missing.map(({i,url,r})=>{
+      // The import can restore an old URL or reorder lines. Match by source, never by the screen position.
+      const code=report?.issues.get(url)||(!url||!p.lines.some(l=>l[4]===url)?'noUrl':'missing');
+      order.photoIssues[i]=code;
+      return (r.name||r.jp||'商品')+'\n'+LabFile.explain(code);
+     });
+     const hint=!report?.detailed?'詳しい取得結果にはScriptableのFelixDirectを更新してね。':!report.remembered?'端末に再取得の順番を記録できませんでした。':'保存後、注文の明細から写真の優先設定ができます。';
+     if(!await ask('写真が未取得の商品が '+missing.length+' 行あります。\n\n'+notes.slice(0,3).join('\n\n')+(missing.length>3?'\nほか '+(missing.length-3)+'件':'')+'\n\n'+hint,'明細を保存'))return;
+    }else delete order.photoIssues;
+   }
   }
   x.db.watch=p1Timers({...x.db,watch:p1Timers(inbox,L,PK,FelixImport.inspect(inbox,G),p1Prefs.start)},x.lens,x.pkgs,FelixImport.inspect(x.db,G),today());
   const entries=[['lens',x.lens],['pkgs',x.pkgs],['privateScan',x.db]];
@@ -2474,7 +2510,7 @@ function packetFeed(data,db,products,packages,stages){
     </span>
    </summary>
    <div class="feedLines">${p1Receipt(amount)}${g.excluded?'<small>返金済み・返金待ち '+g.excluded+'点は合計から除外</small>':''}
-    ${orders.map(o=>`<div class="feedOrder">注文 …${esc(o.id.slice(-4))}　${o.n}点${!one?"　"+p1Yuan(p1Amount(o.rows.map(x=>x.r),db).cents):""}${!one&&!intl&&!delivered?p1Packet(o.id,no,true):''}</div>${p1Packet(o.id,no,false)}${checkoutReceipt(db.o.find(v=>v.id===o.id))}`+
+    ${orders.map(o=>`<div class="feedOrder">注文 …${esc(o.id.slice(-4))}　${o.n}点${!one?"　"+p1Yuan(p1Amount(o.rows.map(x=>x.r),db).cents):""}${!one&&!intl&&!delivered?p1Packet(o.id,no,true):''}</div>${p1Packet(o.id,no,false)}${checkoutReceipt(db.o.find(v=>v.id===o.id))}${photoRecovery(db.o.find(v=>v.id===o.id),o.rows.map(x=>x.r),db)}`+
      o.rows.map(({r,reason,qty,adj,i})=>`<button class="stageItem" data-act="feedDetail" data-id="${esc(r.id)}"><span class="stagePhoto">${photo(r)}${p1Mark(r,adj)}</span><span class="notr" translate="no">${esc(r.original?.trim()||r.name||r.jp)}<small>${esc(adj?p1Note(adj):reason||r.texture||r.textureJP||'')}</small>${checkoutLine(db.o.find(v=>v.id===o.id),i)}</span><b>×${qty}</b></button>${orderTools(r,`<button class="p1edit" data-act="p1Edit" data-id="${o.id}:${i}">返金を管理</button>`)}${p1PendingButtons(o.id,i,r,adj)}`).join('')).join('')}
     ${manualLines(g.extra||[])}${orderViewButtons(items.map(x=>x.r))}
    </div></details>`
@@ -3022,7 +3058,7 @@ V.orders=()=>{
  p1Tools()+
  '</details></div><div class="receiveEnd"></div></article>'
 };
-function reviewShipping(packet,images,at){
+function reviewShipping(packet,images,at,report){
  const state=$('directState'),box=$('shippingReview'),rev=inbox.rev;
  if(at<=(inbox.directAt||0))throw Error('受け取り済みか、古い結果です');
  const {shop,id,track,rows,urls,known,issues,savedShop,conflicting}=FelixImport.shippingReport(packet,images,inbox);
@@ -3039,7 +3075,7 @@ function reviewShipping(packet,images,at){
  <div>商品　${rows.length?rows.length+'種類・'+count+'点':missing}　写真　${urls.filter(Boolean).length} / ${rows.length}枚</div>
  ${known?'<p>登録済みの注文です。'+esc(known.shop)+' の明細と照合し、返金済み・返金待ちの記録を残します。</p>':canNew?'':'<p>要確認　'+esc(issues.join('、'))+'<br>新規登録には微店の注文詳細も読み取ってね。</p>'}
  ${canNew&&!shop?'<label>ショップ名を補う<input id="shipShop" list="shipStudios" maxlength="70" placeholder="登録済みの店名を選択、または入力"></label><datalist id="shipStudios">'+[...new Set(inbox.o.filter(o=>o.shop&&!o.shopMany&&!o.shopWarn).map(o=>o.shop))].map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist>':''}
- ${rows.map(([name,spec,u,q],i)=>`<div class="shipLine">${urls[i]?'<img loading="lazy" alt="商品写真" src="'+esc(images[urls[i]])+'">':'<em>写真なし</em>'}<div><b>${esc(name)}</b><br>${esc(spec)} ${(u/100).toFixed(2)}元 × ${q}${canNew?'<label hidden>返金待ちの点数<input type="number" min="0" max="'+q+'" step="1" inputmode="numeric" value="0"></label>':''}</div></div>`).join('')}
+ ${rows.map(([name,spec,u,q],i)=>`<div class="shipLine">${urls[i]?'<img loading="lazy" alt="商品写真" src="'+esc(images[urls[i]])+'">':'<em>写真なし</em>'}<div><b>${esc(name)}</b>${!urls[i]&&report?'<br><small>'+esc(LabFile.explain(report.issues.get(packet.pictures?.[i])))+'</small>':''}<br>${esc(spec)} ${(u/100).toFixed(2)}元 × ${q}${canNew?'<label hidden>返金待ちの点数<input type="number" min="0" max="'+q+'" step="1" inputmode="numeric" value="0"></label>':''}</div></div>`).join('')}
  ${canNew?'<p>物流画面では返金済み・返金待ちの有無を判定できません。1注文の全商品が揃っているか確認してね。分割発送・返金があるときは注文詳細から登録してください。</p><button class="wide pri" id="shipNone">返金待ちなしで登録</button><button class="wide ghost" id="shipSelect">返金待ちの商品を選ぶ</button><div hidden id="shipTotals" aria-live="polite"></div><button hidden class="wide pri" id="shipSave">選択を反映して登録</button>':''}
  ${canShip?'<button class="wide '+(known?'pri':'ghost')+'" id="shipOnly">'+(known?'登録済みの注文と照合':'配送情報だけ保存')+'</button>':''}
  <button class="ghost wide" id="shipBack">保存せず閉じる</button><p id="shipMessage" role="alert"></p>`;
@@ -3101,10 +3137,10 @@ async function takeDirect(t){
    }
   }
   $('directPaste').hidden=true;
-  const {packet,images,at}=await LabFile.direct(t);
+  const {packet,images,at,report}=await LabFile.direct(t);
   if(!state.isConnected||busyImport)return;
   state.textContent='';
-  if(packet.kind==='S')return reviewShipping(packet,images,at);
+  if(packet.kind==='S')return reviewShipping(packet,images,at,report);
   if(packet.kind==='O'&&packet.checkout?.review){
     const field=await formM('微店の金額を確認',[
       {id:'off',label:'商品割引の合計（元・正の数、なしは0）',type:'number'},
@@ -3115,7 +3151,7 @@ async function takeDirect(t){
     const fen=v=>{if(!/^\d+(?:\.\d{1,2})?$/.test(String(v)))throw Error('割引・運費・実付款を確認してね');return Math.round(Number(v)*100)};
     packet.checkout={paid:fen(field.paid),freight:fen(field.fee),off:fen(field.off)};
   }
-  await ingest([packet],{images,directAt:at})
+  await ingest([packet],{images,directAt:at,report})
  }catch(e){state.textContent=e instanceof SyntaxError?'読み取り結果が不完全です':e.message==='FelixDirect の実行結果がありません'?'微店か中台の共有メニューから FelixDirect をもう一度実行してね。':e.message}
  finally{receiving=false}
 }
@@ -4229,7 +4265,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797923801';
+const BUILD='1797926401';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

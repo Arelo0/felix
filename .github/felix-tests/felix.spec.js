@@ -1409,3 +1409,40 @@ test('Direct checkout updates existing products, preserves IDs and reconciles th
  },packet);
  expect(checks).toEqual([22000,27399,27399,true,3400]);
 });
+
+test('Direct missing-photo diagnostics survive reload; only empty rows take the original on retry',async({page})=>{
+ const urls=['https://img.geilicdn.com/pcitem00001111.jpg','https://img.geilicdn.com/pcitem00002222.jpg'];
+ const lines=urls.map((u,i)=>['Test '+i,'',3500,1,u,0]);
+ const packet={v:12,kind:'O',shop:'Test Studio',id:'9876543212',no:'',goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:7000,lines,checkout:{paid:6300,off:700,freight:0}};
+ const image=color=>{const data=new PNG({width:60,height:60});data.data.fill(color);return PNG.sync.write(data).toString('base64')};
+ const a=image(128),b=image(234);
+ async function scan(pictures,rows){
+  await openFelix(page,'bridge');
+  await page.locator('#directPaste').evaluate((el,v)=>{
+   el.value='FelixDirect1:'+JSON.stringify({...v,at:Date.now()});
+   el.dispatchEvent(new Event('input',{bubbles:true}));
+  },{packet,pictures,photoReport:{v:1,rows,remembered:true}});
+ }
+ await scan([[urls[0],a]],['ok','limitSize']);
+ await expect(page.locator('#m')).toContainText('合計容量');
+ await page.getByRole('button',{name:'明細を保存',exact:true}).click();
+ await expect(page.locator('#scanReceipt .photoRecovery')).toContainText('Test 1');
+ await openFelix(page,'orders');
+ const retry=page.locator('.feedLines .photoRecovery');
+ await expect(retry).toContainText('合計容量');
+ const key=await page.evaluate(u=>LabFile.photoKey(u),urls[1]);
+ await expect(retry.locator('a')).toHaveAttribute('href','scriptable:///run/FelixDirect?felixPhotos='+key);
+ await scan([[urls[0],b],[urls[1],b]],['ok','ok']);
+ await expect(page.locator('#scanReceipt')).toContainText('63.00元');
+ await expect(page.locator('#scanReceipt .photoRecovery')).toHaveCount(0);
+ await openFelix(page,'orders');
+ await expect(page.locator('.feedTotals').first()).toContainText('63.00元');
+ await expect(page.locator('.feedLines .photoRecovery')).toHaveCount(0);
+ const photos=await page.evaluate(async()=>{
+  const d={},store=createFelixStorage(d);d.idb=await store.openDB();
+  const rows=await store.get('lens');
+  const result=await store.materializeShared(rows);
+  return result.map(r=>r.photo);
+ });
+ expect(photos).toEqual([a,b].map(s=>'data:image/png;base64,'+s));
+});
