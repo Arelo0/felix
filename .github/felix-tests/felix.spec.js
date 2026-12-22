@@ -1371,3 +1371,41 @@ test('Drive badge counts from first change and resets only for a matching receip
   await page.evaluate(()=>window.testStore.put('gloss',[]));
   await expect(label).toHaveText('更新あり');
 });
+
+test('Direct checkout updates existing products, preserves IDs and reconciles the order after reload', async ({page})=>{
+ const lines=[3400,3500,3500,3500,3500,3500,3600].map((u,i)=>['Test '+i,'',u,i?1:2,'',0]);
+ const packet={v:12,kind:'O',shop:'Test Studio',id:'9876543210',no:'',goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:27900,lines};
+ const old=await page.evaluate(p=>FelixImport.apply({lens:[],pkgs:[],gloss:[]},[p],'2026-01-01'),packet);
+ old.lens[0].memo='keep this';
+ await refundFixture(page,{privateScan:old.db,lens:old.lens,pkgs:[]});
+ packet.checkout={paid:25110,off:2790,freight:0};
+ for(let n=0;n<2;n++){
+  await openFelix(page,'bridge');
+  await page.locator('#directPaste').evaluate((el,packet)=>{
+   el.value='FelixDirect1:'+JSON.stringify({at:Date.now(),packet,pictures:[]});
+   el.dispatchEvent(new Event('input',{bubbles:true}));
+  },packet);
+  await page.getByRole('button',{name:'明細を保存',exact:true}).click({timeout:6000});
+  await expect(page.locator('#scanReceipt')).toContainText('251.10元');
+  const {purchases}=await refundFixture(page);
+  expect(purchases.map(r=>r.id)).toEqual(old.lens.map(r=>r.id));
+  expect(purchases[0].memo).toBe('keep this');
+  expect(purchases.map(r=>Number(r.price))).toEqual([30.6,31.5,31.5,31.5,31.5,31.5,32.4]);
+ }
+ await openFelix(page,'orders');
+ await expect(page.locator('.feedTotals').first()).toContainText('251.10元');
+ await expect(page.locator('.feedLines').first()).toContainText('27.90元');
+ const checks=await page.evaluate(p=>{
+  const run=(state,packet,edit)=>FelixImport.apply(state,packet?[packet]:[],'2026-01-01',{},edit);
+  const saved=run({},p);
+  const refund=run(saved,null,{action:'adjust',id:p.id,i:0,rev:saved.db.rev,refund:1,cancel:0,discount:50});
+  const sum=x=>x.lens.reduce((a,r)=>a+Math.round(+r.price*+r.qty*100),0);
+  const again=run(refund,p);
+  const fixed=run({}, {...p,checkout:{paid:27999,off:501,freight:600}});
+  const legacy={...p};delete legacy.checkout;
+  let invalid=false;
+  try{run(saved,{...p,checkout:{paid:25111,off:2790,freight:0}})}catch{invalid=true}
+  return [sum(again),sum(fixed),sum(run(fixed,legacy)),invalid,again.db.o[0].lines[0][2]];
+ },packet);
+ expect(checks).toEqual([22000,27399,27399,true,3400]);
+});

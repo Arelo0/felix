@@ -286,6 +286,36 @@ function goods(a){
    return [g[0],g[1],g[2],g[3]];
  });
 }
+// Checkout totals are integer fen. Keep the original goods untouched for shipment matching.
+function checkoutTotals(data,gross){
+ const {paid,freight,off}=data||{};
+ if(![paid,freight,off].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=99999999999999)||
+    off>gross||gross-off+freight!==paid)throw Error("商品代・割引・送料・実付款を照合できません。注文詳細を確認してね。変更なし");
+ return {paid,freight,off};
+}
+function allocateCheckout(data,lines){
+ const amounts=lines.map(l=>l[2]*l[3]),gross=amounts.reduce((a,b)=>a+b,0);
+ const totals=checkoutTotals(data,gross),den=BigInt(gross||1);
+ const parts=amounts.map((value,i)=>{
+  const n=BigInt(value)*BigInt(totals.off);
+  return {i,cut:Number(n/den),rem:Number(n%den)};
+ });
+ const left=totals.off-parts.reduce((s,p)=>s+p.cut,0);
+ // Largest remainder, tie-broken in the original registration order.
+ const byRemainder=[...parts].sort((a,b)=>Number(b.rem-a.rem)||a.i-b.i);
+ for(let i=0;i<left;i++)byRemainder[i].cut++;
+ return {...totals,shares:parts.map(p=>p.cut)};
+}
+function lineCost(order,i,n){
+ const [,,unit,q]=order.lines[i],cut=order.checkout?.shares[i]||0;
+ return Math.round((unit*q-cut)*n/q);
+}
+function unitPrice(order,i,a){
+ const q=order.lines[i][3],kept=q-(a?.refund||0)-(a?.cancel||0);
+ const net=lineCost(order,i,kept)-(a?.discount||0);
+ if(net<0)throw Error("一部返金が割引後の商品代を超えています。変更なし");
+ return String(kept?net/(kept*100):lineCost(order,i,q)/(q*100));
+}
 function cleanShop16(v){
  if(typeof v!=="string"||v.length>140)return "";
  const n=v.normalize("NFC").replace(/[\u200b\u200e\u200f\ufeff]/g,"").replace(/\s+/g," ").trim()
@@ -320,7 +350,7 @@ function validate(d){
    require11(JSON.stringify(active)===JSON.stringify(lines.filter(x=>x[5]!==2).map(x=>x.slice(0,4)))&&
      d.units===excluded.reduce((n,x)=>n+x[3],0)&&d.less===excluded.reduce((n,x)=>n+x[2]*x[3],0)&&
      d.original===lines.reduce((n,x)=>n+x[2]*x[3],0));
-   return {kind:"O",shop:d.shopMany===true?"":cleanShop16(d.shop),shopMany:d.shopMany===true,id:d.id,no:d.no,goods:active,units:d.units,less:d.less,lines};
+   return {kind:"O",...(d.checkout!=null?{checkout:checkoutTotals(d.checkout,d.original)}:{}),shop:d.shopMany===true?"":cleanShop16(d.shop),shopMany:d.shopMany===true,id:d.id,no:d.no,goods:active,units:d.units,less:d.less,lines};
  }
  require11(d.kind==="S"&&no(d.no)&&(d.id===""||oid(d.id))&&num(d.state,9)&&Array.isArray(d.goods)&&d.goods.length);
  const pictures=Array.isArray(d.pictures)&&d.pictures.length===d.goods.length?d.pictures.map(x=>safeImg(x)?x:""):[];
@@ -349,6 +379,7 @@ function apply(snapshot,packets,date,images={},join=null){
  for(const r of lens)if(r.state==='キャンセル')r.state='返金待ち';
  const hold=t=>{throw Error(t+'。変更なし')};
  if(!Array.isArray(packets)||(!packets.length&&!join&&!edit)||packets.length>1000)hold('件数を確認してください');
+ const repriced=new Set();
  for(const p of packets){
   if(p?.v!==12||!['O','W','I','S'].includes(p.kind))hold('読み取り保留。全件が表示されているか確認してください');
   if(p.kind==='I'){
@@ -376,7 +407,22 @@ function apply(snapshot,packets,date,images={},join=null){
       if(i<0)hold('商品が一致しません');
       return rest.splice(i,1)[0]
     })
-   }else if(lens.some(x=>x.orderId===d.id))hold('同じ注文番号がすでにあります')
+   }else if(lens.some(x=>x.orderId===d.id))hold('同じ注文番号がすでにあります');
+   if(!d.checkout&&prev?.checkout)d.checkout=prev.checkout;
+   if(d.checkout){
+    d.checkout=allocateCheckout(d.checkout,d.lines);
+    if((prev?.checkout?.off||0)!==d.checkout.off){
+     repriced.add(d.id);
+     if(prev)prev.lines.forEach((line,i)=>{
+      const row=lens.find(r=>r.id===db.links[d.id]?.[i]);
+      const adj=db.adjust?.[d.id+':'+i];
+      if(!row||row.orderId!==d.id||!String(row.price??'').trim()||
+         Number(row.qty)!==(line[3]-(adj?.refund||0)-(adj?.cancel||0)||line[3])||
+         Math.abs(Number(row.price)-Number(unitPrice(prev,i,adj)))>1e-8||!Number.isFinite(Number(row.price)))
+        hold('登録済みの単価・数量に手動変更または欠落があります。商品を確認してね');
+     });
+    }
+   }
   }
   messages.push(update16(db,d))
  }
@@ -402,7 +448,7 @@ function apply(snapshot,packets,date,images={},join=null){
     edit={...edit,cancel:0,refund:previous.refund+(edit.result==='paid'?previous.cancel:0),discount:previous.discount};
    }
    const line=o.lines[edit.i];
-   if(!line||!num(edit.refund,line[3])||!num(edit.cancel,line[3]-edit.refund)||!num(edit.discount,(line[3]-edit.refund-edit.cancel)*line[2]))hold("点数または返金額を確認してください");
+   if(!line||!num(edit.refund,line[3])||!num(edit.cancel,line[3]-edit.refund)||!num(edit.discount,lineCost(o,edit.i,line[3]-edit.refund-edit.cancel)))hold("点数または返金額を確認してください");
    db.adjust??={};db.adjust[o.id+":"+edit.i]={refund:edit.refund,cancel:edit.cancel,discount:edit.discount,scan:line[5]};
   }else hold("操作を確認してください");
  }
@@ -428,6 +474,7 @@ function apply(snapshot,packets,date,images={},join=null){
  }))hold('配送の明細や注文番号が一致しません');
  const pending=[],wanted=new Map(),add=[];
  for(const o of db.list){
+  const source=db.o.find(row=>row.id===o.id);
   const ids=db.links[o.id]||(db.links[o.id]=[]);
   const rows=o.lines.map((x,i)=>{
    const id=ids[i]||('wd-'+o.id+'-'+i);
@@ -449,8 +496,12 @@ function apply(snapshot,packets,date,images={},join=null){
     const q=a?x.q-a.refund-a.cancel:0;
     r.qty=String(q||x.q);
     r.state=q?'購入済み':a?.cancel?'返金待ち':'返金済み';
-    r.price=String(q?(x.u-a.discount/q)/100:x.u/100);
+    r.price=unitPrice(source,i,a);
     if(a&&!a.refund&&!a.cancel&&!a.discount&&x.f!==2)delete db.adjust[key];
+   }
+   if(repriced.has(o.id)){
+    r.price=unitPrice(source,i,a);
+    for(const box of pkgs)for(const item of box.items||[])if(item.lensId===id)item.price=r.price;
    }
    if(!r.intl&&r.track&&pkgs.some(k=>k.id===db.owners[o.id]&&k.track===r.track&&k.autoTrack===k.track&&!k.intl)&&o.link?.no!==r.track&&edit?.action==='packet'&&o.id===edit.id)r.track='';
 
@@ -603,5 +654,5 @@ function fromShipping(snapshot,p,images,date,review){
  if((row.link||row.parcel)?.no!==track||row.link?.inbound&&!out.db.owners[id])throw Error('配送番号や同梱の明細が一致しません。注文詳細を確認してください');
  return out
 }
-return {apply,inspect,empty,safeImg,userText,userTitle,shippingReport,fromShipping}
+return {apply,inspect,empty,allocateCheckout,lineCost,safeImg,userText,userTitle,shippingReport,fromShipping}
 })();
