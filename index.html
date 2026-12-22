@@ -470,6 +470,11 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .stageGroup{padding:9px 0 0;border-top:1px solid #dcc4ae}
 .stageGroup small{display:block;color:#825d54;font-size:12px}
 .stageItem{width:100%;display:grid;grid-template-columns:50px 1fr auto;gap:10px;text-align:left;background:none;padding:9px 0;font-size:14px;line-height:1.4}
+.stageItem>.notr{min-width:0;overflow-wrap:anywhere}
+.stageItem .orderDiscount,.orderDiscount{display:block;margin-top:4px;font-size:12px;font-weight:500;line-height:1.5;color:#94665e;white-space:normal}
+.orderDiscount span{white-space:nowrap}
+.retakePreview{display:block;max-width:100%;width:190px;height:160px;object-fit:contain;margin:10px auto;border-radius:14px;background:#fff6eb}
+a.retakeLink{display:block;padding:11px;background:#f9dbe2;color:#843b55;border-radius:16px;text-align:center;text-decoration:none}
 .stageItem+.stageItem{border-top:1px solid #e1c6a96b;border-radius:0}
 .stagePhoto{display:grid;place-items:center;background:#f4e6da;width:50px;height:50px;border-radius:11px;overflow:hidden}
 .stagePhoto img{height:50px;width:50px;object-fit:cover}
@@ -1959,7 +1964,7 @@ function checkoutLine(order,i){
  const cut=order?.checkout?.shares[i];
  if(!cut)return '';
  const [,,unit,q]=order.lines[i];
- return '<small>割引前 '+p1Yuan(unit*q)+' → '+p1Yuan(unit*q-cut)+'（'+q+'点）</small>';
+ return '<small class="orderDiscount"><span>割引前 '+p1Yuan(unit*q)+'</span> <span>→ '+p1Yuan(unit*q-cut)+'</span> <span>（'+q+'点）</span></small>';
 }
 function displayUnit(price){
  const s=String(price??'');
@@ -1981,10 +1986,83 @@ function orderSummary(p,records=L){
 function orderTools(r,actions=""){
  return `<div class="orderTools">${actions}<button class="ghost" data-act="orderOptions" aria-label="注文の管理" title="注文の管理" data-id="${esc(r.id)}">•••</button></div>`
 }
+// A stored image can itself be a placeholder. Let the owner select one row explicitly.
+let photoTarget=null;
+ACT.retakePhoto=id=>{
+ const r=byId(id);if(!r)return;
+ const order=inbox.o.find(o=>o.id===r.orderId),i=inbox.links?.[r.orderId]?.indexOf(id)??-1;
+ const url=order?.lines[i]?.[4];
+ const priority=FelixImport.safeImg(url)?'scriptable:///run/FelixDirect?felixPhotos='+LabFile.photoKey(url):'';
+ openReceiptModal(`<h2>写真を取り直す</h2><p>${esc(r.name||r.jp)}</p>
+ ${isImg(r.photo)?'<img id="retakeOld" class="retakePreview" alt="登録中の写真">':'<p>写真なし</p>'}
+ ${order&&i>=0?`<p class="mute">この商品だけを指定して、同じ注文詳細を再スキャン。新しい写真を確認してから差し替えます。</p>
+ ${priority?'<a class="retakeLink" id="targetPhoto" href="'+priority+'">この写真を優先</a>':'<button class="wide" id="targetPhoto">次のスキャンで確認</button>'}`:''}
+ <p class="mute">微店の写真が表示されないときは、スクショから商品だけを切り抜けます。</p>
+ <label class="pick">スクショから切り抜く<input type="file" accept="image/*" id="retakeCrop" hidden></label>
+ <label class="pick">写真を選ぶ<input type="file" accept="image/*" id="retakeFile" hidden></label>
+ <button class="wide ghost" data-act="orderClose">閉じる</button>`);
+ const old=$('retakeOld'),ref=lazyImageId(r.photo);
+ if(old){
+  old.onerror=()=>old.replaceWith('登録中の写真を表示できません');
+  if(ref)readSharedBlob(ref).then(blob=>backupDataURL(blob)).then(src=>old.src=src).catch(()=>old.onerror());
+  else old.src=r.photo;
+ }
+ if($('targetPhoto'))$('targetPhoto').onclick=()=>{
+  photoTarget={id,order:r.orderId,until:Date.now()+30*60*1000};
+  toast('次に同じ注文詳細をスキャンしてね');
+  setTimeout(()=>{if($('targetPhoto'))closeM()},200);
+ };
+ for(const key of ['retakeCrop','retakeFile']){
+  const field=$(key);
+  field.onchange=async()=>{
+   if(!field.files[0])return;
+   try{
+    const data=await readReceiptOriginal(field.files[0]);
+    if(!field.isConnected)return;
+    const photo=key==='retakeCrop'?await cropFrom(data):data;
+    if(!photo||byId(id)!==r)return;
+    if(!await confirmPhoto(r,photo))return;
+    if(byId(id)!==r)return toast('商品を開き直してください');
+    if(photoTarget?.id===id)photoTarget=null;
+    ED={...r,photo};go('edit');
+   }catch{toast('写真を読み込めませんでした')}
+  };
+ }
+};
+function confirmPhoto(r,photo,scan=false){
+ return new Promise(resolve=>{
+  openM(`<h2>この写真でいい？</h2><p>${esc(r.name||r.jp)}</p>
+  <img class="retakePreview" alt="新しい写真" src="${esc(photo)}">
+  <p class="mute">${scan?'選んだ商品の写真だけを差し替えます。':'次の編集画面で「商品を保存」を押すと反映されます。'}</p>
+  <div class="row"><button class="ghost" data-accept="no">${scan?'今の写真を残す':'やめる'}</button><button class="pri" data-accept="yes">${scan?'写真を差し替える':'編集へ進む'}</button></div>`);
+  $('m').onclick=e=>{
+   const b=e.target.closest('[data-accept]');if(!b)return;
+   closeM();resolve(b.dataset.accept==='yes');
+  };
+ });
+}
+async function reviewRetake(x,order,images,report){
+ const target=photoTarget;
+ if(!target||target.order!==order.id||Date.now()>target.until)return '';
+ const r=x.lens.find(v=>v.id===target.id&&v.orderId===order.id);
+ const i=x.db.links[order.id]?.indexOf(target.id)??-1;
+ if(!r||i<0)return '';
+ const url=order.lines[i]?.[4],next=url&&Object.hasOwn(images,url)&&images[url];
+ if(!next)return '指定した写真を取得できませんでした。'+LabFile.explain(report?.issues.get(url)||(!url?'noUrl':'missing'));
+ if(!byId(r.id)?.photo)return '指定した写真を追加しました。';
+ if(!await confirmPhoto(r,next,true))return '今の写真を残しました。';
+ const old=r.photo;
+ r.photo=next;
+ for(const box of x.pkgs)for(const item of box.items||[]){
+  if(item.lensId===r.id&&(!item.img||item.img===old))item.img=next;
+ }
+ return '指定した写真を差し替えました。';
+}
 ACT.orderOptions=id=>{
  const r=byId(id);if(!r)return;
  const o=orderSummary(r),sources=packetReceiptSources(r),key=esc(id);
  openReceiptModal(`<h2>注文の管理</h2><p>${esc(r.jp||r.name)}</p>
+ <button class="wide ghost" data-act="retakePhoto" data-id="${key}">写真を取り直す</button>
  ${o.sources.length?`<button class="wide ghost" data-act="orderImages" data-id="${key}">注文画像（${o.sources.length}枚）</button>`:''}
  ${sources.some(src=>!o.sources.includes(src))?`<button class="wide ghost" data-act="packetReceipts" data-id="${key}">同じパケットの明細</button>`:''}
  <button class="wide" data-act="orderGroup" data-id="${key}">注文グループを編集</button>
@@ -2163,6 +2241,7 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
     return
    }
   }
+  let retakeNote='';
   const snap={db:inbox,lens:L,pkgs:PK,gloss:G};
   const x=review?FelixImport.fromShipping(snap,batch[0],images,today(),review):FelixImport.apply(snap,batch,today(),images,join);
   if(directAt){
@@ -2176,6 +2255,7 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
    x.db.directAt=directAt;
    if(p.kind==='O'){
     const order=x.db.o.find(o=>o.id===p.id);
+    retakeNote=await reviewRetake(x,order,images,report);
     const missing=missingPhotos(order,x.lens,x.db);
     if(missing.length){
      order.photoIssues={};
@@ -2202,6 +2282,7 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
   else throw Error('端末の保存先を確認してください');
   L=x.lens;PK=x.pkgs;inbox=x.db;
   if(directAt){
+   if(retakeNote)photoTarget=null;
    archivedOnly=false;p1Query=p1Mode='';offset27=0;
    const p=batch[0];
    if(cur==='bridge'){show('bridge');$('directEntry').hidden=true;$('directState').textContent=review?'注文と配送を登録しました。写真 '+batch[0].goods.length+'枚・返金待ち '+review.counts.reduce((n,v)=>n+v,0)+'点'+joinStatus(p):'受け取り完了　'+({O:'微店の注文',S:'配送情報',W:'入庫履歴',I:'国際発送'})[p.kind]+(p.kind==='O'?'　写真あり '+x.lens.filter(r=>r.orderId===p.id&&r.photo).length+' 行':'')+'をこの端末に保存しました。'+joinStatus(p)
@@ -2210,7 +2291,7 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
      const rows=L.filter(r=>ids.has(r.id));
      if(rows.length){
       showScanReceipt(rows,!!snap.db.links?.[p.id]?.length);
-      $('directState').textContent=(review?'配送情報も保存しました。':'')+joinStatus(p).trim()
+      $('directState').textContent=[retakeNote,(review?'配送情報も保存しました。':'')+joinStatus(p).trim()].filter(Boolean).join('\n')
      }
     }
    }
@@ -4265,7 +4346,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797926401';
+const BUILD='1797928501';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

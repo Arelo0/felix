@@ -1416,8 +1416,9 @@ test('Direct missing-photo diagnostics survive reload; only empty rows take the 
  const packet={v:12,kind:'O',shop:'Test Studio',id:'9876543212',no:'',goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:7000,lines,checkout:{paid:6300,off:700,freight:0}};
  const image=color=>{const data=new PNG({width:60,height:60});data.data.fill(color);return PNG.sync.write(data).toString('base64')};
  const a=image(128),b=image(234);
- async function scan(pictures,rows){
-  await openFelix(page,'bridge');
+ async function scan(pictures,rows,same=false){
+  if(same)await page.evaluate(()=>{location.hash='bridge'});
+  else await openFelix(page,'bridge');
   await page.locator('#directPaste').evaluate((el,v)=>{
    el.value='FelixDirect1:'+JSON.stringify({...v,at:Date.now()});
    el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1438,11 +1439,24 @@ test('Direct missing-photo diagnostics survive reload; only empty rows take the 
  await openFelix(page,'orders');
  await expect(page.locator('.feedTotals').first()).toContainText('63.00元');
  await expect(page.locator('.feedLines .photoRecovery')).toHaveCount(0);
- const photos=await page.evaluate(async()=>{
+ const photos=()=> page.evaluate(async()=>{
   const d={},store=createFelixStorage(d);d.idb=await store.openDB();
   const rows=await store.get('lens');
   const result=await store.materializeShared(rows);
   return result.map(r=>r.photo);
  });
- expect(photos).toEqual([a,b].map(s=>'data:image/png;base64,'+s));
+ expect(await photos()).toEqual([a,b].map(s=>'data:image/png;base64,'+s));
+
+ const card=page.locator('.feedCard').first();
+ await card.evaluate(e=>e.open=true);
+ await expect(card.locator('.orderDiscount').first()).toHaveCSS('display','block');
+ await card.locator('[data-act=orderOptions]').first().click();
+ await page.locator('[data-act=retakePhoto]').click();
+ await expect(page.locator('#targetPhoto')).toHaveAttribute('href',/^scriptable:/);
+ await page.locator('#targetPhoto').evaluate(el=>{el.addEventListener('click',e=>e.preventDefault(),{once:true});el.click()});
+ await expect(page.locator('#m')).toBeHidden();
+ await scan([[urls[0],b],[urls[1],a]],['ok','ok'],true);
+ await page.locator('[data-accept=yes]').click();
+ await expect(page.locator('#directState')).toContainText('指定した写真を差し替えました');
+ expect(await photos()).toEqual([b,b].map(s=>'data:image/png;base64,'+s));
 });
