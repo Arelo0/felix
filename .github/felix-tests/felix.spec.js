@@ -1400,7 +1400,10 @@ test('Direct checkout updates existing products, preserves IDs and reconciles th
  await openFelix(page,'orders');
  await expect(page.locator('.feedTotals').first()).toContainText('251.10元');
  await expect(page.locator('.feedLines').first()).toContainText('27.90元');
- await expect(prices.first()).toHaveText('割引前 68.00元 → 61.20元 （2点）');
+ await expect(prices.first()).toHaveText('割引前 68.00元 → 61.20元 1点あたり 30.60元（2点）');
+ await expect(prices.first().locator('.unitRow')).toHaveCSS('display','block');
+ await expect(prices.first().locator('.unitPrice')).toHaveCSS('color','rgb(163, 55, 97)');
+ await expect(prices.nth(1)).toHaveText('割引前 35.00元 → 31.50元 （1点）');
  const checks=await page.evaluate(p=>{
   const run=(state,packet,edit)=>FelixImport.apply(state,packet?[packet]:[],'2026-01-01',{},edit);
   const saved=run({},p);
@@ -1465,4 +1468,14 @@ test('Direct missing-photo diagnostics survive reload; only empty rows take the 
  await page.locator('[data-accept=yes]').click();
  await expect(page.locator('#directState')).toContainText('指定した写真を差し替えました');
  expect(await photos()).toEqual([b,b].map(s=>'data:image/png;base64,'+s));
+});
+
+test('Discounted average marks fractional cents without changing the line total',async({page})=>{
+ const lines=[['Test','',3500,3,'',0]];
+ const packet={v:12,kind:'O',shop:'Test Studio',id:'9876543218',no:'',goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:10500,lines,checkout:{paid:9500,off:1000,freight:0}};
+ const saved=await page.evaluate(p=>FelixImport.apply({lens:[],pkgs:[],gloss:[]},[p],'2026-01-01'),packet);
+ await refundFixture(page,{privateScan:saved.db,lens:saved.lens,pkgs:[]});
+ await openFelix(page,'orders');
+ await expect(page.locator('.feedLines .stageItem .orderDiscount').first()).toHaveText('割引前 105.00元 → 95.00元 1点あたり 約31.67元（3点）');
+ await expect(page.locator('.feedTotals').first()).toContainText('95.00元');
 });

@@ -473,6 +473,8 @@ html:has(.receivePage)::-webkit-scrollbar,main:has(.receivePage)::-webkit-scroll
 .stageItem>.notr{min-width:0;overflow-wrap:anywhere}
 .stageItem .orderDiscount,.orderDiscount{display:block;margin-top:4px;font-size:12px;font-weight:500;line-height:1.5;color:#94665e;white-space:normal}
 .orderDiscount span{white-space:nowrap}
+.orderDiscount .unitRow{display:block;white-space:normal}
+.orderDiscount .unitPrice{color:#a33761;font-weight:700}
 .retakePreview{display:block;max-width:100%;width:190px;height:160px;object-fit:contain;margin:10px auto;border-radius:14px;background:#fff6eb}
 a.retakeLink{display:block;padding:11px;background:#f9dbe2;color:#843b55;border-radius:16px;text-align:center;text-decoration:none}
 .stageItem+.stageItem{border-top:1px solid #e1c6a96b;border-radius:0}
@@ -1974,7 +1976,12 @@ function checkoutLine(order,i){
  const cut=order?.checkout?.shares[i];
  if(!cut)return '';
  const [,,unit,q]=order.lines[i];
- return '<small class="orderDiscount"><span>割引前 '+p1Yuan(unit*q)+'</span> <span>→ '+p1Yuan(unit*q-cut)+'</span> <span>（'+q+'点）</span></small>';
+ const paid=unit*q-cut;
+ const count='<span>（'+q+'点）</span>';
+ const detail=q>1
+  ?'<span class="unitRow"><span class="unitPrice">1点あたり '+(paid%q?'約':'')+p1Yuan(Math.round(paid/q))+'</span>'+count+'</span>'
+  :count;
+ return '<small class="orderDiscount"><span>割引前 '+p1Yuan(unit*q)+'</span> <span>→ '+p1Yuan(paid)+'</span> '+detail+'</small>';
 }
 function displayUnit(price){
  const s=String(price??'');
@@ -4356,7 +4363,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1797929101';
+const BUILD='1798074901';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
