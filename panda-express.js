@@ -798,6 +798,65 @@ ACT.pkPriority=async id=>{
   repaint();
  }
 };
+// The normal button remains a tap target. A swipe only exposes the confirmation action.
+function bindLostSwipe(root){
+ let opened=null;
+ function reveal(row,show){
+  if(show&&opened&&opened!==row)reveal(opened,false);
+  row.classList.toggle('revealed',show);
+  const action=row.querySelector('[data-act=hideLost]');
+  action.hidden=!show;
+  const front=row.querySelector('[data-act=lostPacket]');
+  front.style.transform='';
+  if(show)opened=row;
+  else if(opened===row)opened=null;
+ }
+ root.onpointerdown=e=>{if(opened&&!opened.contains(e.target))reveal(opened,false)};
+ for(const row of root.querySelectorAll('.lostSwipe')){
+  const front=row.querySelector('[data-act=lostPacket]');
+  let drag=null,swiped=false;
+  front.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   swiped=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,open:opened===row};
+   front.setPointerCapture(e.pointerId);
+  };
+  front.onpointermove=e=>{
+   if(!drag||e.pointerId!==drag.id)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!swiped){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<9)return;
+    if(Math.abs(dx)<=Math.abs(dy)){drag=null;return}
+    swiped=true;front.style.transition='none';
+   }
+   front.style.transform='translateX('+Math.max(-80,Math.min(0,dx-(drag.open?80:0)))+'px)';
+  };
+  function finish(e){
+   if(!drag||e.pointerId!==drag.id)return;
+   const dx=e.clientX-drag.x;
+   front.style.transition='';
+   if(swiped)reveal(row,e.type==='pointerup'?(drag.open?dx<30:dx<=-30):drag.open);
+   drag=null;
+  }
+  front.onpointerup=front.onpointercancel=front.onlostpointercapture=finish;
+  front.onclick=e=>{
+   if(swiped||opened===row){
+    e.stopPropagation();e.preventDefault();
+    if(!swiped)reveal(row,false);
+    swiped=false;
+   }
+  };
+  row.onkeydown=e=>{if(e.key==='Escape')reveal(row,false)};
+ }
+}
+async function updateLost(no,restore){
+ if(!$('m').hidden)closeM();
+ if(!await appState.changeLost(no,restore)||appState.page!=='pkg')return;
+ const expanded=new Set([...$('plist').querySelectorAll('.warehouse-panel[open]')].map(el=>el.dataset.stage));
+ paintPk();
+ for(const el of $('plist').querySelectorAll('.warehouse-panel'))if(expanded.has(el.dataset.stage)||el.dataset.stage==='lost')el.open=true;
+}
+ACT.hideLost=no=>updateLost(no,false);
+ACT.restoreLost=no=>updateLost(no,true);
 function paintPk(){const stages=new Map(),packets=cloudPackets();
 const previous=$('plist');const expanded=new Set([...previous.querySelectorAll('.box-gallery[open]')].map(d=>d.dataset.galleryId));
 for(const k of packets){
@@ -817,19 +876,24 @@ else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け�
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
 if(!cloudFilter){
  const weights=new Map((appState.warehouseScans||[]).map(w=>[w.no,Number(w.kg)]));
- const lost=(appState.lostPackets||[]).filter(no=>!q||normT(no).includes(normT(q)))
+ const {active,removed}=appState.lostGroups||{active:[],removed:[]};
+ const lost=active.filter(no=>!q||normT(no).includes(normT(q)))
   .map(no=>({no,kg:weights.get(no)}));
  h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);
+ const archive=removed.filter(no=>!q||normT(no).includes(normT(q)));
+ if(archive.length)h+='<details class="lostArchive" '+(q?'open':'')+'><summary>迷子ちゃんの削除済み一覧（'+archive.length+'件）</summary>'+
+  archive.map(no=>'<div class="lostRestore"><span>'+esc(no)+'</span><button class="ghost" data-act="restoreLost" data-id="'+esc(no)+'">復元</button></div>').join('')+'</details>';
 }
 function lostRow({no,kg}){
  const label=Number.isFinite(kg)&&kg>0?kg.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg':'重量不明';
- return `<button type="button" class="ghost wide" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px" data-act="lostPacket" data-id="${esc(no)}"><span style="min-width:0;text-align:left;overflow-wrap:anywhere">${esc(no)}</span><strong style="color:#586439;white-space:nowrap;font-variant-numeric:tabular-nums">${label}</strong></button>`;
+ return `<div class="lostSwipe"><button type="button" hidden data-act="hideLost" data-id="${esc(no)}">削除</button><button type="button" class="ghost wide" style="display:flex;align-items:center;justify-content:space-between;gap:8px" data-act="lostPacket" data-id="${esc(no)}"><span style="min-width:0;text-align:left;overflow-wrap:anywhere">${esc(no)}</span><strong style="color:#586439;white-space:nowrap;font-variant-numeric:tabular-nums">${label}</strong></button></div>`;
 }
 function packetPanel(key,title,subtitle,rows){
  if(!rows.length)return '';
  return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(key==='lost'?lostRow:key==='warehouse'?warehouseRow:packetSummary).join('')}</div></details>`;
 }
 $('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
+bindLostSwipe($('plist'));
 if(revealLost){revealLost=false;const panel=$('plist').querySelector('[data-stage=lost]');if(panel){panel.open=true;panel.scrollIntoView({block:'center'})}}
 for(const d of $('plist').querySelectorAll('.box-gallery')){
  const group=G.get(d.dataset.galleryId),grid=d.querySelector('.pgrid');

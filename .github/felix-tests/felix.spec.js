@@ -1542,8 +1542,8 @@ test('Latest warehouse scan lists only packet IDs absent from purchases and pack
  await pasteReviewPacket(page,packet([known]));
  await page.locator('[data-act=openLost]').click();
  const gaps=page.locator('.warehouse-panel[data-stage=lost]');
- await expect(gaps.locator('button')).toHaveCount(1);
- await expect(gaps.locator('button')).toHaveAttribute('data-id',missing);
+ await expect(gaps.locator('[data-act=lostPacket]')).toHaveCount(1);
+ await expect(gaps.locator('[data-act=lostPacket]')).toHaveAttribute('data-id',missing);
  await expect(gaps.locator('button strong')).toHaveText('1.50 kg');
  await expect(gaps.locator('summary')).not.toContainText('kg');
  await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
@@ -1551,7 +1551,7 @@ test('Latest warehouse scan lists only packet IDs absent from purchases and pack
  await expect(gaps).toHaveCount(0);
  await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
  await gaps.locator('summary').click();
- await gaps.locator('button').click();
+ await gaps.locator('[data-act=lostPacket]').click();
  await page.locator('[data-act=lostNew]').click();
  await expect(page.locator('#e_track')).toHaveValue(missing);
  await page.locator('#e_shop').fill('Shop');
@@ -1564,4 +1564,54 @@ test('Latest warehouse scan lists only packet IDs absent from purchases and pack
  expect(after.packages.find(k=>k.track===missing).items[0].lensId).toBe(product.id);
  await openFelix(page,'pkg');
  await expect(gaps).toHaveCount(0);
+});
+
+test('Swipe only hides an orphan after confirmation, restore works after reload and hidden numbers still match',async({page})=>{
+ const no='79171134246709',packet={kind:'W',v:12,items:[{no,state:1,kg:'0.75',time:''}]};
+ const row=page.locator('.lostSwipe [data-act=lostPacket]'),remove=page.locator('.lostSwipe [data-act=hideLost]');
+ const archive=page.locator('.lostArchive');
+ const scan=async()=>{
+  await pasteReviewPacket(page,packet);
+  await expect(page.locator('#directState')).toContainText('入庫履歴');
+ };
+ const swipe=async()=>{
+  await row.scrollIntoViewIfNeeded();
+  const b=await row.boundingBox();
+  const x=b.x+b.width*0.72,y=b.y+b.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x-85,y,{steps:8});await page.mouse.up();
+  await expect(page.locator('#m')).toBeHidden();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(page.locator('#mbox')).toContainText(no);
+ };
+ await scan();
+ await page.locator('[data-act=openLost]').click();
+ await swipe();
+ await page.locator('#mbox [data-v="0"]').click();
+ await expect(row).toBeVisible();
+ await remove.click();
+ await page.locator('#mbox [data-v="1"]').click();
+ await expect(row).toHaveCount(0);
+ await expect(archive).toContainText(no);
+ await scan();
+ await expect(page.locator('[data-act=openLost]')).toHaveCount(0);
+ await openFelix(page,'pkg');
+ await archive.locator('summary').click();
+ await archive.locator('[data-act=restoreLost]').click();
+ await expect(row).toContainText('0.75 kg');
+ await expect(archive).toHaveCount(0);
+ await openFelix(page,'pkg');
+ await page.locator('[data-stage=lost] summary').click();
+ await swipe();
+ await page.locator('#mbox [data-v="1"]').click();
+ await expect(archive).toContainText(no);
+ const lines=[['Toy','',3500,1,'',0]];
+ await pasteReviewPacket(page,{kind:'O',v:12,shop:'Test Studio',id:'9876543232',no,goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:3500,lines});
+ await page.getByRole('button',{name:'明細を保存',exact:true}).click({timeout:7000});
+ await expect(page.locator('#scanReceipt')).toContainText('Test Studio');
+ await openFelix(page,'pkg');
+ await expect(page.locator('#warehouseWeights b').first()).toHaveText('0.75 kg');
+ await expect(archive).toHaveCount(0);
+ await expect(row).toHaveCount(0);
 });
