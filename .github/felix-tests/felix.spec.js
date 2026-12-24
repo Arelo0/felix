@@ -1694,6 +1694,17 @@ test('Arrival Journal limits photos per studio and packet and counts all units',
  await pasteReviewPacket(page,{kind:'W',v:12,items:tracks.map(no=>({no,state:1,kg:'0.75',time:''}))});
  const modal=page.locator('#intakeReceipt');
  await expect(modal).toContainText('3個口・15点');
+ // On automatic opening the journal, not its illustrated close ribbon, receives
+ // focus. Keyboard navigation still reveals the close button's focus cue.
+ const close=modal.getByRole('button',{name:'閉じる ♡'});
+ await expect(modal).toBeFocused();
+ await expect(modal).toHaveCSS('outline-style','none');
+ await expect(close).toHaveCSS('outline-style','none');
+ await page.keyboard.press('Tab');
+ await expect(modal.locator('.intakeScroll')).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(close).toBeFocused();
+ await expect(close).toHaveCSS('outline-style','solid');
  const rail=modal.locator('.intakeRail');
  await expect(rail).toBeVisible();
  const start=await rail.locator('i').boundingBox();
