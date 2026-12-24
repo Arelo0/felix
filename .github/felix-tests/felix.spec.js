@@ -1544,6 +1544,10 @@ test('Latest warehouse scan lists only packet IDs absent from purchases and pack
  const gaps=page.locator('.warehouse-panel[data-stage=lost]');
  await expect(gaps.locator('button')).toHaveCount(1);
  await expect(gaps.locator('button')).toHaveAttribute('data-id',missing);
+ await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
+ await expect(gaps).toHaveCount(0);
+ await page.locator('[data-act=cloudFilter][data-id=warehouse]').click();
+ await gaps.locator('summary').click();
  await gaps.locator('button').click();
  await page.locator('[data-act=lostNew]').click();
  await expect(page.locator('#e_track')).toHaveValue(missing);

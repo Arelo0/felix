@@ -815,7 +815,7 @@ if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷�
 else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け前',none);
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
-if(!cloudFilter||cloudFilter==='warehouse'){
+if(!cloudFilter){
  const lost=(appState.lostPackets||[]).filter(no=>!q||normT(no).includes(normT(q)));
  h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);
 }
