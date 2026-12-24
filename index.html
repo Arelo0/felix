@@ -1006,7 +1006,15 @@ nav button{flex-direction:column;background:transparent;font-size:11px;padding:4
  max-height:90vh;max-height:min(92dvh,calc(100dvh - 28px - env(safe-area-inset-bottom,0px)),790px)
 }
 #intakeReceipt .journalTitle{position:relative;flex:none;width:100%;max-width:48vh;margin:0 auto 4px}
-.journalTitle img{display:block;width:100%;height:auto}
+
+/* Exclude the original binding, corners and printed date from the masthead. */
+.journalTitle img{
+ display:block;width:100%;height:auto;
+ clip-path:polygon(1% 55%,2.5% 19%,13% 5%,17% 0,63% 0,65% 23%,100% 23%,100% 100%,1% 100%);
+ --art-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20897%20277%22%20preserveAspectRatio%3D%22none%22%3E%3Cfilter%20id%3D%22soft%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222%22%2F%3E%3C%2Ffilter%3E%3Cpath%20fill%3D%22white%22%20filter%3D%22url(%23soft)%22%20d%3D%22M10%20166L23%2065%2065%2070%2069%2024%20116%2020%20149%200H280L314%2022%20328%2025%20400%206%20509%2021%20567%2061%20612%2067%20739%2067%20761%2064%20875%2064%20892%2091%20887%20219%20802%20235%20794%20269%20245%20272%20230%20265%20157%20282%2098%20270%2023%20266%2032%20222%2010%20210Z%22%2F%3E%3C%2Fsvg%3E");
+ -webkit-mask:var(--art-mask) center/100% 100% no-repeat;
+ mask:var(--art-mask) center/100% 100% no-repeat
+}
 .journalTitle time{position:absolute;top:5%;right:2%;font:italic 600 clamp(10px,3vw,13px)/1.1 Georgia,serif;color:#835339}
 .intakeScroll{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:0 4% 5px}
 #intakeReceipt header{text-align:center;color:#a44359;line-height:1.35;font-size:16px;margin-bottom:5px}
@@ -1028,17 +1036,30 @@ nav button{flex-direction:column;background:transparent;font-size:11px;padding:4
 .intakePhoto:after,.intakeLost:after{content:"";position:absolute;top:-9px;left:26%;width:48%;height:12%;transform:rotate(-6deg);background:repeating-linear-gradient(90deg,#ffffff59 0 3px,transparent 3px 6px),repeating-linear-gradient(#ffffff59 0 3px,transparent 3px 6px),#e3928cde;box-shadow:0 1px 2px #80504438}
 .intakePhoto:nth-child(even):after,.intakeGroup:nth-of-type(even) .intakePhoto:nth-child(odd):after,.intakeLost:after{background-color:#a4ab73e6;transform:rotate(4deg)}
 .intakeGroup:nth-of-type(even) .intakePhoto:nth-child(even):after{background-color:#e3928cde}
-.intakeLost{position:relative;margin:15px -2% 0;padding:10px 27% 9px 5%;border:1px solid #d8d4a9;background:#f3efd5 url(arrival/panda.webp) 98% center/24% auto no-repeat;border-radius:13px;box-shadow:0 2px 3px #87533921}
+.intakeLost{position:relative;margin:15px -2% 0;padding:10px 27% 9px 5%;border:1px solid #d8d4a9;background:#f3efd5;border-radius:13px;box-shadow:0 2px 3px #87533921}
 .intakeLost:after{width:17%;height:12px;top:-6px;left:42%;transform:rotate(-2deg)}
 #intakeReceipt .intakeLost h3{font-size:14px;margin:0 0 4px}
 .intakeLost>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 6px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
 .intakeLost b{color:#596538;white-space:nowrap;margin-left:auto}
 #intakeReceipt footer{flex:none;position:relative;text-align:center;margin-top:5px}
-#intakeReceipt footer:before,#intakeReceipt footer:after{content:"";position:absolute;width:9%;top:0;bottom:0;left:0;background:url(arrival/bloom.webp) center/contain no-repeat}
-#intakeReceipt footer:after{left:auto;right:0;transform:scaleX(-1)}
-#intakeReceipt button{position:relative;width:81%;min-height:44px;padding:7px;margin:0;border:none;border-radius:0;font-size:18px;color:white;background:#bb566b url(arrival/paper.webp);background-blend-mode:multiply;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%)}
-#intakeReceipt button:after{content:"";position:absolute;top:3px;bottom:3px;left:6%;right:6%;border-top:1px dashed #ffddce;border-bottom:1px dashed #ffddce}
+#intakeReceipt footer button{
+ position:relative;display:grid;place-items:center;width:100%;max-width:78vh;min-height:44px;
+ padding:0;margin:auto;border:0;border-radius:0;font-size:18px;color:#963e55;background:transparent
+}
+#intakeReceipt footer button img{display:block;grid-area:1/1;position:relative;width:100%;height:auto;pointer-events:none}
+#intakeReceipt footer button span{grid-area:1/1}
+/* Blend the watercolor cutouts into the page without filtering product photos. */
+#intakeReceipt footer button img,.intakeGroup.illustrated .intakeGrid:after,.intakeGroup+.intakeGroup:before,.intakeLost:before{
+ --fade-x:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);
+ --fade-y:linear-gradient(to bottom,transparent,#000 5%,#000 95%,transparent);
+ -webkit-mask-image:var(--fade-x),var(--fade-y);-webkit-mask-composite:source-in;
+ mask-image:var(--fade-x),var(--fade-y);mask-composite:intersect
+}
+.intakeLost{isolation:isolate}
+.intakeLost:before{content:"";position:absolute;top:50%;right:1%;width:24%;padding-top:23%;transform:translateY(-50%);background:url(arrival/panda.webp) center/contain no-repeat;--fade-x:linear-gradient(to right,transparent,black 11%,black 89%,transparent);--fade-y:linear-gradient(to bottom,transparent,black 12%,black 90%,transparent);mix-blend-mode:multiply}
+@media(max-height:480px){#intakeReceipt footer button{max-width:300px}}
 @media(max-height:480px){#intakeReceipt .journalTitle{max-width:42vh}.journalTitle time{font-size:1.55vh}}
+
 #reviewIntake{margin:6px 0}
 #m{position:fixed;inset:0;z-index:50;background:#4a2f2c66;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #olderBackupList{max-height:min(42vh,320px);max-height:min(42dvh,320px);overflow:auto;overscroll-behavior:contain;border-radius:14px;background:#fffdfa}
@@ -2562,7 +2583,7 @@ function warehouseReceipt(packet,before,previousLost){
     '<div class="intakeScroll" tabindex="0"><header><h2>'+(parcels?'新しく入庫しました ♡':'中台のスキャン結果')+'</h2>'+
     (parcels?'<b>'+parcels+'個口・'+pieces+'点</b>':'')+'</header>'+
     cards.join('')+lost+'</div>'+
-    '<footer><button type="button" class="pri" data-act="orderClose">閉じる ♡</button></footer></div>');
+    '<footer><button type="button" class="pri" data-act="orderClose"><span>閉じる ♡</span><img src="arrival/close-ribbon.webp" width="885" height="132" alt=""></button></footer></div>');
   $('intakeReceipt').querySelector('button').focus({preventScroll:true});
  };
  const receipt=$('scanReceipt');
@@ -4745,7 +4766,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798194004';
+const BUILD='1798195505';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
