@@ -1682,7 +1682,7 @@ test('Intake receipt shows only new studios, photos and fresh orphan weights, wi
  await page.setViewportSize({width:375,height:600});
  const img='data:image/png;base64,'+PNG.sync.write(new PNG({width:64,height:64})).toString('base64');
  const nums=Array.from({length:9},(_,i)=>'JT70000000000'+i);
- const lens=nums.slice(0,7).map((track,i)=>({id:'product'+i,track,name:'DO NOT DISPLAY '+i,shop:'Studio '+i,qty:i===1?'2':'1',state:'購入済み',photo:img}));
+ const lens=nums.slice(0,7).map((track,i)=>({id:'product'+i,track,name:'DO NOT DISPLAY '+i,shop:'Studio '+(i===2?1:i),qty:i===1?'2':'1',state:'購入済み',photo:img}));
  const pkgs=lens.map(r=>({id:'packet'+r.id,track:r.track,items:[{lensId:r.id,qty:r.qty,name:r.name}],shots:[]}));
  const item=no=>({no,state:1,kg:'0.75',time:''});
  await refundFixture(page,{lens,pkgs,privateScan:{o:[],s:[],w:[item(nums[0]),item(nums[7])],ems:[],links:{},owners:{},rev:0}});
@@ -1694,6 +1694,14 @@ test('Intake receipt shows only new studios, photos and fresh orphan weights, wi
  await expect(modal).not.toContainText('DO NOT DISPLAY');
  await expect(modal).not.toContainText('Studio 0');
  await expect(modal).toContainText('Studio 1');
+ const groups=modal.locator('.intakeGroup');
+ await expect(groups.locator('h3 + .intakePacket + .intakeGrid')).toHaveCount(6);
+ await expect(groups.first().locator('.intakePacket')).toHaveCSS('font-size','12px');
+ for(let i=1;i<=6;i++){
+  const group=groups.filter({hasText:nums[i]});
+  await expect(group.locator('h3')).toHaveText('Studio '+(i===2?1:i));
+  await expect(group.locator('.intakePacket')).toHaveText('パケットID　'+nums[i]);
+ }
  await expect(modal.locator('.intakePhoto img')).toHaveCount(6);
  await expect(modal.locator('.intakePhoto img').first()).toHaveJSProperty('naturalWidth',64);
  await expect(modal.locator('.intakeLost')).toContainText(nums[8]);
