@@ -1567,6 +1567,7 @@ test('Latest warehouse scan lists only packet IDs absent from purchases and pack
 });
 
 test('Swipe only hides an orphan after confirmation, restore works after reload and hidden numbers still match',async({page})=>{
+ page.setDefaultTimeout(7000);
  const no='79171134246709',packet={kind:'W',v:12,items:[{no,state:1,kg:'0.75',time:''}]};
  const row=page.locator('.lostSwipe [data-act=lostPacket]'),remove=page.locator('.lostSwipe [data-act=hideLost]');
  const archive=page.locator('.lostArchive');
@@ -1602,8 +1603,11 @@ test('Swipe only hides an orphan after confirmation, restore works after reload 
  await archive.locator('[data-act=restoreLost]').click();
  await expect(row).toContainText('0.75 kg');
  await expect(archive).toHaveCount(0);
- await openFelix(page,'pkg');
- await page.locator('[data-stage=lost] summary').click();
+ await page.reload();
+ const lostPanel=page.locator('.warehouse-panel[data-stage=lost]');
+ await expect(lostPanel).toBeVisible();
+ if(!await lostPanel.evaluate(el=>el.open))await lostPanel.locator('summary').click();
+ await expect(row).toBeVisible();
  await swipe();
  await page.locator('#mbox [data-v="1"]').click();
  await expect(archive).toContainText(no);
