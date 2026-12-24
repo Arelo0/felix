@@ -30,7 +30,7 @@ const source = [
  between(panda,'function paintWeights(', '\nACT.pkPriority='),
  between(panda,' function lostRow('.trimStart(), '\nfunction packetPanel('),
  between(html,'function feedTrack(raw)', '\nfunction feedShop('),
- between(html,'function lostGroups()', '\nACT.lostPacket='),
+ between(html,'function lostGroups(', '\nACT.lostPacket='),
  between(panda,'function bindLostSwipe(', '\nasync function updateLost('),
  between(html,'const nameKey=', '\nfunction syncPk('),
  between(html,'function linkToPk(', '\nfunction linkFromPk('),

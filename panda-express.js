@@ -529,21 +529,23 @@ function packetStudios(k){
   return {track,linked,shops};
 }
 function packetSummary(k){
-  const {track,linked,shops}=packetStudios(k);
+  const {track,linked,shops}=k.previewId
+    ?{track:k.track,linked:k.items.map(it=>byId(it.lensId)).filter(Boolean),shops:[...new Set(k.items.map(it=>it.shop).filter(Boolean))]}
+    :packetStudios(k);
   const count=packetPieces(k);
   let cover='';
   for(const item of k.items){
     cover=item.img||linked.find(r=>item.lensId&&r.id===item.lensId)?.photo;
     if(cover)break;
   }
-  const action=k.id?'pkOpen':linked.length?'parcelProducts':'';
+  const action=k.previewId?'showOrder':k.id?'pkOpen':linked.length?'parcelProducts':'';
   const tag=action?'button':'article';
   const orders=new Set(linked.map(r=>r.orderId).filter(Boolean)).size;
   const state=[orders>1?'同梱 '+orders+'注文':'',k.kg?k.kg+' kg':''].filter(Boolean).join(' · ');
-  return `<${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.id||track)}"`:''}>
+  return `<${tag} class="card packet-summary" ${action?`data-act="${action}" data-id="${esc(k.previewId||k.id||track)}"`:''}>
     <span class="packet-cover">${cover?`<img loading="lazy" alt="" src="${esc(cover)}">`:ic('bag')}</span>
     <span class="packet-info"><b>${esc(k.track||'番号なし')}</b><small>${esc([shops.join('・'),state].filter(Boolean).join(' · ')||'スタジオ未登録')}</small></span>
-    <strong class="packet-count">${k.id?'計'+count+'点':'実追跡'}</strong>
+    <strong class="packet-count">${(k.id||k.previewId)?'計'+count+'点':'実追跡'}</strong>
   </${tag}>`;
 }
 function packetPrice(k){
@@ -886,7 +888,9 @@ async function updateLost(no,restore){
 }
 ACT.hideLost=no=>updateLost(no,false);
 ACT.restoreLost=no=>updateLost(no,true);
-function paintPk(){const stages=new Map(),packets=cloudPackets();
+function paintPk(){
+const overview=appState.packetOverview;
+const stages=new Map(),packets=cloudPackets().concat(overview?.waiting||[]);
 const previous=$('plist');const expanded=new Set([...previous.querySelectorAll('.box-gallery[open]')].map(d=>d.dataset.galleryId));
 for(const k of packets){
   const intl=normT(k.intl||'');
@@ -898,14 +902,14 @@ for(const [id] of deliveryClouds){
   const el=$('cloud-'+id);el.textContent=count+'件';el.parentElement.setAttribute('aria-pressed',String(cloudFilter===id));
 }
 paintWeights(packets.filter(k=>stage(k)==='warehouse'));
-const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[],pending=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else if(stage(k)==='warehouse')none.push(k);else pending.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');none.sort((a,b)=>Number(isPriority(b))-Number(isPriority(a)));
+const q=PQ.toLowerCase().replace(/\s/g,''),list=packets.filter(k=>(!cloudFilter||stage(k)===cloudFilter)&&(!q||[k.track,k.intl,...(k.autoEMS||[]),k.carrier,...k.items.flatMap(i=>[i.shop,i.name,i.jp])].join(' ').toLowerCase().replace(/\s/g,'').includes(q)));const G=new Map(),none=[],pending=[];for(const k of list){const t=String(k.intl||'').trim();if(t){const g=normT(t);if(!G.has(g))G.set(g,{intl:t,ks:[]});G.get(g).ks.push(k)}else if(stage(k)==='warehouse')none.push(k);else pending.push(k)}$('pcount').textContent=`追跡番号 ${G.size}件 · パケット ${list.length} / ${packets.length}個`;let h=[...G.values()].map(g=>grpCard(g.intl,g.ks,stages.get(normT(g.intl)))).join('');none.sort((a,b)=>Number(isPriority(b))-Number(isPriority(a)));
 if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷物 · ${none.length}個</h2>`+none.map(warehouseRow).join('');
 else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け前',none);
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
 if(!cloudFilter){
  const evidence=warehouseEvidence();
- const {active,removed}=appState.lostGroups||{active:[],removed:[]};
+ const {active,removed}=overview?.lost||{active:[],removed:[]};
  const lost=active.filter(no=>!q||warehouseKey(no).includes(warehouseKey(q)))
   .map(no=>({no,kg:Number(warehouseIntakeRecord(no,evidence)?.kg),historical:historicalIntake(no)}));
  h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);

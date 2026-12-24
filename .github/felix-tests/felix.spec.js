@@ -1621,6 +1621,63 @@ test('Swipe only hides an orphan after confirmation, restore works after reload 
  await expect(row).toHaveCount(0);
 });
 
+test('Previously shipped Weidian scans appear in Panda without a new scan and move once on intake',async({page})=>{
+ const no='JT79171134246707',id='9876543921',goods=[['Toy', '',3500,2],['Bread','',1000,1]];
+ const order={v:12,kind:'O',id,shop:'Studio A',no:'',goods,units:0,less:0,original:8000,lines:goods.map(g=>[...g,'',0])};
+ const shipping={v:12,kind:'S',id,no,goods,state:3};
+ const stored=await page.evaluate(({order,shipping})=>FelixImport.apply({lens:[],pkgs:[],gloss:[]},[order,shipping],'2026-01-01'),{order,shipping});
+ expect(stored.pkgs).toHaveLength(0);
+ await refundFixture(page,{privateScan:stored.db,lens:stored.lens,pkgs:[]});
+ const pending=page.locator('[data-stage=pending] .packet-summary'),stock=page.locator('[data-stage=warehouse] .packet-summary');
+ await openFelix(page,'pkg');
+ await expect(pending).toHaveCount(1);
+ await expect(pending).toContainText(no);
+ await expect(pending).toContainText('計3点');
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
+ await expect(page.locator('#cloud-warehouse')).toHaveText('0件');
+ expect((await refundFixture(page)).packages).toHaveLength(0);
+ await page.locator('#pq').fill('Studio A');
+ await pending.click();
+ await expect(page.locator('.feedCard[open] .focusProduct')).toHaveCount(1);
+ const scan=async track=>{
+  await pasteReviewPacket(page,{kind:'W',v:12,items:[{no:track,state:1,kg:'1.25',time:''}]});
+  await expect(page.locator('#directState')).toContainText('入庫履歴');
+  await openFelix(page,'pkg');
+ };
+ await scan('XX'+no);
+ await expect(pending).toHaveCount(1);
+ await expect(page.locator('[data-stage=lost] [data-act=lostPacket]')).toHaveCount(1);
+ for(let i=0;i<2;i++){
+  await scan(no);
+  await expect(pending).toHaveCount(0);
+  await expect(stock).toHaveCount(1);
+  await expect(stock).toContainText(no);
+  await expect(page.locator('#warehouseWeights b')).toHaveText(['1.25 kg','0.00 kg']);
+  expect((await refundFixture(page)).packages).toHaveLength(1);
+ }
+});
+
+test('Panda waiting list skips inactive and assigned items and combines verified same-shop packets',async({page})=>{
+ const saved=await page.evaluate(()=>{
+  const orders=Array.from({length:8},(_,i)=>{
+   const goods=[['Toy'+i,'',2500,1]];
+   return {kind:'O',v:12,id:String(9876543900+i),shop:'Test Studio',no:i===2?'':'YT0000000000'+(i===1?0:i),goods,units:0,less:0,original:2500,lines:[[...goods[0],'',0]]};
+  });
+  const state=FelixImport.apply({lens:[],pkgs:[],gloss:[]},orders,'2026-01-01');
+  const row=i=>state.lens.find(r=>r.orderId===orders[i].id);
+  row(3).state='返金済み';row(4).state='返金待ち';row(5).state='到着済み';row(6).intl='EB123456789CN';
+  row(7).track=orders[7].no;
+  return {lens:state.lens,privateScan:state.db,pkgs:[{id:'manual',track:orders[7].no,items:[{lensId:row(7).id,qty:'1'}],shots:[]}]};
+ });
+ await refundFixture(page,saved);
+ await openFelix(page,'pkg');
+ const rows=page.locator('[data-stage=pending] .packet-summary');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.filter({hasText:'YT00000000000'})).toContainText('計2点');
+ await expect(rows.filter({hasText:'YT00000000007'})).toHaveCount(1);
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
+});
+
 // Lost-intake safety regression: synthetic IDs only, using the same isolated
 // context and external-request blocking as the existing Felix browser suite.
 const lostTestId=i=>'TEST'+String(i).padStart(12,'0');
