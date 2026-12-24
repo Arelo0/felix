@@ -1678,6 +1678,41 @@ test('Panda waiting list skips inactive and assigned items and combines verified
  await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
 });
 
+test('Arrival Journal limits photos per studio and packet and counts all units',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ const img='data:image/png;base64,'+PNG.sync.write(new PNG({width:64,height:64})).toString('base64');
+ const tracks=['JT700000000121','JT700000000122','JT700000000123'];
+ const lens=[],pkgs=tracks.map((track,i)=>{
+  const items=[2+i,1,1,1].slice(0,2+i).map((qty,j)=>{
+   const id='tile'+i+'-'+j,name='product '+id;
+   lens.push({id,track,shop:'Same Studio',name,qty:String(qty),state:'購入済み',photo:i===1&&j===0?'':img});
+   return {lensId:id,qty:String(qty),name};
+  });
+  return {id:'packet'+i,track,items,shots:[]};
+ });
+ await refundFixture(page,{lens,pkgs,privateScan:{o:[],s:[],w:[],ems:[],links:{},owners:{},rev:0}});
+ await pasteReviewPacket(page,{kind:'W',v:12,items:tracks.map(no=>({no,state:1,kg:'0.75',time:''}))});
+ const modal=page.locator('#intakeReceipt');
+ await expect(modal).toContainText('3個口・15点');
+ const rail=modal.locator('.intakeRail');
+ await expect(rail).toBeVisible();
+ const start=await rail.locator('i').boundingBox();
+ await modal.locator('.intakeScroll').evaluate(el=>{el.scrollTop=el.scrollHeight});
+ await expect.poll(async()=> (await rail.locator('i').boundingBox()).y).toBeGreaterThan(start.y);
+ for(const [i,track] of tracks.entries()){
+  const group=modal.locator('.intakeGroup').filter({hasText:track});
+  await expect(group.locator('.intakePhoto img')).toHaveCount(2);
+  if(i===0){
+   await expect(group).toHaveClass(/illustrated/);
+   await expect(group.locator('.intakeTotal')).toHaveCount(0);
+  }else{
+   await expect(group).not.toHaveClass(/illustrated/);
+   await expect(group.locator('.intakeTotal')).toHaveText(i===1?'計5点':'計7点');
+   expect(await group.locator('.intakeGrid').evaluate(el=>el.scrollWidth<=el.clientWidth+3&&el.lastElementChild.offsetTop<el.firstElementChild.offsetHeight)).toBeTruthy();
+  }
+ }
+});
+
 test('Intake receipt shows only new studios, photos and fresh orphan weights, with a fixed close button',async({page})=>{
  await page.setViewportSize({width:375,height:600});
  const img='data:image/png;base64,'+PNG.sync.write(new PNG({width:64,height:64})).toString('base64');

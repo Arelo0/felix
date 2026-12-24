@@ -1016,6 +1016,14 @@ nav button{flex-direction:column;background:transparent;font-size:11px;padding:4
  mask:var(--art-mask) center/100% 100% no-repeat
 }
 .journalTitle time{position:absolute;top:5%;right:2%;font:italic 600 clamp(10px,3vw,13px)/1.1 Georgia,serif;color:#835339}
+.intakeWindow{position:relative;display:flex;flex-direction:column;min-height:0}
+.intakeRail{position:absolute;right:0;top:3px;bottom:3px;width:12px;touch-action:none;cursor:pointer}
+.intakeRail:before,.intakeRail i{position:absolute;right:2px;width:5px;border-radius:8px}
+.intakeRail:before{content:"";top:0;bottom:0;background:#eed8c685}
+.intakeRail i{top:0;background:linear-gradient(#da91a1,#ba6179);box-shadow:inset 0 0 0 1px #a951661f;cursor:grab}
+.intakeRail i:active{cursor:grabbing}
+.intakeScroll{scrollbar-width:none}
+.intakeScroll::-webkit-scrollbar{display:none;width:0}
 .intakeScroll{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:0 4% 5px}
 #intakeReceipt header{text-align:center;color:#a44359;line-height:1.35;font-size:16px;margin-bottom:5px}
 #intakeReceipt h2{display:flex;align-items:center;justify-content:center;gap:6px;color:inherit;font-size:clamp(16px,5.1vw,21px);margin:0}
@@ -1025,6 +1033,7 @@ nav button{flex-direction:column;background:transparent;font-size:11px;padding:4
 .intakeGroup+.intakeGroup:before{content:"";display:block;height:24px;background:url(arrival/flower.webp) center/96% 100% no-repeat;margin:3px 0}
 #intakeReceipt .intakePacket{display:block;font-size:12px;line-height:1.5;font-weight:500;color:#805044;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .intakeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 4%;padding:10px 1% 4px;position:relative}
+.intakeTotal{align-self:center;justify-self:end;font-size:clamp(14px,4vw,17px);color:#99485b;font-weight:700;overflow-wrap:anywhere}
 .intakeGroup.illustrated .intakeGrid:after{content:"";grid-column:3;grid-row:1;background:url(arrival/parcels.webp) center bottom/contain no-repeat;margin:-14% -4% 0}
 .intakeGroup.illustrated:nth-of-type(even) .intakeGrid:after{background-image:url(arrival/letter.webp)}
 #intakeReceipt .intakePhoto{position:relative;display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1;overflow:visible;background:#f5ebdf;border:4px solid #fffdf4;border-radius:3px;box-shadow:0 1px 3px #7c4c3066;transform:rotate(-2deg)}
@@ -2564,15 +2573,30 @@ function warehouseReceipt(packet,before,previousLost){
    const r=byId(item.lensId);
    if(!r||r.intl||r.state==='到着済み'||pandaExpress.excludedFromBox(r)||norm(r.track)!==key)continue;
    const name=String(r.shop||item.shop||k.shop||'').trim()||'スタジオ名未登録';
-   if(!groups.has(name))groups.set(name,[]);
-   const qty=pandaExpress.packetPieces(k,[item]);
+   if(!groups.has(name))groups.set(name,{photos:[],count:0,lines:0});
+   const group=groups.get(name),qty=pandaExpress.packetPieces(k,[item]);
    pieces+=qty;
+   group.count+=qty;
+   group.lines++;
+   if(group.photos.length===2&&group.photos.every(photo=>photo.img))continue;
    const img=[r.photo,item.img].find(isImg);
-   groups.get(name).push('<div class="intakePhoto packet-cover">'+(img?'<img loading="lazy" alt="商品写真" src="'+esc(img)+'">':ic('bag'))+
-    (qty>1?'<span>×'+qty+'</span>':'')+'</div>');
+   if(group.photos.length<2)group.photos.push({img,qty});
+   else if(img){
+    // Prefer actual photos over empty slots in a condensed preview.
+    group.photos.splice(group.photos.findIndex(photo=>!photo.img),1);
+    group.photos.push({img,qty});
+   }
   }
   if(groups.size)parcels++;
-  for(const [name,photos] of groups)cards.push('<section class="intakeGroup' + (photos.length<3?' illustrated':'') + '"><h3>'+esc(name)+'</h3><small class="intakePacket">パケットID　'+esc(k.track)+'</small><div class="intakeGrid">'+photos.join('')+'</div></section>');
+  for(const [name,{photos,count,lines}] of groups){
+   const tiles=photos.map(({img,qty})=>'<div class="intakePhoto packet-cover">'+
+    (img?'<img loading="lazy" alt="商品写真" src="'+esc(img)+'">':ic('bag'))+
+    (qty>1?'<span>×'+qty+'</span>':'')+'</div>').join('');
+   const total=lines>2?'<b class="intakeTotal">計'+count+'点</b>':'';
+   cards.push('<section class="intakeGroup'+(total?'':' illustrated')+'"><h3>'+esc(name)+'</h3>'+
+    '<small class="intakePacket">パケットID　'+esc(k.track)+'</small>'+
+    '<div class="intakeGrid">'+tiles+total+'</div></section>');
+  }
  }
  const lost=fresh.length?'<section class="intakeLost"><h3>今回の迷子ちゃん・'+fresh.length+'個</h3>'+
   fresh.map(w=>'<div><span>'+esc(w.no)+'</span><b>'+Number(w.kg).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg</b></div>').join('')+'</section>':'';
@@ -2580,11 +2604,48 @@ function warehouseReceipt(packet,before,previousLost){
  const showReceipt=()=>{
   openReceiptModal('<div id="intakeReceipt">'+
     '<div class="journalTitle"><img src="arrival/heading.webp" width="897" height="277" alt="Arrival Journal ♡"><time>'+esc(journalDate)+'</time></div>'+
-    '<div class="intakeScroll" tabindex="0"><header><h2>'+(parcels?'新しく入庫しました ♡':'中台のスキャン結果')+'</h2>'+
+    '<div class="intakeWindow"><div class="intakeScroll" tabindex="0"><div class="intakeContent"><header><h2>'+(parcels?'新しく入庫しました ♡':'中台のスキャン結果')+'</h2>'+
     (parcels?'<b>'+parcels+'個口・'+pieces+'点</b>':'')+'</header>'+
-    cards.join('')+lost+'</div>'+
+    cards.join('')+lost+'</div></div><div class="intakeRail" hidden aria-hidden="true"><i></i></div></div>'+
     '<footer><button type="button" class="pri" data-act="orderClose"><span>閉じる ♡</span><img src="arrival/close-ribbon.webp" width="885" height="132" alt=""></button></footer></div>');
-  $('intakeReceipt').querySelector('button').focus({preventScroll:true});
+  const root=$('intakeReceipt'),scroll=root.querySelector('.intakeScroll');
+  const rail=root.querySelector('.intakeRail'),thumb=rail.firstElementChild;
+  let travel=0,range=0,drag=null;
+  function moveThumb(){
+   const fraction=range?Math.max(0,Math.min(1,scroll.scrollTop/range)):0;
+   thumb.style.transform='translateY('+(travel*fraction)+'px)';
+  }
+  function measure(){
+   range=scroll.scrollHeight-scroll.clientHeight;
+   rail.hidden=range<=0;
+   if(rail.hidden)return;
+   const h=rail.clientHeight;
+   const size=Math.min(h,Math.max(24,h*scroll.clientHeight/scroll.scrollHeight));
+   travel=h-size;
+   thumb.style.height=size+'px';
+   moveThumb();
+  }
+  scroll.addEventListener('scroll',moveThumb,{passive:true});
+  rail.onpointerdown=e=>{
+   if(!travel||e.button!==0)return;
+   e.preventDefault();
+   rail.setPointerCapture(e.pointerId);
+   const offset=e.target===thumb?e.clientY-thumb.getBoundingClientRect().top:thumb.offsetHeight/2;
+   drag={id:e.pointerId,origin:rail.getBoundingClientRect().top+offset};
+   rail.onpointermove(e);
+  };
+  rail.onpointermove=e=>{
+   if(drag&&drag.id===e.pointerId&&travel)scroll.scrollTop=(e.clientY-drag.origin)*range/travel;
+  };
+  rail.onlostpointercapture=()=>{drag=null};
+  const observer=new ResizeObserver(()=>{
+   if(!root.isConnected){observer.disconnect();return}
+   measure();
+  });
+  observer.observe(scroll);
+  observer.observe(root.querySelector('.intakeContent'));
+  measure();
+  root.querySelector('button').focus({preventScroll:true});
  };
  const receipt=$('scanReceipt');
  if(parcels||fresh.length){
@@ -4766,7 +4827,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798195505';
+const BUILD='1798195806';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
