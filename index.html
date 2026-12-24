@@ -1005,6 +1005,7 @@ nav button{flex-direction:column;background:transparent;font-size:11px;padding:4
  display:flex;flex-direction:column;padding:5px 9px 11px 12px;color:#6b422f;
  max-height:90vh;max-height:min(92dvh,calc(100dvh - 28px - env(safe-area-inset-bottom,0px)),790px)
 }
+#intakeReceipt:focus{outline:none}
 #intakeReceipt .journalTitle{position:relative;flex:none;width:100%;max-width:48vh;margin:0 auto 4px}
 
 /* Exclude the original binding, corners and printed date from the masthead. */
@@ -2602,7 +2603,7 @@ function warehouseReceipt(packet,before,previousLost){
   fresh.map(w=>'<div><span>'+esc(w.no)+'</span><b>'+Number(w.kg).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg</b></div>').join('')+'</section>':'';
  const journalDate=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
  const showReceipt=()=>{
-  openReceiptModal('<div id="intakeReceipt">'+
+  openReceiptModal('<div id="intakeReceipt" tabindex="-1">'+
     '<div class="journalTitle"><img src="arrival/heading.webp" width="897" height="277" alt="Arrival Journal ♡"><time>'+esc(journalDate)+'</time></div>'+
     '<div class="intakeWindow"><div class="intakeScroll" tabindex="0"><div class="intakeContent"><header><h2>'+(parcels?'新しく入庫しました ♡':'中台のスキャン結果')+'</h2>'+
     (parcels?'<b>'+parcels+'個口・'+pieces+'点</b>':'')+'</header>'+
@@ -2645,7 +2646,9 @@ function warehouseReceipt(packet,before,previousLost){
   observer.observe(scroll);
   observer.observe(root.querySelector('.intakeContent'));
   measure();
-  root.querySelector('button').focus({preventScroll:true});
+  // Enter the journal without highlighting the ribbon. Tab still reaches
+  // the scroll area and close button with its normal visible focus cue.
+  root.focus({preventScroll:true});
  };
  const receipt=$('scanReceipt');
  if(parcels||fresh.length){
@@ -4827,7 +4830,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798195806';
+const BUILD='1798195807';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
