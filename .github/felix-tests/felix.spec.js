@@ -1620,3 +1620,116 @@ test('Swipe only hides an orphan after confirmation, restore works after reload 
  await expect(archive).toHaveCount(0);
  await expect(row).toHaveCount(0);
 });
+
+// Lost-intake safety regression: synthetic IDs only, using the same isolated
+// context and external-request blocking as the existing Felix browser suite.
+const lostTestId=i=>'TEST'+String(i).padStart(12,'0');
+const lostTestRow=(i,extra={})=>({no:lostTestId(i),state:1,kg:'1.50',time:'',...extra});
+const lostTestDb=(w=[],extra={})=>({o:[],s:[],w,ems:[],links:{},owners:{},rev:0,...extra});
+const lostTestProduct=(i,extra={})=>({id:'audit-r'+i,name:'Audit Toy '+i,shop:'Test Studio',track:lostTestId(i),price:'10',qty:'1',state:'購入済み',...extra});
+const lostTestPackage=(i,extra={})=>({id:'audit-p'+i,track:lostTestId(i),intl:'',status:'',items:[{lensId:'audit-r'+i,name:'Audit Toy '+i,qty:'1'}],shots:[],...extra});
+const lostTestW=items=>({v:12,kind:'W',items});
+const lostTestO=(id,no)=>({v:12,kind:'O',shop:'Test Studio',id,no,goods:[['Audit Toy','',1000,1]],units:0,less:0,original:1000,lines:[['Audit Toy','',1000,1,'',0]]});
+async function lostReadState(page){
+ return page.evaluate(async()=>{
+  const d={},store=createFelixStorage(d);d.idb=await store.openDB();
+  return {lens:await store.get('lens'),pkgs:await store.get('pkgs'),privateScan:await store.get('privateScan')};
+ });
+}
+async function lostScanW(page,rows){
+ await pasteReviewPacket(page,lostTestW(rows));
+ await expect(page.locator('#directState')).toContainText('入庫履歴');
+}
+async function lostOpenPanel(page){
+ const p=page.locator('.warehouse-panel[data-stage=lost]');
+ if(!await p.evaluate(el=>el.open))await p.locator('summary').click();
+ return p;
+}
+test('Lost intake safety: held, unknown, carried, invalid weights and duplicate evidence do not appear',async({page})=>{
+ const w=[lostTestRow(1,{state:0}),lostTestRow(2,{state:3}),lostTestRow(3,{statusCarried:true}),lostTestRow(4,{kg:'0'}),lostTestRow(5,{kg:'Infinity'}),lostTestRow(6),lostTestRow(6),lostTestRow(7),lostTestRow(7,{no:'TEST-'+lostTestId(7).slice(4),state:3}),lostTestRow(8,{state:2,kg:'0.75'})];
+ await refundFixture(page,{lens:[],pkgs:[],privateScan:lostTestDb(w,{lastWarehouse:[lostTestId(8)]})});
+ await openFelix(page,'pkg');
+ const p=await lostOpenPanel(page);
+ await expect(p.locator('[data-act=lostPacket]')).toHaveCount(1);
+ await expect(p.locator('[data-act=lostPacket]')).toHaveAttribute('data-id',lostTestId(8));
+ await expect(p.locator('button strong')).toHaveText('0.75 kg');
+ await expect(p.locator('summary')).not.toContainText('kg');
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
+ expect((await lostReadState(page)).privateScan.w).toEqual(w);
+});
+test('Lost intake safety: old partial page labelled, held re-scan removes row, valid re-scan returns',async({page})=>{
+ await lostScanW(page,[lostTestRow(11),lostTestRow(12)]);
+ await lostScanW(page,[lostTestRow(12)]);
+ await openFelix(page,'pkg');
+ let p=await lostOpenPanel(page);
+ await expect(p.locator('[data-act=lostPacket]')).toHaveCount(2);
+ await expect(p.locator('[data-id="'+lostTestId(11)+'"][data-act=lostPacket]')).toContainText('入庫履歴・現在未確認');
+ await expect(p.locator('[data-id="'+lostTestId(12)+'"][data-act=lostPacket]')).not.toContainText('入庫履歴');
+ await lostScanW(page,[lostTestRow(11,{state:3})]);
+ await openFelix(page,'pkg');
+ p=await lostOpenPanel(page);
+ await expect(p.locator('[data-act=lostPacket]')).toHaveCount(1);
+ await expect(p.locator('[data-act=lostPacket]')).toHaveAttribute('data-id',lostTestId(12));
+ await lostScanW(page,[lostTestRow(11,{state:2,kg:'2.25'})]);
+ await openFelix(page,'pkg');
+ p=await lostOpenPanel(page);
+ await expect(p.locator('[data-act=lostPacket][data-id="'+lostTestId(11)+'"] strong')).toHaveText('2.25 kg');
+ expect((await lostReadState(page)).privateScan.w).toHaveLength(2);
+});
+test('Lost intake safety: international manifest and arrived evidence cannot inflate confirmed weight',async({page})=>{
+ const lens=[lostTestProduct(21),lostTestProduct(22,{state:'到着済み'}),lostTestProduct(23),lostTestProduct(24),lostTestProduct(25)];
+ const pkgs=[lostTestPackage(21),lostTestPackage(22),lostTestPackage(23,{status:'到着済み'}),lostTestPackage(24),lostTestPackage(25,{priorityTrack:lostTestId(25)})];
+ const w=[21,22,23,24,25,26].map(i=>lostTestRow(i,{kg:i===25?'2.50':'9.50'}));
+ const ems=[{codes:['ZZ000000001ZZ'],refs:[lostTestId(21),lostTestId(26)],n:2,kg:'19'}];
+ await refundFixture(page,{lens,pkgs,privateScan:lostTestDb(w,{ems})});
+ await openFelix(page,'pkg');
+ await expect(page.locator('[data-act=lostPacket]')).toHaveCount(0);
+ await expect(page.locator('#cloud-warehouse')).toHaveText('2件');
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['12.00 kg','2.50 kg']);
+ const d=await refundFixture(page);
+ expect(d.purchases).toEqual(lens);expect(d.packages).toEqual(pkgs);
+});
+test('Lost intake safety: archived held entry can restore preference but not bypass intake gate',async({page})=>{
+ const w=[lostTestRow(31,{state:3})];
+ await refundFixture(page,{lens:[],pkgs:[],privateScan:lostTestDb(w,{hiddenLost:[lostTestId(31)]})});
+ await openFelix(page,'pkg');
+ const archive=page.locator('.lostArchive');
+ await expect(archive).toContainText(lostTestId(31));
+ await archive.locator('summary').click();
+ await archive.locator('[data-act=restoreLost]').click();
+ await expect(archive).toHaveCount(0);await expect(page.locator('[data-act=lostPacket]')).toHaveCount(0);
+ const after=await lostReadState(page);
+ expect(after.privateScan.w).toEqual(w);expect(after.privateScan.hiddenLost).toEqual([]);
+ await lostScanW(page,[lostTestRow(31,{kg:'0.75'})]);
+ await openFelix(page,'pkg');
+ await lostOpenPanel(page);
+ await expect(page.locator('[data-act=lostPacket]')).toHaveAttribute('data-id',lostTestId(31));
+ await expect(page.locator('.lostSwipe strong')).toHaveText('0.75 kg');
+});
+test('Lost intake safety: full-width legacy archive key restores and unrelated hidden key remains',async({page})=>{
+ const full=lostTestId(41).replace(/[A-Z0-9]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0));
+ await refundFixture(page,{lens:[],pkgs:[],privateScan:lostTestDb([lostTestRow(41)],{hiddenLost:[full,lostTestId(42)]})});
+ await openFelix(page,'pkg');
+ const archive=page.locator('.lostArchive');await expect(archive).toContainText(lostTestId(41));
+ await archive.locator('summary').click();await archive.locator('[data-act=restoreLost]').click();
+ await expect(archive).toHaveCount(0);await expect(page.locator('[data-act=lostPacket]')).toHaveAttribute('data-id',lostTestId(41));
+ expect((await lostReadState(page)).privateScan.hiddenLost).toEqual([lostTestId(42)]);
+});
+test('Lost intake safety: refuse an arrived state, manual link, then cancel duplicate order warning without saving',async({page})=>{
+ const no=lostTestId(51);
+ await lostScanW(page,[lostTestRow(51)]);
+ await page.locator('[data-act=openLost]').click();
+ await page.locator('[data-act=lostPacket]').click();await page.locator('[data-act=lostNew]').click();
+ await page.locator('#e_shop').fill('Test Studio');await page.locator('#e_name').fill('Audit Toy');await page.locator('#e_price').fill('10');
+ await page.locator('#e_state').selectOption('到着済み');await page.locator('#ef button.pri').click();
+ await expect(page.locator('#ef')).toBeVisible();
+ let d=await lostReadState(page);expect(d.lens||[]).toHaveLength(0);expect(d.pkgs||[]).toHaveLength(0);
+ await page.locator('#e_state').selectOption('購入済み');await page.locator('#ef button.pri').click();
+ await expect(page.locator('#cloud-warehouse')).toHaveText('1件');
+ d=await lostReadState(page);expect(d.lens).toHaveLength(1);expect(d.pkgs).toHaveLength(1);
+ await pasteReviewPacket(page,lostTestO('9876543299',no));
+ await expect(page.getByRole('button',{name:'別の注文として保存',exact:true})).toBeVisible();
+ await page.locator('#mbox [data-v="0"]').click();
+ await expect(page.locator('#directState')).toContainText('保存していません');
+ expect(await lostReadState(page)).toEqual(d);
+});

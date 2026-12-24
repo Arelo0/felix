@@ -1090,7 +1090,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797905306"></script>
 <script src="calculations.js?v=1798177201"></script>
-<script src="panda-express.js?v=1798181401"></script>
+<script src="panda-express.js?v=1798181402"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -2196,6 +2196,8 @@ let PK=[];
 
 const pandaExpress=createPandaExpress({
   get warehouseScans(){return inbox.w},
+  get warehouseExports(){return inbox.ems},
+  get latestWarehouse(){return inbox.lastWarehouse},
   get lostGroups(){return lostGroups()},changeLost,
   get database(){return idb},
   get studio(){return S},
@@ -2368,9 +2370,9 @@ function reviewScanCosts(order,plans){
 }
 // Warehouse history itself does not prove a Felix purchase exists.
 function lostGroups(){
- const active=[],removed=[],hidden=new Set(inbox.hiddenLost||[]);
+ const active=[],removed=[],hidden=new Set((inbox.hiddenLost||[]).map(pandaExpress.warehouseKey));
  if(!inbox.w?.length)return {active,removed};
- const known=new Set(),add=n=>known.add(pandaExpress.normT(feedTrackKey(n)));
+ const known=new Set(),add=n=>known.add(pandaExpress.warehouseKey(feedTrackKey(n)));
  for(const k of PK)add(k.track);
  const ids=new Set();
  for(const r of L){ids.add(r.id);add(r.track)}
@@ -2380,9 +2382,14 @@ function lostGroups(){
  }
  for(const o of inbox.o)if(inbox.links[o.id]?.some(id=>ids.has(id)))add(o.no);
  for(const box of inbox.ems||[])for(const n of box.refs||[])add(n);
+ const evidence=pandaExpress.warehouseEvidence();
  for(const w of inbox.w){
-  const key=pandaExpress.normT(w.no);
-  if(key&&!known.has(key)){(hidden.has(key)?removed:active).push(w.no);known.add(key)}
+  const key=pandaExpress.warehouseKey(w.no);
+  if(!key||known.has(key))continue;
+  // Keep a deliberately hidden number recoverable even while new evidence is held.
+  // Restoring the preference never overrides the current intake evidence.
+  if(hidden.has(key)){removed.push(w.no);known.add(key)}
+  else if(pandaExpress.warehouseIntakeRecord(w.no,evidence)){active.push(w.no);known.add(key)}
  }
  return {active,removed};
 }
@@ -2396,13 +2403,15 @@ async function changeLost(no,restore){
  try{
   if(!restore&&!await ask('パケットID '+no+' を迷子ちゃんから削除しますか？\n中台の履歴は残り、削除済み一覧から復元できます。','削除'))return false;
   if(!idb||busyImport||inbox!==base)throw Error();
-  const hidden=new Set(base.hiddenLost||[]),key=pandaExpress.normT(no);
-  if(restore)hidden.delete(key);else hidden.add(key);
+  const hidden=new Set(base.hiddenLost||[]),key=pandaExpress.warehouseKey(no);
+  if(restore){
+   for(const n of hidden)if(pandaExpress.warehouseKey(n)===key)hidden.delete(n);
+  }else hidden.add(key);
   const next={...base,hiddenLost:[...hidden],rev:base.rev+1};
   await sharedWrite([['privateScan',next]],[],false,{guardKey:'privateScan',
    guard:(_,stored)=>inbox===base&&stored?.rev===base.rev});
   inbox=next;
-  toast(restore?'迷子ちゃんに戻しました ♡':'迷子ちゃんの一覧から削除しました');
+  toast(restore?(lostPackets().includes(no)?'迷子ちゃんに戻しました ♡':'復元しました。入庫状態が確認できるまで表示を保留します。'):'迷子ちゃんの一覧から削除しました');
   return true;
  }catch{toast('保存できませんでした。開き直してもう一度試してね');return false}
  finally{changingLost=false}
@@ -2411,6 +2420,7 @@ async function changeLost(no,restore){
 ACT.lostPacket=no=>{
  if(!lostPackets().includes(no))return toast('番号は登録済みです');
  openReceiptModal('<h2>倉庫内の迷子ちゃん</h2>'+packetCopy(no)+
+  (pandaExpress.historicalIntake(no)?'<p class="mute">前回までの入庫履歴です。現在の倉庫にあるか中台で確認してね。</p>':'')+
   '<p>見つけた商品の登録画面に、この番号を入れます。すでに商品がある場合は、番号をコピーして商品や注文のパケットIDに設定してね。</p>'+
   '<p class="mute">分割発送の可能性がある場合は、同じ商品を二重に登録しないように注文を確認してね。</p>'+
   '<button class="pri wide" data-act="lostNew" data-id="'+esc(no)+'">商品を登録して結びつける</button>'+
@@ -2424,7 +2434,7 @@ ACT.lostNew=no=>{
  go('edit');
 };
 async function saveLostProduct(p){
- if(p.track!==ED._lost||p.intl||pandaExpress.excludedFromBox(p))return toast('元のパケットIDと商品の状態を確認してね');
+ if(p.track!==ED._lost||p.intl||p.state==='到着済み'||pandaExpress.excludedFromBox(p))return toast('元のパケットIDと商品の状態を確認してね');
  if(!idb||!lostPackets().includes(p.track))return toast('登録状況を確認してね');
  const submit=$('ef').querySelector('button.pri');
  if(submit.disabled)return;
@@ -2441,6 +2451,16 @@ async function saveLostProduct(p){
  }catch{toast('未保存です。登録状況や空き容量を確認してね')}
  finally{submit.disabled=false}
 }
+// A newly scanned order cannot be silently merged into a manual purchase: a
+// domestic packet can legitimately contain several orders, even identical goods.
+async function confirmManualScan(p){
+ if(p?.kind!=='O'||!p.no||inbox.o.some(o=>o.id===p.id))return true;
+ const no=pandaExpress.warehouseKey(p.no);
+ const linked=new Set(Object.values(inbox.links||{}).flat());
+ const manual=L.filter(r=>pandaExpress.warehouseKey(r.track)===no&&!linked.has(r.id));
+ if(!manual.length)return true;
+ return await ask('このパケットIDには、微店注文と未連携の商品が '+manual.length+' 件あります。\n同じ商品を手入力で登録済みなら中止して、明細を確認してください。別の注文であると確認できた場合だけ続けてね。','別の注文として保存');
+}
 async function ingest(batch,{images={},directAt=0,join=null,review=null,report=null}={}){
  if(!directAt&&!join)return;
  if(busyImport||changingLost)return;
@@ -2452,6 +2472,10 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
     if($('directState'))$('directState').textContent='取り込みを中止しました。保存していません。';
     return
    }
+  }
+  if(directAt&&!await confirmManualScan(batch[0])){
+   if($('directState'))$('directState').textContent='取り込みを中止しました。保存していません。';
+   return;
   }
   let retakeNote='';
   const snap={db:inbox,lens:L,pkgs:PK,gloss:G};
@@ -4587,7 +4611,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798181401';
+const BUILD='1798181402';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

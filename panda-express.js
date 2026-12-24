@@ -740,15 +740,43 @@ function boxFreightSummary(intl){
   return '<div class="box-freight-summary"><small>'+esc(matches.length>1?'送料が重複しています':sh?'送料登録済み · '+(sh.cur==='CNY'?sh.orig+'元（'+yen(sh.cost)+'）':yen(sh.cost)):'送料未登録')+'</small>'+(count?'<p class="mute">'+esc(pieceFreightText(sh,count))+'</p>':'')+'<button class="ghost wide" data-act="boxFreight" data-id="'+esc(intl)+'">'+(matches.length>1?'送料の重複を整理':sh?'送料を編集':'送料を登録')+'</button></div>';
 }
 function grpCard(intl,ks,stage){const excluded=boxExcludedPieces(intl),pieces=ks.reduce((sum,k)=>sum+packetPieces(k),0),kg=ks.reduce((a,k)=>a+(parseFloat(k.kg)||0),0),car=[...new Set(ks.map(k=>k.carrier).filter(Boolean))].join('・');return `<article class="card pkc grp"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><small>追跡番号（中台）</small><h3 style="font-size:21px;letter-spacing:.02em;overflow-wrap:anywhere;margin:2px 0">${esc(intl)}</h3>${ks[0].autoEMS?.length?`<small>全追跡番号　${esc(ks[0].autoEMS.join(" ／ "))}<br>課金重量　${esc(ks[0].chargeKg)} kg</small><br>`:""}<small>${[car,kg?(Math.round(kg*100)/100)+'kg':'',`パケット ${ks.length}個`,`中身 ${pieces}点`,excluded?`返金済み・返金待ち ${excluded}点は除外`:''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="ghost" style="flex:none;min-height:38px" data-act="cpText" data-id="${esc(intl)}">コピー</button></div><button class="ghost wide" data-act="renameBox" data-id="${esc(intl)}">追跡番号を変更</button>${boxNumberHistory(intl)}${boxStatusBar(intl,stage)}${boxFreightSummary(intl)}${stage==='arrived'?`${boxOpeningSummary(intl)}<button class="wide" data-act="openBox" data-id="${esc(intl)}">開封チェック</button>`:''}<details class="pkd box-gallery" data-gallery-id="${esc(normT(intl))}"><summary>商品画像（${pieces}点）を見る</summary><div class="pgrid"></div></details><details class="pkd"${PQ?' open':''}><summary>パケットID（${ks.length}個）を見る</summary>${ks.map(pkMini).join('')}</details></article>`}
+// Share the evidence gate between confirmed parcels and unlinked warehouse candidates.
+const warehouseKey=t=>normT(String(t??'').normalize('NFKC'));
+function warehouseEvidence(){
+ // Build once per list; history can grow over time, so avoid an O(history²) orphan scan.
+ const shipped=new Set((appState.warehouseExports||[]).flatMap(b=>(b.refs||[]).map(warehouseKey)));
+ const evidence=new Map();
+ for(const w of appState.warehouseScans||[]){
+  const no=warehouseKey(w.no),kg=w.kg;
+  if(!no)continue;
+  // Preserve ambiguity: even a valid second row cannot overwrite an invalid or duplicate first one.
+  if(evidence.has(no)||shipped.has(no)||![1,2].includes(w.state)||w.statusCarried||
+   !(typeof kg==='number'||typeof kg==='string'&&/^\d+(?:\.\d+)?$/.test(kg.trim()))||
+   !Number.isFinite(Number(kg))||Number(kg)<=0){evidence.set(no,null);continue}
+  evidence.set(no,w);
+ }
+ return evidence;
+}
+function warehouseIntakeRecord(track,evidence=warehouseEvidence()){
+ return evidence.get(warehouseKey(track))||null;
+}
+function historicalIntake(track){
+ const latest=appState.latestWarehouse;
+ // A partial list is not proof of departure. Never drop a valid earlier scan solely
+ // because it is absent from the latest page; label it as history instead.
+ return !Array.isArray(latest)||!latest.some(n=>warehouseKey(n)===warehouseKey(track));
+}
 // A domestic number or a manually typed status is not proof of warehouse intake.
-function intakeRecord(k){
- const no=normT(k.track);
- if(!no||normT(k.intl)||(k.autoTrack&&normT(k.autoTrack)!==no))return false;
- const hits=(appState.warehouseScans||[]).filter(w=>normT(w.no)===no);
- if(hits.length!==1||![1,2].includes(hits[0].state)||hits[0].statusCarried||!(Number(hits[0].kg)>0))return false;
- if(appState.packages.filter(x=>normT(x.track)===normT(no)).length!==1)return false;
+function intakeRecord(k,evidence){
+ const no=warehouseKey(k.track);
+ if(!no||normT(k.intl)||(k.autoTrack&&warehouseKey(k.autoTrack)!==no)||
+  /^(到着済み|日本配達完了|日本で受取済み)$/.test(String(k.status||'').trim()))return null;
+ const scan=warehouseIntakeRecord(no,evidence);
+ if(!scan||appState.packages.filter(x=>warehouseKey(x.track)===no).length!==1)return null;
+ // Do not move a previously shipped/arrived parcel back to the warehouse based on an older intake row.
+ if(appState.purchases.some(r=>warehouseKey(r.track)===no&&(normT(r.intl)||r.state==='到着済み')))return null;
  return k.items.some(i=>i.lensId&&appState.purchases.some(r=>r.id===i.lensId&&
-  normT(r.track)===no&&!r.intl&&!excludedFromBox(r)&&r.state!=='到着済み')) ? hits[0] : null;
+  warehouseKey(r.track)===no&&!r.intl&&!excludedFromBox(r)&&r.state!=='到着済み')) ? scan : null;
 }
 function confirmedInbound(k){return !!intakeRecord(k)}
 function hasPacket(r){
@@ -758,8 +786,9 @@ function packetCloudStage(k){
  return normT(k.intl)?deliveryStage(k):k.intakeConfirmed?'warehouse':'pending';
 }
 function cloudPackets(){
+ const evidence=warehouseEvidence();
  return appState.packages.map(k=>{
-  const scan=intakeRecord(k);
+  const scan=intakeRecord(k,evidence);
   return {...k,items:boxItems(k),intakeConfirmed:!!scan,kg:scan?scan.kg:k.kg};
  });
 }
@@ -875,18 +904,18 @@ else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け�
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
 if(!cloudFilter){
- const weights=new Map((appState.warehouseScans||[]).map(w=>[w.no,Number(w.kg)]));
+ const evidence=warehouseEvidence();
  const {active,removed}=appState.lostGroups||{active:[],removed:[]};
- const lost=active.filter(no=>!q||normT(no).includes(normT(q)))
-  .map(no=>({no,kg:weights.get(no)}));
+ const lost=active.filter(no=>!q||warehouseKey(no).includes(warehouseKey(q)))
+  .map(no=>({no,kg:Number(warehouseIntakeRecord(no,evidence)?.kg),historical:historicalIntake(no)}));
  h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);
- const archive=removed.filter(no=>!q||normT(no).includes(normT(q)));
+ const archive=removed.filter(no=>!q||warehouseKey(no).includes(warehouseKey(q)));
  if(archive.length)h+='<details class="lostArchive" '+(q?'open':'')+'><summary>迷子ちゃんの削除済み一覧（'+archive.length+'件）</summary>'+
   archive.map(no=>'<div class="lostRestore"><span>'+esc(no)+'</span><button class="ghost" data-act="restoreLost" data-id="'+esc(no)+'">復元</button></div>').join('')+'</details>';
 }
-function lostRow({no,kg}){
+function lostRow({no,kg,historical=false}){
  const label=Number.isFinite(kg)&&kg>0?kg.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg':'重量不明';
- return `<div class="lostSwipe"><button type="button" hidden data-act="hideLost" data-id="${esc(no)}">削除</button><button type="button" class="ghost wide" style="display:flex;align-items:center;justify-content:space-between;gap:8px" data-act="lostPacket" data-id="${esc(no)}"><span style="min-width:0;text-align:left;overflow-wrap:anywhere">${esc(no)}</span><strong style="color:#586439;white-space:nowrap;font-variant-numeric:tabular-nums">${label}</strong></button></div>`;
+ return `<div class="lostSwipe"><button type="button" hidden data-act="hideLost" data-id="${esc(no)}">削除</button><button type="button" class="ghost wide" style="display:flex;align-items:center;justify-content:space-between;gap:8px" data-act="lostPacket" data-id="${esc(no)}"><span style="min-width:0;text-align:left;overflow-wrap:anywhere">${esc(no)}${historical?'<small style="display:block;font-weight:400">入庫履歴・現在未確認</small>':''}</span><strong style="color:#586439;white-space:nowrap;font-variant-numeric:tabular-nums">${label}</strong></button></div>`;
 }
 function packetPanel(key,title,subtitle,rows){
  if(!rows.length)return '';
@@ -959,7 +988,7 @@ async function initializeTracking(){
 }
 
   return {
-    get packageRevision(){return packageRevision}, pandaOpenBox, savePK, normT, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight, previewFreightProfit,
+    get packageRevision(){return packageRevision}, pandaOpenBox, savePK, normT, warehouseKey, warehouseEvidence, warehouseIntakeRecord, historicalIntake, jsonFrom, cropBox, importTrackingSnapshot, excludedFromBox, boxItems, editFreight, previewFreightProfit,
     checkedProducts, deliveryStage, confirmedInbound, hasPacket, packetPieces, aiErr, shrink, initializeTracking
   };
 }
