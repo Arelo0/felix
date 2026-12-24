@@ -1090,7 +1090,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797905306"></script>
 <script src="calculations.js?v=1798177201"></script>
-<script src="panda-express.js?v=1798181401"></script>
+<script src="panda-express.js?v=1798191301"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -2196,7 +2196,10 @@ let PK=[];
 
 const pandaExpress=createPandaExpress({
   get warehouseScans(){return inbox.w},
-  get lostGroups(){return lostGroups()},changeLost,
+  get packetOverview(){
+   const scans=FelixImport.inspect(inbox,G);
+   return {waiting:waitingForIntake(scans),lost:lostGroups(scans)};
+  },changeLost,
   get database(){return idb},
   get studio(){return S},
   set studio(value){S=value},
@@ -2367,14 +2370,39 @@ function reviewScanCosts(order,plans){
  });
 }
 // Warehouse history itself does not prove a Felix purchase exists.
-function lostGroups(){
+// Only project the current scan links. Persisting placeholder packages would
+// prevent the importer from creating verified warehouse records on arrival.
+function waitingForIntake(scans){
+ const norm=pandaExpress.normT,occupied=new Set(),assigned=new Set();
+ for(const k of PK){
+  occupied.add(norm(k.track));
+  for(const it of k.items||[])if(it.lensId)assigned.add(it.lensId);
+ }
+ for(const box of inbox.ems||[])for(const no of box.refs||[])occupied.add(norm(no));
+ const rows=new Map(orderViewRows().map(r=>[r.id,r])),groups=new Map();
+ for(const order of scans){
+  const info=order.link,key=norm(info?.no);
+  if(!key||info.inbound||occupied.has(key))continue;
+  for(const id of inbox.links[order.id]||[]){
+   const r=rows.get(id);
+   if(!r||r.orderId!==order.id||assigned.has(id)||pandaExpress.excludedFromBox(r))continue;
+   if((r.track&&norm(r.track)!==key)||orderDeliveryStatus(r,null,info)!=='中台へ配送中')continue;
+   const groupKey=feedParcelKey(key,r.shop||order.studio)||JSON.stringify([key,null,order.id]);
+   if(!groups.has(groupKey))groups.set(groupKey,{track:info.no,previewId:id,items:[]});
+   groups.get(groupKey).items.push({lensId:id,shop:r.shop||order.studio,name:r.name,jp:r.jp,img:r.photo,qty:r.qty});
+   assigned.add(id);
+  }
+ }
+ return [...groups.values()];
+}
+function lostGroups(scans){
  const active=[],removed=[],hidden=new Set(inbox.hiddenLost||[]);
  if(!inbox.w?.length)return {active,removed};
  const known=new Set(),add=n=>known.add(pandaExpress.normT(feedTrackKey(n)));
  for(const k of PK)add(k.track);
  const ids=new Set();
  for(const r of L){ids.add(r.id);add(r.track)}
- for(const o of FelixImport.inspect(inbox,G)){
+ for(const o of scans||FelixImport.inspect(inbox,G)){
   if(!inbox.links[o.id]?.some(id=>ids.has(id)))continue;
   add((o.link||o.parcel)?.no);add(inbox.manual?.[o.id]);add(inbox.confirmed?.[o.id]);
  }
@@ -4587,7 +4615,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798181401';
+const BUILD='1798191301';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
