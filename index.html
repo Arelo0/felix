@@ -1080,8 +1080,8 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="storage.js?v=1797903401"></script>
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797905306"></script>
-<script src="calculations.js?v=1797876105"></script>
-<script src="panda-express.js?v=1797879215"></script>
+<script src="calculations.js?v=1798177201"></script>
+<script src="panda-express.js?v=1798177201"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -2172,7 +2172,7 @@ ACT.lDel=async id=>{
  const next=L.filter(p=>String(p.id)!==String(id)),packages=removeMissingPurchaseLinks(PK,next);
  try{await storePurchaseDeletion(next,packages);L=next;PK=packages;paintCards()}catch{toast('削除を保存できませんでした')}
 };
-let PRE=null;ACT.toCalc=id=>{const p=byId(id);PRE={shipment:purchaseShipment(p)?.id,name:p.jp||p.name,cost:+p.price||0,photo:p.photo||''};go('calc')};
+let PRE=null;ACT.toCalc=id=>{const p=byId(id);PRE={productId:p.id,shipment:purchaseShipment(p)?.id,name:p.jp||p.name,cost:+p.price||0,photo:p.photo||''};go('calc')};
 
 V.studios=()=>{const names=[...new Set(L.map(p=>p.shop))].sort();return `<section class="card">${names.map(n=>{const g=L.filter(p=>p.shop===n),th=g.find(p=>p.photo)?.photo;return `<div class="item" data-act="toShop" data-id="${esc(n)}" style="cursor:pointer">${th?`<img src="${th}" alt="">`:`<div class="thumb" style="width:72px;height:72px">${ic('store')}</div>`}<div><h3>${esc(n)} ♡</h3><small>${g.length}件 · 最終 ${esc(g.map(p=>p.date).filter(Boolean).sort().pop()||'日付なし')}</small></div></div>`}).join('')||'<p class="empty">まだ登録がありません。画像から翻訳・登録を始めよう ♡</p>'}</section>`};
 ACT.toShop=n=>{lensDetailId=null;lensLimit=60;LF={q:'',shop:n,st:''};go('lens')};
@@ -2187,6 +2187,7 @@ let PK=[];
 
 const pandaExpress=createPandaExpress({
   get warehouseScans(){return inbox.w},
+  get lostPackets(){return lostPackets()},
   get database(){return idb},
   get studio(){return S},
   set studio(value){S=value},
@@ -2246,6 +2247,167 @@ ACT.dismissSaved=()=>{
  $('directState').textContent='';
  $('directEntry').hidden=false
 };
+// Compare the saved purchase basis, not a rounded display price or today's FX rate.
+function scanCostSources(order,db,rows,previous){
+ const products=new Map(rows.map(r=>[r.id,r])),src=new Map();
+ const prior=previous?.checkout?.shares||[];
+ order.lines.forEach((line,i)=>{
+  const id=db.links[order.id]?.[i],r=products.get(id),adj=db.adjust?.[order.id+':'+i];
+  if(!r||r.orderId!==order.id||['返金済み','返金待ち'].includes(r.state))return;
+  const q=line[3],kept=q-(adj?.refund||0)-(adj?.cancel||0),gross=line[2]*q;
+  if(kept<1)return;
+  const unit=cut=>(Math.round((gross-cut)*kept/q)-(adj?.discount||0))/(kept*100);
+  const cut=order.checkout?.shares[i]||0,oldCut=prior[i]||0;
+  if(!cut&&!oldCut)return;
+  const next=unit(cut);
+  if(!(next>=0)||!String(r.price??'').trim()||Math.abs(+r.price-next)>1e-8||!Number.isFinite(+r.price))return;
+  src.set(id,{id,name:r.jp||r.name,next,was:[unit(oldCut),unit(0),line[2]/100]});
+ });
+ return src;
+}
+function scanCostPlans(items,src){
+ const plans=[],same=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<1e-8;
+ const matches=(s,u)=>!same(s.next,u)&&s.was.some(v=>same(v,u));
+ for(const [index,item] of items.entries()){
+  const multi=Array.isArray(item.lines)&&item.lines.length>0;
+  const lines=multi?item.lines:[item],linked=lines.some(l=>src.has(l.productId));
+  const changes=[],options=[];
+  let blocked=!!item.manualCost;
+  if(linked){
+   for(const [j,l] of lines.entries()){
+    const s=src.get(l.productId);if(!s)continue;
+    const size=l.setSize??1,old=l.unit*size;
+    if(same(old,s.next))continue;
+    if(!Number.isSafeInteger(size)||size<1||!matches(s,old)||l.manualCost)blocked=true;
+    changes.push({j,s,unit:s.next/size});
+   }
+   if(!changes.length)continue;
+  }else{
+   if(multi||item.productId||!Number.isFinite(item.unit))continue;
+   for(const s of src.values())if(matches(s,item.unit))options.push(s);
+   if(!options.length)continue;
+  }
+  const legacy=!linked;
+  const amounts=[item.cost,item.base,item.freight,item.profit,item.price];
+  if(!amounts.every(Number.isFinite)||item.cost<item.base+item.freight||
+    (multi&&item.cost!==item.base+item.freight)||
+    (!multi&&item.extra!=null&&item.cost!==item.base+item.freight+item.extra)||
+    (legacy&&item.extra==null&&item.cost!==item.base+item.freight)||
+    (multi&&lines.some(l=>!Number.isFinite(l.unit)||!Number.isSafeInteger(l.qty)||l.qty<1)))blocked=true;
+  const base=(parts,rate)=>Math.round(parts.reduce((sum,l)=>sum+l.unit*(multi?l.qty:1)*rate,0));
+  function preview(selected,rate){
+   if(blocked||!(rate>0)||!Number.isFinite(rate)||base(lines,rate)!==item.base)return;
+   let next;
+   if(multi){
+    const parts=lines.slice();
+    for(const {j,unit} of changes)parts[j]={...parts[j],unit};
+    next={...item,lines:parts};
+   }else{
+    const pick=legacy?options[selected]:changes[0].s;
+    if(!pick)return;
+    next={...item,unit:pick.next,productId:pick.id,rate};
+   }
+   next.base=base(multi?next.lines:[next],rate);
+   const delta=next.base-item.base;
+   if(!Number.isSafeInteger(next.base)||item.cost+delta<0)return;
+   next.cost=item.cost+delta;
+   next.profit=item.profit-delta;
+   return next;
+  }
+  if(!legacy&&!preview(null,item.rate))blocked=true;
+  plans.push({index,item,legacy,options,changes,blocked,preview});
+ }
+ return plans;
+}
+function reviewScanCosts(order,plans){
+ return new Promise(resolve=>{
+  const legacy=plans.filter(p=>p.legacy),linked=plans.filter(p=>!p.legacy);
+  const row=p=>{
+   const i=p.item;
+   return '<section class="p1Receipt" data-reprice="'+p.index+'"><b>'+esc(i.name)+'</b> · '+(i.sold?'販売済み '+esc(i.date):'在庫')+
+    '<br><small>販売'+(i.sold?'':'予定')+'額 '+yen(i.price)+' ・ 現在の原価 '+yen(i.cost)+'</small>'+
+    (p.blocked?'<p>手動変更または情報不足のため対象外。必要なら在庫の「編集」で確認してね。</p>':
+    (p.legacy?'<label>同じ商品なら選択<select data-source><option value="">紐付けない</option>'+
+     p.options.map((s,n)=>'<option value="'+n+'">'+esc(s.name)+' ・ '+displayUnit(String(i.unit))+' → '+displayUnit(String(s.next))+'元</option>').join('')+
+     '</select></label>'+(i.rate>0?'':'<label>登録時の決済レート（円/元）<input data-old-rate type="number" min="0" step="any" inputmode="decimal" placeholder="不明なら選択しない"></label>'):
+     p.changes.map(({s})=>'<div>'+esc(s.name)+' ・ '+displayUnit(String(s.next))+'元</div>').join(''))+
+     '<p data-diff aria-live="polite"></p><label><input type="checkbox" style="width:auto" data-include> この記録に反映</label>')+'</section>';
+  };
+  openM('<h2>割引と仕入れ原価の確認</h2><p>'+esc(order.shop)+' ・ 注文 …'+esc(order.id.slice(-4))+'</p>'+
+   '<small>チェックした記録だけ更新します。送料・手数料・販売額はそのままです。</small>'+
+   linked.map(row).join('')+(legacy.length?'<details '+(!linked.length?'open':'')+'><summary>紐付けのない候補 '+legacy.length+'件</summary><p>単価が一致する候補です。商品と当時のレートを確認できた分だけ選んでね。</p>'+legacy.map(row).join('')+'</details>':'')+
+   '<div class="row"><button id="skipReprice" class="ghost">注文だけ保存</button><button class="pri" id="applyReprice" disabled>選択分を反映</button></div>');
+  const picked=new Map(),apply=$('applyReprice');
+  const update=()=>{apply.disabled=!picked.size;apply.textContent='選択分を反映（'+picked.size+'件）'};
+  for(const p of plans){
+   if(p.blocked)continue;
+   const el=$('mbox').querySelector('[data-reprice="'+p.index+'"]'),find=q=>el.querySelector(q);
+   const sel=find('[data-source]'),rate=find('[data-old-rate]'),check=find('[data-include]'),out=find('[data-diff]');
+   const paint=()=>{
+    const fx=rate?Number(rate.value):p.item.rate;
+    const next=p.preview(sel?.value,fx);
+    check.checked=false;check.disabled=!next;picked.delete(p.index);update();
+    out.innerText=next?'レート '+fx+'円/元\n原価 '+yen(p.item.cost)+' → '+yen(next.cost)+'\n'+(p.item.sold?'利益':'予定利益')+' '+yen(p.item.profit)+' → '+yen(next.profit):
+      !sel?.value||!fx?'商品と登録時のレートを確認してね。':'登録時の商品代と一致しません。原価は変更しません。';
+    check.onchange=()=>{if(check.checked&&next)picked.set(p.index,next);else picked.delete(p.index);update()};
+   };
+   if(sel)sel.onchange=paint;if(rate)rate.oninput=paint;paint();
+  }
+  $('skipReprice').onclick=()=>{closeM();resolve(null)};
+  apply.onclick=()=>{if(picked.size){closeM();resolve(picked)}};
+ });
+}
+// Warehouse history itself does not prove a Felix purchase exists.
+function lostPackets(){
+ if(!inbox.w?.length)return [];
+ const known=new Set(),add=n=>known.add(pandaExpress.normT(feedTrackKey(n)));
+ for(const k of PK)add(k.track);
+ const ids=new Set();
+ for(const r of L){ids.add(r.id);add(r.track)}
+ for(const o of FelixImport.inspect(inbox,G)){
+  if(!inbox.links[o.id]?.some(id=>ids.has(id)))continue;
+  add((o.link||o.parcel)?.no);add(inbox.manual?.[o.id]);add(inbox.confirmed?.[o.id]);
+ }
+ for(const o of inbox.o)if(inbox.links[o.id]?.some(id=>ids.has(id)))add(o.no);
+ for(const box of inbox.ems||[])for(const n of box.refs||[])add(n);
+ const result=[];
+ for(const w of inbox.w){
+  const key=pandaExpress.normT(w.no);
+  if(key&&!known.has(key)){result.push(w.no);known.add(key)}
+ }
+ return result;
+}
+ACT.lostPacket=no=>{
+ if(!lostPackets().includes(no))return toast('番号は登録済みです');
+ openReceiptModal('<h2>倉庫内の迷子ちゃん</h2>'+packetCopy(no)+
+  '<p>見つけた商品の登録画面に、この番号を入れます。すでに商品がある場合は、番号をコピーして商品や注文のパケットIDに設定してね。</p>'+
+  '<button class="pri wide" data-act="lostNew" data-id="'+esc(no)+'">商品を登録して結びつける</button>'+
+  '<button class="ghost wide" data-act="orderClose">閉じる</button>');
+};
+ACT.lostNew=no=>{
+ closeM();
+ if(!lostPackets().includes(no))return toast('番号は登録済みです');
+ ED={...clean({date:today(),track:no}),_new:true,_lost:no};
+ go('edit');
+};
+async function saveLostProduct(p){
+ if(p.track!==ED._lost||p.intl||pandaExpress.excludedFromBox(p))return toast('元のパケットIDと商品の状態を確認してね');
+ if(!idb||!lostPackets().includes(p.track))return toast('登録状況を確認してね');
+ const submit=$('ef').querySelector('button.pri');
+ if(submit.disabled)return;
+ submit.disabled=true;
+ try{
+  const [rows,boxes]=await Promise.all([get('lens'),get('pkgs')]);
+  const same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
+  if(!same((rows||[]).map(clean),L.map(clean))||!same(boxes,PK))throw Error();
+  const next=[p,...L],pk=PK.slice();
+  if(!linkToPk([p],pk))throw Error();
+  await saveProducts(next,[p],{extras:[['pkgs',pk]],guardKey:'privateScan',guard:(roots,v)=>
+   (v?.rev||0)===inbox.rev&&same(roots.get('lens'),storedShared(rows))&&same(roots.get('pkgs'),storedShared(boxes))});
+  L=next;PK=pk;ED=null;toast('商品とパケットIDを結びつけました ♡');ACT.homeBox('');
+ }catch{toast('未保存です。登録状況や空き容量を確認してね')}
+ finally{submit.disabled=false}
+}
 async function ingest(batch,{images={},directAt=0,join=null,review=null,report=null}={}){
  if(!directAt&&!join)return;
  if(busyImport)return;
@@ -2288,12 +2450,39 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
    }
   }
   x.db.watch=p1Timers({...x.db,watch:p1Timers(inbox,L,PK,FelixImport.inspect(inbox,G),p1Prefs.start)},x.lens,x.pkgs,FelixImport.inspect(x.db,G),today());
+  let revision=null,originalStudio=null,stockCount=0;
+  if(directAt&&batch[0].kind==='O'&&snap.db.links?.[batch[0].id]?.length&&S.items.length){
+   const order=x.db.o.find(o=>o.id===batch[0].id);
+   const prior=snap.db.o.find(o=>o.id===order.id);
+   if(order.checkout?.off||prior?.checkout?.off){
+    const src=scanCostSources(order,x.db,x.lens,prior);
+    const plans=scanCostPlans(S.items,src);
+    if(plans.length){
+     const snapshot=JSON.stringify(S.items,(key,v)=>key==='photo'?undefined:v);
+     originalStudio=await get('studio');
+     const picked=await reviewScanCosts(order,plans);
+     if(picked?.size){
+      if(snapshot!==JSON.stringify(S.items,(key,v)=>key==='photo'?undefined:v)||
+         snapshot!==JSON.stringify(originalStudio?.items,(key,v)=>key==='photo'?undefined:v))
+       throw Error('在庫が変更されています。開き直して再確認してください');
+      revision={...originalStudio,items:originalStudio.items.map((item,i)=>{
+       if(!picked.has(i))return item;
+       const {photo,...fields}=picked.get(i);
+       return {...item,...fields};
+      })};
+      stockCount=picked.size;
+     }
+    }
+   }
+  }
   const entries=[['lens',x.lens],['pkgs',x.pkgs],['privateScan',x.db]];
+  if(revision)entries.push(['studio',revision]);
   if(idb){
    const equal=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
    const [rows,boxes]=await Promise.all([get('lens'),get('pkgs')]);
    if(!equal((rows||[]).map(clean),L.map(clean))||!equal(boxes,PK))throw Error('ほかの画面で変更されました。開き直してください');
-   await sharedWrite(entries,[],false,{guardKey:'privateScan',guard:(roots,v)=>(v?.rev||0)===inbox.rev&&equal(roots.get('lens'),storedShared(rows))&&equal(roots.get('pkgs'),storedShared(boxes))});
+   await sharedWrite(entries,[],false,{guardKey:'privateScan',guard:(roots,v)=>(v?.rev||0)===inbox.rev&&equal(roots.get('lens'),storedShared(rows))&&equal(roots.get('pkgs'),storedShared(boxes))&&(!revision||equal(roots.get('studio'),storedShared(originalStudio)))});
+   if(revision)S.items=revision.items;
    x.lens=await get('lens');x.pkgs=await get('pkgs')
   }
   else throw Error('端末の保存先を確認してください');
@@ -2303,12 +2492,13 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
    archivedOnly=false;p1Query=p1Mode='';offset27=0;
    const p=batch[0];
    if(cur==='bridge'){show('bridge');$('directEntry').hidden=true;$('directState').textContent=review?'注文と配送を登録しました。写真 '+batch[0].goods.length+'枚・返金待ち '+review.counts.reduce((n,v)=>n+v,0)+'点'+joinStatus(p):'受け取り完了　'+({O:'微店の注文',S:'配送情報',W:'入庫履歴',I:'国際発送'})[p.kind]+(p.kind==='O'?'　写真あり '+x.lens.filter(r=>r.orderId===p.id&&r.photo).length+' 行':'')+'をこの端末に保存しました。'+joinStatus(p)
+    if(p.kind==='W'){const n=lostPackets().length;if(n)$('scanReceipt').innerHTML='<button class="ghost wide" data-act="openLost">倉庫内の迷子ちゃん '+n+'個を見る</button>';if(p.skipped)$('directState').textContent+=' 読取保留 '+p.skipped+'件は照合対象外です。'}
     if(p.kind==='O'||review){
      const ids=new Set(inbox.links?.[p.id]||[]);
      const rows=L.filter(r=>ids.has(r.id));
      if(rows.length){
       showScanReceipt(rows,!!snap.db.links?.[p.id]?.length);
-      $('directState').textContent=[retakeNote,(review?'配送情報も保存しました。':'')+joinStatus(p).trim()].filter(Boolean).join('\n')
+      $('directState').textContent=[stockCount?'在庫・販売記録 '+stockCount+'件の原価と利益を更新しました。':'',retakeNote,(review?'配送情報も保存しました。':'')+joinStatus(p).trim()].filter(Boolean).join('\n')
      }
     }
    }
@@ -3128,6 +3318,7 @@ V.bridge=()=>{
  <div id="scanReceipt"></div>
  <p role="status" style="font-weight:bold;color:#823e58;white-space:pre-line;margin:6px 0" id="directState"></p><section id="shippingReview" hidden></section>
 
+
  </section>
 
  <div class="scanRow" role="group" aria-label="微店・中台・スクショ登録">${scanButtons(true)}</div>
@@ -3646,7 +3837,7 @@ ACT.bSave=async()=>{
 let ED=null;
 ACT.lNew=()=>{ED=clean({date:today()});ED._new=true;go('edit')};
 ACT.lEdit=id=>{ED={...byId(id)};go('edit')};
-V.edit=()=>{if(!ED)ED=clean({date:today()}),ED._new=true;const f=(k,l,t='text')=>`<label for="e_${k}">${l}</label><input id="e_${k}" data-k="${k}" type="${t}" value="${esc(ED[k])}" ${t==='number'?'min="0" step="any" inputmode="decimal"':''}>`,ta=(k,l)=>`<label for="e_${k}">${l}</label><textarea id="e_${k}" data-k="${k}">${esc(ED[k])}</textarea>`;return `<form class="card" id="ef">${f('shop','ショップ・スタジオ名')}${f('name','商品名（中国語）')}${f('jp','商品名（日本語）')}${f('texture','素材・テクスチャ（中国語）')}${ta('textureJP','テクスチャの説明')}${ta('original','中国語原文')}${ta('translation','日本語訳')}<div class="g2"><div>${f('price',p1AmountIsTotal(ED)?'合計額（元）':'単価（元）','number')}</div><div>${f('qty',isXianyuShop(ED)?'セット内の点数':'数量','number')}</div></div><small id="priceHint" aria-live="polite"></small>${f('weight','重量・購入条件')}${f('track','パケットID（荷物と連携）')}${f('intl','追跡番号')}<div class="g2"><div>${f('date','購入日','date')}</div><div><label for="e_state">状態</label><select id="e_state" data-k="state">${STATES.map(s=>`<option ${s===ED.state?'selected':''}>${s}</option>`).join('')}</select></div></div>${ta('memo','実物の感想・出品メモ')}
+V.edit=()=>{if(!ED)ED=clean({date:today()}),ED._new=true;const f=(k,l,t='text')=>`<label for="e_${k}">${l}</label><input id="e_${k}" ${k==="track"&&ED._lost?"readonly":""} data-k="${k}" type="${t}" value="${esc(ED[k])}" ${t==='number'?'min="0" step="any" inputmode="decimal"':''}>`,ta=(k,l)=>`<label for="e_${k}">${l}</label><textarea id="e_${k}" data-k="${k}">${esc(ED[k])}</textarea>`;return `<form class="card" id="ef">${f('shop','ショップ・スタジオ名')}${f('name','商品名（中国語）')}${f('jp','商品名（日本語）')}${f('texture','素材・テクスチャ（中国語）')}${ta('textureJP','テクスチャの説明')}${ta('original','中国語原文')}${ta('translation','日本語訳')}<div class="g2"><div>${f('price',p1AmountIsTotal(ED)?'合計額（元）':'単価（元）','number')}</div><div>${f('qty',isXianyuShop(ED)?'セット内の点数':'数量','number')}</div></div><small id="priceHint" aria-live="polite"></small>${f('weight','重量・購入条件')}${f('track','パケットID（荷物と連携）')}${f('intl','追跡番号')}<div class="g2"><div>${f('date','購入日','date')}</div><div><label for="e_state">状態</label><select id="e_state" data-k="state">${STATES.map(s=>`<option ${s===ED.state?'selected':''}>${s}</option>`).join('')}</select></div></div>${ta('memo','実物の感想・出品メモ')}
 <label>商品写真</label>${ED.photo?`<img class="prev zoom" src="${ED.photo}" alt="商品写真">`:''}<div class="row"><label class="pick" style="margin:0">写真を選ぶ<input type="file" accept="image/*" id="e_photo" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eCrop">原本から切り抜く</button>`:''}${ED.photo?`<button type="button" class="ghost" data-act="eClr" data-id="photo">解除</button>`:''}</div>
 <label>注文スクリーンショット（原本）</label>${ED.source?`<img class="prev zoom" src="${ED.source}" alt="原本">`:''}<div class="row"><label class="pick" style="margin:0">原本を選ぶ<input type="file" accept="image/*" id="e_source" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eClr" data-id="source">解除</button>`:''}</div>
 <div class="row" style="margin-top:16px"><button type="button" class="ghost" data-go="lens">戻る</button><button class="pri">♡ 商品を保存</button></div></form>`};
@@ -3661,7 +3852,7 @@ AFTER.edit=()=>{const f=$('ef');
   $('e_qty').value='';$('e_qty').placeholder=ED._new?'未確認':'登録値 '+ED.qty;
  }
  preview();
- f.oninput=f.onchange=e=>{const k=e.target.dataset.k;if(k&&ED){markTyped(ED,k);ED[k]=e.target.value;if(k==='qty')ED.confirmedPieces=Number(ED.qty);if(k==='shop'&&ED._new&&isXianyuShop(ED)&&!ED.confirmedPieces&&ED.qty==='1'){ED.qty='';$('e_qty').value='';$('e_qty').placeholder='未確認'}preview()}};$('e_photo').onchange=async e=>{try{ED.photo=await readPic(e.target.files[0],1200,.94);show('edit')}catch(_){toast('画像を読み込めませんでした')}};$('e_source').onchange=async e=>{try{ED.source=await readReceiptOriginal(e.target.files[0]);show('edit')}catch(_){toast('画像を読み込めませんでした')}};f.onsubmit=async e=>{e.preventDefault();if(!ED.shop.trim()||!ED.name.trim())return toast('ショップ名と商品名を入力してね');if(ED.orderId&&inbox.links?.[ED.orderId]?.includes(ED.id)&&ED.state!==byId(ED.id)?.state&&[ED.state,byId(ED.id)?.state].some(x=>['返金済み','返金待ち'].includes(x)))return toast('商品詳細の「返金を管理」から変更してね');if(isXianyuShop(ED)&&ED.qty&&(!Number.isSafeInteger(Number(ED.qty))||Number(ED.qty)<1))return toast('点数は整数で入力してね');const p=clean(ED),isNew=ED._new||!L.some(x=>x.id===p.id);L=isNew?[p,...L]:L.map(x=>x.id===p.id?p:x);if(await saveL([p])){const pk=syncPk(p);if(pk)await pandaExpress.savePK();ED=null;toast(pk&&pandaExpress.normT(p.track)?'保存しました ♡ 荷物の中身にも入れました':'保存しました ♡');
+ f.oninput=f.onchange=e=>{const k=e.target.dataset.k;if(k&&ED){markTyped(ED,k);ED[k]=e.target.value;if(k==='qty')ED.confirmedPieces=Number(ED.qty);if(k==='shop'&&ED._new&&isXianyuShop(ED)&&!ED.confirmedPieces&&ED.qty==='1'){ED.qty='';$('e_qty').value='';$('e_qty').placeholder='未確認'}preview()}};$('e_photo').onchange=async e=>{try{ED.photo=await readPic(e.target.files[0],1200,.94);show('edit')}catch(_){toast('画像を読み込めませんでした')}};$('e_source').onchange=async e=>{try{ED.source=await readReceiptOriginal(e.target.files[0]);show('edit')}catch(_){toast('画像を読み込めませんでした')}};f.onsubmit=async e=>{e.preventDefault();if(!ED.shop.trim()||!ED.name.trim())return toast('ショップ名と商品名を入力してね');if(ED.orderId&&inbox.links?.[ED.orderId]?.includes(ED.id)&&ED.state!==byId(ED.id)?.state&&[ED.state,byId(ED.id)?.state].some(x=>['返金済み','返金待ち'].includes(x)))return toast('商品詳細の「返金を管理」から変更してね');if(isXianyuShop(ED)&&ED.qty&&(!Number.isSafeInteger(Number(ED.qty))||Number(ED.qty)<1))return toast('点数は整数で入力してね');const p=clean(ED),isNew=ED._new||!L.some(x=>x.id===p.id);if(ED._lost)return saveLostProduct(p);L=isNew?[p,...L]:L.map(x=>x.id===p.id?p:x);if(await saveL([p])){const pk=syncPk(p);if(pk)await pandaExpress.savePK();ED=null;toast(pk&&pandaExpress.normT(p.track)?'保存しました ♡ 荷物の中身にも入れました':'保存しました ♡');
  if(!isNew&&lastStage?.id===p.id&&cur==='edit'){
   lensDetailId=null;
   history.replaceState(null,'','#orders');renderRoute()
@@ -3679,7 +3870,7 @@ function paintStock(){const q=SF.q.toLowerCase().trim(),list=S.items.filter(i=>(
 const sItem=id=>S.items.find(x=>String(x.id)===String(id));
 ACT.sell=async id=>{const i=sItem(id),f=await formM('販売を記録 ♡',[{id:'p',label:'実際の販売価格（円）',type:'number',value:i.price},{id:'d',label:'実際の国内送料（円）',type:'number',value:i.domestic},{id:'dt',label:'販売日',type:'date',value:today()}]);if(!f)return;if(f.p===''||!(+f.p>=0)||!(+f.d>=0)||!/^\d{4}-\d{2}-\d{2}$/.test(f.dt))return toast('入力を確認してね');Object.assign(i,{netReceipt:false,price:+f.p,domestic:+f.d,date:f.dt,sold:true});recompute(i);await saveS();paintStock();toast('販売を記録しました ♡')};
 ACT.unsell=async id=>{const i=sItem(id);i.sold=false;i.netReceipt=false;i.date='';await saveS();paintStock()};
-ACT.sEdit=async id=>{const i=sItem(id),f=await formM('在庫を編集',[{id:'n',label:'商品名',value:i.name},{id:'c',label:'仕入れ原価（円）',type:'number',value:i.cost},{id:'p',label:i.netReceipt?'売上金（差引後・円）':i.sold?'販売価格（円）':'販売予定価格（円）',type:'number',value:i.price},...(i.netReceipt?[]:[{id:'d',label:'国内送料（円）',type:'number',value:i.domestic}]),{id:'k',label:'梱包費（円）',type:'number',value:i.pack}]);if(!f)return;if(!f.n.trim())return toast('商品名を入力してね');Object.assign(i,{name:f.n.trim(),cost:+f.c||0,price:+f.p||0,domestic:i.netReceipt?0:+f.d||0,pack:+f.k||0});recompute(i);await saveS();paintStock()};
+ACT.sEdit=async id=>{const i=sItem(id),f=await formM('在庫を編集',[{id:'n',label:'商品名',value:i.name},{id:'c',label:'仕入れ原価（円）',type:'number',value:i.cost},{id:'p',label:i.netReceipt?'売上金（差引後・円）':i.sold?'販売価格（円）':'販売予定価格（円）',type:'number',value:i.price},...(i.netReceipt?[]:[{id:'d',label:'国内送料（円）',type:'number',value:i.domestic}]),{id:'k',label:'梱包費（円）',type:'number',value:i.pack}]);if(!f)return;if(!f.n.trim())return toast('商品名を入力してね');if(+f.c!==i.cost)i.manualCost=true;Object.assign(i,{name:f.n.trim(),cost:+f.c||0,price:+f.p||0,domestic:i.netReceipt?0:+f.d||0,pack:+f.k||0});recompute(i);await saveS();paintStock()};
 ACT.sDel=async id=>{if(await ask('商品を削除しますか？','削除する')){S.items=S.items.filter(x=>String(x.id)!==String(id));await saveS();paintStock()}};
 
 function boxPieceCount(number){
@@ -3799,7 +3990,7 @@ function saleFromForm(form){
     if(!pieces&&!(grams>0))return;
     const freight=qty*(pieces?box.cost/pieces:grams/1000*(box?box.cost/box.weight:S.settings.kg))/size;
     const parent=p.jp||p.name,member=split?(read('member').trim()||('セット内の'+(history.sold+1)+'点目')):'';
-    lines.push({productId:p.id,name:split?parent+' ／ '+member:parent,...(split?{setSize:size,member}:{}),qty,unit,grams:pieces?null:grams,boxPieces:pieces,shipment:box?.id||null,freight});
+    lines.push({productId:p.id,...(Number(read('unit'))!==Number(p.price)?{manualCost:true}:{}),name:split?parent+' ／ '+member:parent,...(split?{setSize:size,member}:{}),qty,unit,grams:pieces?null:grams,boxPieces:pieces,shipment:box?.id||null,freight});
   }
   const net=!$('saleNet').hidden;
   if(!lines.length||num('saleRate')<=0||!val('saleDay'))return;
@@ -4363,7 +4554,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798074901';
+const BUILD='1798177201';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

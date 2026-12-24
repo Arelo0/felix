@@ -1479,3 +1479,82 @@ test('Discounted average marks fractional cents without changing the line total'
  await expect(page.locator('.feedLines .stageItem .orderDiscount').first()).toHaveText('割引前 105.00元 → 95.00元 1点あたり 約31.67元（3点）');
  await expect(page.locator('.feedTotals').first()).toContainText('95.00元');
 });
+
+async function pasteReviewPacket(page,packet){
+ await openFelix(page,'bridge');
+ await page.locator('#directPaste').evaluate((el,packet)=>{
+  el.value='FelixDirect1:'+JSON.stringify({at:Date.now(),packet,pictures:[]});
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ },packet);
+}
+test('Review checkout against linked sales and legacy stock, opt in once and keep manual edits',async({page})=>{
+ const lines=[['Toy','',3500,3,'',0]];
+ const packet={v:12,kind:'O',shop:'Test Studio',id:'9876543221',no:'',goods:lines.map(l=>l.slice(0,4)),units:0,less:0,original:10500,lines};
+ const old=await page.evaluate(p=>FelixImport.apply({lens:[],pkgs:[],gloss:[]},[p],'2026-01-01'),packet);
+ const productId=old.lens[0].id;
+ const stock={id:1,name:'Toy',unit:35,base:700,freight:100,cost:800,price:2000,fee:100,feeRate:5,profit:920,pack:20,domestic:160,sold:false};
+ const sale={...stock,id:2,sold:true,rate:20,base:900,cost:1000,profit:720,lines:[{productId,unit:17.5,setSize:2,qty:1},{productId:'other',qty:1,unit:27.5}]};
+ const edited={...stock,id:3,rate:20,productId,manualCost:true};
+ const linked={...stock,id:4,rate:20,productId,extra:10,cost:810,profit:910};
+ const items=[stock,sale,edited,linked];
+ await refundFixture(page,{privateScan:old.db,lens:old.lens,pkgs:[],studio:{items,shipments:[]}});
+ packet.checkout={paid:9450,off:1050,freight:0};
+ async function scan(){
+  await pasteReviewPacket(page,packet);
+  await page.getByRole('button',{name:'明細を保存',exact:true}).click({timeout:7000});
+  await expect(page.locator('#skipReprice')).toBeVisible();
+ }
+ await scan();
+ await page.locator('#skipReprice').click();
+ await expect(page.locator('#scanReceipt')).toContainText('94.50元');
+ expect((await refundFixture(page)).studio.items).toEqual(items);
+ await scan();
+ const m=page.locator('#mbox');
+ await expect(m.locator('[data-reprice="2"]')).toContainText('対象外');
+ await expect(m.locator('#applyReprice')).toBeDisabled();
+ await m.locator('[data-reprice="1"] [data-include]').check();
+ await m.locator('[data-reprice="3"] [data-include]').check();
+ await m.locator('summary').click();
+ await m.locator('[data-source]').selectOption('0');
+ await m.locator('[data-old-rate]').fill('24');
+ await expect(m.locator('[data-reprice="0"] [data-include]')).toBeDisabled();
+ await m.locator('[data-old-rate]').fill('20');
+ await m.locator('[data-reprice="0"] [data-include]').check();
+ await m.locator('#applyReprice').click();
+ await expect(page.locator('#directState')).toContainText('3件');
+ const after=(await refundFixture(page)).studio.items;
+ expect(after[0]).toMatchObject({productId,rate:20,unit:31.5,cost:730,profit:990});
+ expect(after[1]).toMatchObject({rate:20,cost:965,profit:755,freight:100,lines:[{unit:15.75},sale.lines[1]]});
+ expect(after[2]).toEqual(edited);
+ expect(after[3]).toMatchObject({extra:10,cost:740,profit:980});
+ await scan();
+ await expect(m.locator('[data-include]')).toHaveCount(0);
+ await page.locator('#skipReprice').click();
+ await expect(page.locator('#scanReceipt')).toContainText('94.50元');
+ expect((await refundFixture(page)).studio.items).toEqual(after);
+});
+test('Latest warehouse scan lists only packet IDs absent from purchases and packages',async({page})=>{
+ const known='79171134246706',missing='79171134246707',box='79171134246708';
+ await refundFixture(page,{lens:[{id:'manual',name:'Manual',track:known}],pkgs:[{id:'box',track:box,items:[]}]});
+ const packet=nos=>({kind:'W',v:12,items:nos.map(no=>({no,state:1,kg:'1.50',time:''}))});
+ await pasteReviewPacket(page,packet([known,box,missing]));
+ await expect(page.locator('[data-act=openLost]')).toBeVisible();
+ await pasteReviewPacket(page,packet([known]));
+ await page.locator('[data-act=openLost]').click();
+ const gaps=page.locator('.warehouse-panel[data-stage=lost]');
+ await expect(gaps.locator('button')).toHaveCount(1);
+ await expect(gaps.locator('button')).toHaveAttribute('data-id',missing);
+ await gaps.locator('button').click();
+ await page.locator('[data-act=lostNew]').click();
+ await expect(page.locator('#e_track')).toHaveValue(missing);
+ await page.locator('#e_shop').fill('Shop');
+ await page.locator('#e_name').fill('Toy');
+ await page.locator('#ef button.pri').click();
+ await expect(page.locator('#plist')).toBeVisible();
+ await expect(gaps).toHaveCount(0);
+ const after=await refundFixture(page);
+ const product=after.purchases.find(r=>r.track===missing);
+ expect(after.packages.find(k=>k.track===missing).items[0].lensId).toBe(product.id);
+ await openFelix(page,'pkg');
+ await expect(gaps).toHaveCount(0);
+});

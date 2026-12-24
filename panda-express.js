@@ -458,6 +458,8 @@ V.parcelProducts=()=>{
   return `<p class="mute">${esc(track)} · ${products.length}件</p>`+products.map(card).join('');
 };
 AFTER.parcelProducts=()=>{const details=$('view').querySelectorAll('.lc details');if(details.length===1)details[0].open=true};
+let revealLost=false;
+ACT.openLost=()=>{revealLost=true;cloudFilter='';PQ='';go('pkg')};
 ACT.homeBox=intl=>{cloudFilter='';PQ=intl;go('pkg')};
 ACT.cloudFilter=id=>{cloudFilter=cloudFilter===id?'':id;paintPk()};
 V.pkg=()=>`<div class="panda-delivery"><img class="panda-header" src="panda/header.webp" alt="Panda Express 中国輸入の配送管理">
@@ -813,11 +815,19 @@ if(none.length&&cloudFilter==='warehouse')h+=`<h2 class="sech">倉庫内の荷�
 else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け前',none);
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
+if(!cloudFilter||cloudFilter==='warehouse'){
+ const lost=(appState.lostPackets||[]).filter(no=>!q||normT(no).includes(normT(q)));
+ h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);
+}
+function lostRow(no){
+ return '<button class="ghost wide" style="margin-top:6px;overflow-wrap:anywhere" data-act="lostPacket" data-id="'+esc(no)+'">'+esc(no)+'</button>';
+}
 function packetPanel(key,title,subtitle,rows){
  if(!rows.length)return '';
- return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(key==='warehouse'?warehouseRow:packetSummary).join('')}</div></details>`;
+ return `<details class="card pkd warehouse-panel" data-stage="${key}" ${q?'open':''}><summary><img class="warehouse-icon" src="${pandaOpenBox}" alt=""><span class="warehouse-label"><b>${title}</b><small>${subtitle}</small></span><strong class="warehouse-count">${rows.length}個</strong><span class="warehouse-chevron" aria-hidden="true"></span></summary><div>${rows.map(key==='lost'?lostRow:key==='warehouse'?warehouseRow:packetSummary).join('')}</div></details>`;
 }
 $('plist').innerHTML=h||((cloudFilter||q)?'<p class="card empty">該当する荷物はありません。</p>':'<p class="card empty">まだ荷物がありません。<br>購入商品に国内のパケットIDを登録すると、ここに表示されます。</p>');
+if(revealLost){revealLost=false;const panel=$('plist').querySelector('[data-stage=lost]');if(panel){panel.open=true;panel.scrollIntoView({block:'center'})}}
 for(const d of $('plist').querySelectorAll('.box-gallery')){
  const group=G.get(d.dataset.galleryId),grid=d.querySelector('.pgrid');
  const sync=()=>{if(!d.open){grid.replaceChildren();return}if(!grid.hasChildNodes())grid.innerHTML=group?.ks.map(packetGallery).join('')||'<p class="mute">まだ中身がありません</p>'};
