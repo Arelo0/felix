@@ -1678,6 +1678,48 @@ test('Panda waiting list skips inactive and assigned items and combines verified
  await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
 });
 
+test('Intake receipt shows only new studios, photos and fresh orphan weights, with a fixed close button',async({page})=>{
+ await page.setViewportSize({width:375,height:600});
+ const img='data:image/png;base64,'+PNG.sync.write(new PNG({width:64,height:64})).toString('base64');
+ const nums=Array.from({length:9},(_,i)=>'JT70000000000'+i);
+ const lens=nums.slice(0,7).map((track,i)=>({id:'product'+i,track,name:'DO NOT DISPLAY '+i,shop:'Studio '+i,qty:i===1?'2':'1',state:'購入済み',photo:img}));
+ const pkgs=lens.map(r=>({id:'packet'+r.id,track:r.track,items:[{lensId:r.id,qty:r.qty,name:r.name}],shots:[]}));
+ const item=no=>({no,state:1,kg:'0.75',time:''});
+ await refundFixture(page,{lens,pkgs,privateScan:{o:[],s:[],w:[item(nums[0]),item(nums[7])],ems:[],links:{},owners:{},rev:0}});
+ const packet={kind:'W',v:12,items:nums.map(item)};
+ await pasteReviewPacket(page,packet);
+ const modal=page.locator('#intakeReceipt'),close=modal.locator('button');
+ await expect(modal).toBeVisible();
+ await expect(modal).toContainText('6個口・7点');
+ await expect(modal).not.toContainText('DO NOT DISPLAY');
+ await expect(modal).not.toContainText('Studio 0');
+ await expect(modal).toContainText('Studio 1');
+ await expect(modal.locator('.intakePhoto img')).toHaveCount(6);
+ await expect(modal.locator('.intakePhoto img').first()).toHaveJSProperty('naturalWidth',64);
+ await expect(modal.locator('.intakeLost')).toContainText(nums[8]);
+ await expect(modal.locator('.intakeLost')).toContainText('0.75 kg');
+ await expect(modal).not.toContainText(nums[7]);
+ const y=(await close.boundingBox()).y;
+ expect(await modal.locator('.intakeScroll').evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop})).toBeGreaterThan(0);
+ await expect(close).toBeInViewport();
+ expect((await close.boundingBox()).y).toBe(y);
+ await close.click();
+ await expect(modal).toHaveCount(0);
+ await page.locator('#reviewIntake').click();
+ await expect(modal).toBeVisible();
+ await close.click();
+ await pasteReviewPacket(page,packet);
+ await expect(page.locator('#directState')).toContainText('入庫履歴');
+ await expect(modal).toHaveCount(0);
+ await expect(page.locator('#reviewIntake')).toHaveCount(0);
+ await pasteReviewPacket(page,{kind:'W',v:12,items:[item('JT80000000000')]});
+ await expect(page.locator('#reviewIntake')).toBeVisible();
+ await expect(modal).toHaveCount(0);
+ await page.locator('#reviewIntake').click();
+ await expect(modal.locator('.intakeLost')).toContainText('JT80000000000');
+ await expect(modal.locator('.intakeGroup')).toHaveCount(0);
+});
+
 // Lost-intake safety regression: synthetic IDs only, using the same isolated
 // context and external-request blocking as the existing Felix browser suite.
 const lostTestId=i=>'TEST'+String(i).padStart(12,'0');
@@ -1789,4 +1831,52 @@ test('Lost intake safety: refuse an arrived state, manual link, then cancel dupl
  await page.locator('#mbox [data-v="0"]').click();
  await expect(page.locator('#directState')).toContainText('保存していません');
  expect(await lostReadState(page)).toEqual(d);
+});
+
+test('Intake receipt reports only newly verified orphan numbers, not old, hidden, exported or held rows',async({page})=>{
+ const prior=[lostTestRow(61,{state:3}),lostTestRow(62),lostTestRow(63,{state:3})];
+ const ems=[{codes:['ZZ000000001ZZ'],refs:[lostTestId(64)],n:1,kg:'1.5'}];
+ await refundFixture(page,{lens:[],pkgs:[],privateScan:lostTestDb(prior,{hiddenLost:[lostTestId(63)],ems})});
+ const rows=[lostTestRow(61,{kg:'2.25'}),lostTestRow(62),lostTestRow(63),lostTestRow(64),lostTestRow(65,{kg:'0.85'}),lostTestRow(66,{state:3}),lostTestRow(67,{state:0})];
+ await lostScanW(page,rows);
+ const modal=page.locator('#intakeReceipt');
+ await expect(modal).toHaveCount(0);
+ await expect(page.locator('#reviewIntake')).toContainText('2個');
+ await page.locator('#reviewIntake').click();
+ const lost=modal.locator('.intakeLost');
+ await expect(lost.locator('div')).toHaveCount(2);
+ await expect(lost).toContainText(lostTestId(61));
+ await expect(lost).toContainText('2.25 kg');
+ await expect(lost).toContainText(lostTestId(65));
+ await expect(lost).toContainText('0.85 kg');
+ for(const n of [62,63,64,66,67])await expect(lost).not.toContainText(lostTestId(n));
+ await expect(modal.locator('.intakeGroup')).toHaveCount(0);
+ await modal.getByRole('button',{name:'閉じる ♡'}).click();
+ await lostScanW(page,rows);
+ await expect(page.locator('#reviewIntake')).toHaveCount(0);
+ await openFelix(page,'pkg');await lostOpenPanel(page);
+ await expect(page.locator('[data-act=lostPacket]')).toHaveCount(3);
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['0.00 kg','0.00 kg']);
+});
+
+test('Intake receipt cannot count arrived or refunded items and opening or closing it does not write stores',async({page})=>{
+ const lens=[lostTestProduct(71,{qty:'2',shop:'NEW STUDIO'}),lostTestProduct(72,{state:'到着済み',shop:'ARRIVED STUDIO'}),lostTestProduct(73,{state:'返金済み',shop:'REFUND STUDIO'})];
+ const pkgs=[lostTestPackage(71),lostTestPackage(72),lostTestPackage(73)];
+ await refundFixture(page,{lens,pkgs,privateScan:lostTestDb()});
+ await lostScanW(page,[71,72,73,74].map(n=>lostTestRow(n)));
+ const modal=page.locator('#intakeReceipt');
+ await expect(modal).toBeVisible();
+ await expect(modal).toContainText('1個口・2点');
+ await expect(modal).toContainText('NEW STUDIO');
+ await expect(modal).not.toContainText('ARRIVED STUDIO');
+ await expect(modal).not.toContainText('REFUND STUDIO');
+ await expect(modal).not.toContainText('Audit Toy');
+ await expect(modal.locator('.intakeLost')).toContainText(lostTestId(74));
+ const state=await lostReadState(page);
+ await modal.getByRole('button',{name:'閉じる ♡'}).click();
+ await page.locator('#reviewIntake').click();
+ await modal.getByRole('button',{name:'閉じる ♡'}).click();
+ expect(await lostReadState(page)).toEqual(state);
+ await openFelix(page,'pkg');
+ await expect(page.locator('#warehouseWeights b')).toHaveText(['1.50 kg','0.00 kg']);
 });
