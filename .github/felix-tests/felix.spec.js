@@ -1575,7 +1575,8 @@ test('Swipe only hides an orphan after confirmation, restore works after reload 
   await expect(page.locator('#directState')).toContainText('入庫履歴');
  };
  const swipe=async()=>{
-  await row.scrollIntoViewIfNeeded();
+  await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await row.hover();
   const b=await row.boundingBox();
   const x=b.x+b.width*0.72,y=b.y+b.height/2;
   await page.mouse.move(x,y);await page.mouse.down();
