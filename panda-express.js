@@ -816,11 +816,14 @@ else h+=packetPanel('warehouse','倉庫内の荷物','入庫済み・箱分け�
 
 h+=packetPanel('pending','入庫待ち','中台の入庫確認前',pending);
 if(!cloudFilter){
- const lost=(appState.lostPackets||[]).filter(no=>!q||normT(no).includes(normT(q)));
+ const weights=new Map((appState.warehouseScans||[]).map(w=>[w.no,Number(w.kg)]));
+ const lost=(appState.lostPackets||[]).filter(no=>!q||normT(no).includes(normT(q)))
+  .map(no=>({no,kg:weights.get(no)}));
  h+=packetPanel('lost','倉庫内の迷子ちゃん','商品と結びついていないパケットID',lost);
 }
-function lostRow(no){
- return '<button class="ghost wide" style="margin-top:6px;overflow-wrap:anywhere" data-act="lostPacket" data-id="'+esc(no)+'">'+esc(no)+'</button>';
+function lostRow({no,kg}){
+ const label=Number.isFinite(kg)&&kg>0?kg.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg':'重量不明';
+ return `<button type="button" class="ghost wide" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px" data-act="lostPacket" data-id="${esc(no)}"><span style="min-width:0;text-align:left;overflow-wrap:anywhere">${esc(no)}</span><strong style="color:#586439;white-space:nowrap;font-variant-numeric:tabular-nums">${label}</strong></button>`;
 }
 function packetPanel(key,title,subtitle,rows){
  if(!rows.length)return '';
