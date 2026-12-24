@@ -995,6 +995,24 @@ html.photo-studio, .photo-studio body{height:100%;overflow:hidden;overscroll-beh
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:#fffaf6f0;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 4px;padding-bottom:max(8px, env(safe-area-inset-bottom))}
 nav button{flex-direction:column;background:transparent;font-size:11px;padding:4px 8px;gap:2px;color:#a3807a;min-width:60px}nav button.on{background:#f9dde6;color:#9c536a}
 
+#m:has(#intakeReceipt){align-items:center;overscroll-behavior:contain}
+#mbox:has(#intakeReceipt){padding:0;overflow:hidden;border:1px solid #dfc8ae;background:linear-gradient(155deg,#fffaf0,#fff3f5);box-shadow:0 12px 36px #623e3526}
+#intakeReceipt{display:flex;flex-direction:column;gap:12px;padding:16px;max-height:min(82dvh,720px);box-sizing:border-box}
+#intakeReceipt header{text-align:center;color:#95526a;flex:none}
+#intakeReceipt h2{font-size:19px;margin:0 0 3px}
+#intakeReceipt h3{font-size:15px;overflow-wrap:anywhere;margin:0 0 9px;color:#765049}
+#intakeReceipt>button{flex:none;min-height:44px;margin:0}
+.intakeScroll{overflow-y:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.intakeGroup,.intakeLost{padding:12px;border:1px solid #eadac5;background:#fffcf7;border-radius:17px}
+.intakeScroll section+section{margin-top:10px}
+.intakeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+#intakeReceipt .intakePhoto{position:relative;display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1;overflow:hidden;background:#f5ebdf;border-radius:12px}
+.intakePhoto img{position:absolute;width:100%;height:100%;object-fit:cover}
+.intakePhoto span{position:absolute;bottom:3px;right:3px;background:#fffaf2eb;color:#754259;padding:2px 5px;font-weight:700;font-size:12px;border-radius:8px}
+.intakeLost{background:#f2f4e5;border-color:#d9dcc4}
+.intakeLost>div{display:flex;justify-content:space-between;gap:10px;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.intakeLost b{color:#596538;white-space:nowrap}
+#reviewIntake{margin:6px 0}
 #m{position:fixed;inset:0;z-index:50;background:#4a2f2c66;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #olderBackupList{max-height:min(42vh,320px);max-height:min(42dvh,320px);overflow:auto;overscroll-behavior:contain;border-radius:14px;background:#fffdfa}
 #olderBackupList:empty{display:none}
@@ -2469,6 +2487,53 @@ async function saveLostProduct(p){
  }catch{toast('未保存です。登録状況や空き容量を確認してね')}
  finally{submit.disabled=false}
 }
+// Compare confirmed intake before and after a successful warehouse import.
+function warehouseReceipt(packet,before,previous){
+ const norm=pandaExpress.normT;
+ const numbers=new Set(packet.items.map(w=>norm(w.no)));
+ const seen=new Set((previous.w||[]).map(w=>norm(w.no)));
+ const active=lostPackets(),unknown=new Set(active);
+ const fresh=(inbox.w||[]).filter(w=>unknown.has(w.no)&&numbers.has(norm(w.no))&&!seen.has(norm(w.no)));
+ const cards=[];
+ let parcels=0,pieces=0;
+ for(const k of PK){
+  const key=norm(k.track);
+  if(!numbers.has(key)||before.has(key)||!pandaExpress.confirmedInbound(k))continue;
+  const groups=new Map();
+  for(const item of k.items){
+   const r=byId(item.lensId);
+   if(!r||r.intl||r.state==='到着済み'||pandaExpress.excludedFromBox(r)||norm(r.track)!==key)continue;
+   const name=String(r.shop||item.shop||k.shop||'').trim()||'スタジオ名未登録';
+   if(!groups.has(name))groups.set(name,[]);
+   const qty=pandaExpress.packetPieces(k,[item]);
+   pieces+=qty;
+   const img=[r.photo,item.img].find(isImg);
+   groups.get(name).push('<div class="intakePhoto packet-cover">'+(img?'<img loading="lazy" alt="商品写真" src="'+esc(img)+'">':ic('bag'))+
+    (qty>1?'<span>×'+qty+'</span>':'')+'</div>');
+  }
+  if(groups.size)parcels++;
+  for(const [name,photos] of groups)cards.push('<section class="intakeGroup"><h3>'+esc(name)+'</h3><div class="intakeGrid">'+photos.join('')+'</div></section>');
+ }
+ const lost=fresh.length?'<section class="intakeLost"><h3>今回の迷子ちゃん · '+fresh.length+'個</h3>'+
+  fresh.map(w=>'<div><span>'+esc(w.no)+'</span><b>'+Number(w.kg).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false})+' kg</b></div>').join('')+'</section>':'';
+ const showReceipt=()=>{
+  openReceiptModal('<div id="intakeReceipt"><header><h2>'+(parcels?'新しく入庫しました ♡':'中台のスキャン結果')+'</h2>'+
+    (parcels?'<b>'+parcels+'個口・'+pieces+'点</b>':'')+'</header>'+
+    '<div class="intakeScroll" tabindex="0">'+cards.join('')+lost+'</div>'+
+    '<button class="pri wide" data-act="orderClose">閉じる ♡</button></div>');
+  $('intakeReceipt').querySelector('button').focus({preventScroll:true});
+ };
+ const receipt=$('scanReceipt');
+ if(parcels||fresh.length){
+  const button=document.createElement('button');
+  button.className='ghost wide';
+  button.textContent=parcels?'今回の入庫を見る ♡':'今回の迷子ちゃん '+fresh.length+'個を見る';
+  button.id='reviewIntake';button.onclick=showReceipt;receipt.append(button);
+ }
+ if(active.length)receipt.insertAdjacentHTML('beforeend','<button class="ghost wide" data-act="openLost">倉庫内の迷子ちゃん '+active.length+'個を見る</button>');
+ if(packet.skipped)$('directState').textContent+=' 読取保留 '+packet.skipped+'件は照合対象外です。';
+ if(parcels)showReceipt();
+}
 async function ingest(batch,{images={},directAt=0,join=null,review=null,report=null}={}){
  if(!directAt&&!join)return;
  if(busyImport||changingLost)return;
@@ -2483,6 +2548,14 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
   }
   let retakeNote='';
   const snap={db:inbox,lens:L,pkgs:PK,gloss:G};
+  const intakeBefore=new Set();
+  if(directAt&&batch[0].kind==='W'){
+   const keys=new Set(batch[0].items.map(w=>pandaExpress.normT(w.no)));
+   for(const k of PK){
+    const key=pandaExpress.normT(k.track);
+    if(keys.has(key)&&pandaExpress.confirmedInbound(k))intakeBefore.add(key);
+   }
+  }
   const x=review?FelixImport.fromShipping(snap,batch[0],images,today(),review):FelixImport.apply(snap,batch,today(),images,join);
   if(directAt){
    const p=batch[0];
@@ -2553,7 +2626,7 @@ async function ingest(batch,{images={},directAt=0,join=null,review=null,report=n
    archivedOnly=false;p1Query=p1Mode='';offset27=0;
    const p=batch[0];
    if(cur==='bridge'){show('bridge');$('directEntry').hidden=true;$('directState').textContent=review?'注文と配送を登録しました。写真 '+batch[0].goods.length+'枚・返金待ち '+review.counts.reduce((n,v)=>n+v,0)+'点'+joinStatus(p):'受け取り完了　'+({O:'微店の注文',S:'配送情報',W:'入庫履歴',I:'国際発送'})[p.kind]+(p.kind==='O'?'　写真あり '+x.lens.filter(r=>r.orderId===p.id&&r.photo).length+' 行':'')+'をこの端末に保存しました。'+joinStatus(p)
-    if(p.kind==='W'){const n=lostPackets().length;if(n)$('scanReceipt').innerHTML='<button class="ghost wide" data-act="openLost">倉庫内の迷子ちゃん '+n+'個を見る</button>';if(p.skipped)$('directState').textContent+=' 読取保留 '+p.skipped+'件は照合対象外です。'}
+    if(p.kind==='W')warehouseReceipt(p,intakeBefore,snap.db);
     if(p.kind==='O'||review){
      const ids=new Set(inbox.links?.[p.id]||[]);
      const rows=L.filter(r=>ids.has(r.id));
@@ -4615,7 +4688,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798191301';
+const BUILD='1798193401';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
