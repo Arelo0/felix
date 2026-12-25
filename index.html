@@ -1327,7 +1327,7 @@ const fullPrompt=()=>PROMPT+(G.length?'\n\n以下は私の用語集です。原�
 let LIVE=null;
 const effRate=()=>S.settings.autoRate!==false&&LIVE?.rate>0?+(LIVE.rate*(1+(+S.settings.payFee||0)/100)).toFixed(2):S.settings.rate;
 const rateNote=()=>S.settings.autoRate!==false&&LIVE?.rate>0?`<small>最新 ${esc(LIVE.rate)}円（${esc(LIVE.date)}）＋手数料${esc(S.settings.payFee??2)}%</small>`:'';
-(async()=>{const urls=['live.json','https://raw.githubusercontent.com/Arelo0/felix/main/live.json'];let best=null;for(const url of urls){try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)continue;const j=await r.json();if(typeof j.rate!=='number'||!(j.rate>10&&j.rate<60)||!/^\d{4}-\d{2}-\d{2}$/.test(j.date))continue;if(!best||j.date>best.date||j.date===best.date&&String(j.fetchedAt||'')>String(best.fetchedAt||''))best=j}catch(e){}}if(!best)return;LIVE={rate:best.rate,date:best.date,src:String(best.src||''),fetchedAt:String(best.fetchedAt||'')};if(!F.date||LIVE.date>=F.date){F.rate=LIVE.rate;F.date=LIVE.date;F.src=LIVE.src;F.fetchedAt=LIVE.fetchedAt;F.status='自動更新'}if(ready&&['calc','ship','setup','fx'].includes(cur))show(cur)})();
+(async()=>{const urls=['live.json','https://raw.githubusercontent.com/Arelo0/felix/main/live.json'];let best=null;for(const url of urls){try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)continue;const j=await r.json();if(typeof j.rate!=='number'||!(j.rate>10&&j.rate<60)||!/^\d{4}-\d{2}-\d{2}$/.test(j.date))continue;if(!best||j.date>best.date||j.date===best.date&&String(j.fetchedAt||'')>String(best.fetchedAt||''))best=j}catch(e){}}if(!best)return;LIVE={rate:best.rate,date:best.date,src:String(best.src||''),fetchedAt:String(best.fetchedAt||'')};if(!F.date||LIVE.date>=F.date){F.rate=LIVE.rate;F.date=LIVE.date;F.src=LIVE.src;F.fetchedAt=LIVE.fetchedAt;F.status='自動更新'}if(ready&&cur==='edit')$('ef')?.dispatchEvent(new Event('ratechange'));else if(ready&&['calc','ship','setup','fx'].includes(cur))show(cur)})();
 /* ---------- Claude capabilities (only inside the Claude viewer) ---------- */
 let AI=null,DL=null,CL=null,EXT=null,AK={prov:'claude',key:'',model:'',base:''};
 const MODELS={gemini:'gemini-flash-latest',openai:'gpt-4o-mini',qwen:'qwen-vl-max',custom:''};
@@ -4113,7 +4113,7 @@ ACT.bSave=async()=>{
 let ED=null;
 ACT.lNew=()=>{ED=clean({date:today()});ED._new=true;go('edit')};
 ACT.lEdit=id=>{ED={...byId(id)};go('edit')};
-V.edit=()=>{if(!ED)ED=clean({date:today()}),ED._new=true;const f=(k,l,t='text')=>`<label for="e_${k}">${l}</label><input id="e_${k}" ${k==="track"&&ED._lost?"readonly":""} data-k="${k}" type="${t}" value="${esc(ED[k])}" ${t==='number'?'min="0" step="any" inputmode="decimal"':''}>`,ta=(k,l)=>`<label for="e_${k}">${l}</label><textarea id="e_${k}" data-k="${k}">${esc(ED[k])}</textarea>`;return `<form class="card" id="ef">${f('shop','ショップ・スタジオ名')}${f('name','商品名（中国語）')}${f('jp','商品名（日本語）')}${f('texture','素材・テクスチャ（中国語）')}${ta('textureJP','テクスチャの説明')}${ta('original','中国語原文')}${ta('translation','日本語訳')}<div class="g2"><div>${f('price',p1AmountIsTotal(ED)?'合計額（元）':'単価（元）','number')}</div><div>${f('qty',isXianyuShop(ED)?'セット内の点数':'数量','number')}</div></div><small id="priceHint" aria-live="polite"></small>${f('weight','重量・購入条件')}${f('track','パケットID（荷物と連携）')}${f('intl','追跡番号')}<div class="g2"><div>${f('date','購入日','date')}</div><div><label for="e_state">状態</label><select id="e_state" data-k="state">${STATES.map(s=>`<option ${s===ED.state?'selected':''}>${s}</option>`).join('')}</select></div></div>${ta('memo','実物の感想・出品メモ')}
+V.edit=()=>{if(!ED)ED=clean({date:today()}),ED._new=true;const f=(k,l,t='text')=>`<label for="e_${k}">${l}</label><input id="e_${k}" ${k==="track"&&ED._lost?"readonly":""} data-k="${k}" type="${t}" value="${esc(ED[k])}" ${t==='number'?'min="0" step="any" inputmode="decimal"':''}>`,ta=(k,l)=>`<label for="e_${k}">${l}</label><textarea id="e_${k}" data-k="${k}">${esc(ED[k])}</textarea>`;return `<form class="card" id="ef">${f('shop','ショップ・スタジオ名')}${f('name','商品名（中国語）')}${f('jp','商品名（日本語）')}${f('texture','素材・テクスチャ（中国語）')}${ta('textureJP','テクスチャの説明')}${ta('original','中国語原文')}${ta('translation','日本語訳')}<div class="g2"><div>${f('price',p1AmountIsTotal(ED)?'合計額（元）':'単価（元）','number')}</div><div>${f('qty',isXianyuShop(ED)?'セット内の点数':'数量','number')}</div></div><small id="priceHint" aria-live="polite"><span id="priceYuan"></span><strong id="priceYen" style="display:block;color:#99485b;font-size:14px;overflow-wrap:anywhere"></strong></small>${f('weight','重量・購入条件')}${f('track','パケットID（荷物と連携）')}${f('intl','追跡番号')}<div class="g2"><div>${f('date','購入日','date')}</div><div><label for="e_state">状態</label><select id="e_state" data-k="state">${STATES.map(s=>`<option ${s===ED.state?'selected':''}>${s}</option>`).join('')}</select></div></div>${ta('memo','実物の感想・出品メモ')}
 <label>商品写真</label>${ED.photo?`<img class="prev zoom" src="${ED.photo}" alt="商品写真">`:''}<div class="row"><label class="pick" style="margin:0">写真を選ぶ<input type="file" accept="image/*" id="e_photo" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eCrop">原本から切り抜く</button>`:''}${ED.photo?`<button type="button" class="ghost" data-act="eClr" data-id="photo">解除</button>`:''}</div>
 <label>注文スクリーンショット（原本）</label>${ED.source?`<img class="prev zoom" src="${ED.source}" alt="原本">`:''}<div class="row"><label class="pick" style="margin:0">原本を選ぶ<input type="file" accept="image/*" id="e_source" hidden></label>${ED.source?`<button type="button" class="ghost" data-act="eClr" data-id="source">解除</button>`:''}</div>
 <div class="row" style="margin-top:16px"><button type="button" class="ghost" data-go="lens">戻る</button><button class="pri">♡ 商品を保存</button></div></form>`};
@@ -4122,8 +4122,19 @@ AFTER.edit=()=>{const f=$('ef');
   const xy=isXianyuShop(ED),total=p1AmountIsTotal(ED),n=setCount(ED);
   f.querySelector('[for=e_price]').textContent=total?'合計額（元）':'単価（元）';
   f.querySelector('[for=e_qty]').textContent=xy?'セット内の点数':'数量';
-  $('priceHint').textContent=xy&&!n?'点数未確認。中身の個数を入力してね。支払額は変わりません。':ED.price&&n?(total?'合計 '+ED.price+'元 ・ 1点平均 '+Number((Number(ED.price)/n).toFixed(3))+'元':ED.price+'元 × '+n+'点 ＝ '+p1Yuan(Math.round(Number(ED.price)*n*100))):'';
+  $('priceYuan').textContent=xy&&!n?'点数未確認。中身の個数を入力してね。支払額は変わりません。':ED.price&&n?(total?'合計 '+ED.price+'元 ・ 1点平均 '+Number((Number(ED.price)/n).toFixed(3))+'元':ED.price+'元 × '+n+'点 ＝ '+p1Yuan(Math.round(Number(ED.price)*n*100))):'';
+  const price=Number(ED.price),rate=Number(effRate()),amount=total?price:price*n;
+  const hint=$('priceYen');
+  hint.textContent='';
+  if(!String(ED.price??'').trim()||price<0||(!total&&!n)||!Number.isFinite(amount))return;
+  if(!(rate>0)||!Number.isFinite(amount*rate)){
+   hint.textContent='円換算には決済レートの設定が必要です';
+   return;
+  }
+  const sum=amount*rate;
+  hint.textContent='約'+yen(sum)+(n>1?'（1点あたり 約'+yen(total?sum/n:price*rate)+'）':'');
  };
+ f.addEventListener('ratechange',preview);
  if(isXianyuShop(ED)&&!setCount(ED)){
   $('e_qty').value='';$('e_qty').placeholder=ED._new?'未確認':'登録値 '+ED.qty;
  }
@@ -4830,7 +4841,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798195807';
+const BUILD='1798275601';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */

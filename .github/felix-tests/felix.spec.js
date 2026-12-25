@@ -1934,3 +1934,21 @@ test('Intake receipt cannot count arrived or refunded items and opening or closi
  await openFelix(page,'pkg');
  await expect(page.locator('#warehouseWeights b')).toHaveText(['1.50 kg','0.00 kg']);
 });
+
+test('Manual product editor previews yen per item and total without changing yuan input',async({page})=>{
+ await page.setViewportSize({width:375,height:720});
+ await openFelix(page,'lens');
+ await page.locator('[data-act=lNew]').click();
+ const price=page.locator('#e_price'),qty=page.locator('#e_qty'),hint=page.locator('#priceYen');
+ await expect(hint).toBeEmpty();
+ await price.fill('178');
+ await expect(page.locator('#priceYuan')).toContainText('178.00元');
+ await expect(hint).toHaveText('約4,361円');
+ await qty.fill('2');
+ await expect(hint).toHaveText('約8,722円（1点あたり 約4,361円）');
+ await page.locator('#e_shop').fill('闲鱼');
+ await expect(hint).toHaveText('約4,361円（1点あたり 約2,181円）');
+ await expect(price).toHaveValue('178');
+ await price.fill('');
+ await expect(hint).toBeEmpty();
+});
