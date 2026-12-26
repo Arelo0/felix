@@ -6,7 +6,28 @@ function photoKey(url){
  for(let i=0;i<url.length;i++)h=Math.imul(h^url.charCodeAt(i),16777619);
  return (h>>>0).toString(36);
 }
+function grayPhoto(im){
+ // Weidian's pale blue-gray tile has a small white landscape icon in the center.
+ // Sample a copy only. The original bytes are never drawn back into the output.
+ const c=document.createElement('canvas');
+ c.width=c.height=48;
+ const ctx=c.getContext('2d');
+ ctx.drawImage(im,0,0,48,48);
+ const pixels=ctx.getImageData(0,0,48,48).data;
+ let background=0,white=0,other=0;
+ for(let i=0;i<2304;i++){
+  const x=i%48,y=Math.floor(i/48),j=i*4;
+  const r=pixels[j],g=pixels[j+1],b=pixels[j+2],a=pixels[j+3];
+  const center=x>=17&&x<31&&y>=17&&y<31;
+  if(a>=248&&r>=228&&r<=245&&g>=234&&g<=249&&b>=240&&b<=254&&b-r>=5&&b-r<=18&&g>=r&&g<=b){
+   if(!center)background++;
+  }else if(center&&a>=248&&Math.min(r,g,b)>=251)white++;
+  else if(center&&(a<245||Math.min(r,g,b)<226))other++;
+ }
+ return background>=2090&&white>=9&&white<=112&&other<=2;
+}
 const explanations={
+ gray:'微店の仮画像が届いたので、商品写真として保存しませんでした',
  noUrl:'微店から写真のURLを取得できませんでした',
  blocked:'対応していない画像URLです',
  limitSize:'今回の画像転送の合計容量を超えました',
@@ -24,6 +45,8 @@ const explanations={
  unknown:'以前の読み取りでは原因の記録がありません'
 };
 function explain(code){
+ const retried=typeof code==='string'&&code.match(/^retry([1-3]):([a-zA-Z0-9]+)$/);
+ if(retried)return explain(retried[2])+'（自動再試行'+retried[1]+'回済み）';
  if(typeof code==='string'&&/^http[45]\d{2}$/.test(code))return '画像の取得先がエラーを返しました（HTTP '+code.slice(4)+'）';
  return typeof code==='string'&&Object.hasOwn(explanations,code)?explanations[code]:explanations.unknown;
 }
@@ -48,10 +71,15 @@ async function direct(text){
    const im=new Image();im.src='data:image/'+type+';base64,'+b;await im.decode();
    if(im.naturalWidth<40||im.naturalHeight<40)issues.set(url,'small');
    else if(im.naturalWidth*im.naturalHeight>24000000)issues.set(url,'large');
+   else if(grayPhoto(im))issues.set(url,'gray');
    else {images[url]=im.src;issues.delete(url)}
    im.removeAttribute('src')
   }catch{issues.set(url,'decode')}
  }
+ if(detailed&&Array.isArray(photoReport.retries))urls.forEach((u,i)=>{
+  const n=photoReport.retries[i],code=issues.get(u);
+  if(code&&Number.isInteger(n)&&n>0&&n<=3&&!code.startsWith('retry'))issues.set(u,'retry'+n+':'+code);
+ });
  return {packet:p,images,at,report:{issues,detailed,remembered:detailed&&photoReport.remembered===true}}
 }
 return {direct,photoKey,explain}

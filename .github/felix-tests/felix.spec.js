@@ -1952,3 +1952,74 @@ test('Manual product editor previews yen per item and total without changing yua
  await price.fill('');
  await expect(hint).toBeEmpty();
 });
+
+test('Direct retries only missing photos, preserves originals, and rejects gray icons on older clients',async({page})=>{
+ const script=await readFile(__dirname+'/../../direct/FelixDirect-20261226.txt','utf8');
+ const safari=await readFile(__dirname+'/../../direct/Safari-20261226.txt','utf8');
+ new Function('completion',safari);
+ const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor;
+ const run=new AsyncFunction('args','Script','Request','WebView','Timer',script);
+ const urls=[1,2,3,4].map(i=>'https://img.geilicdn.com/pcitem0000000'+i+'.jpg');
+ function png(gray){
+  const im=new PNG({width:96,height:96});
+  for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+   const icon=x>=38&&x<58&&y>=38&&y<58&&(x<40||x>=56||y<40||y>=56||y>50);
+   im.data.set(icon?[255,255,255,255]:gray?[236,242,247,255]:[245,244,242,255],4*(96*y+x));
+  }
+  return PNG.sync.write(im).toString('base64');
+ }
+ const bad=png(true),good=png(false);
+ const packet={v:12,kind:'O',lines:urls.map(u=>['Toy','',100,1,u,0])};
+ const inspectPage=await page.context().newPage();
+ class View{
+  async loadHTML(html){await inspectPage.setContent(html)}
+  evaluateJavaScript(js){return inspectPage.evaluate('new Promise(completion=>{'+js+'})')}
+ }
+ async function simulate(packet,responses){
+  const calls=[],waits=[];
+  let raw;
+  class Request{
+   constructor(url){this.url=url}
+   async load(){
+    calls.push(this.url);
+    const b=responses[this.url].shift();
+    if(b==='timeout')throw Error('timeout');
+    this.response={url:this.url,statusCode:200,mimeType:'image/png'};
+    return {toBase64String:()=>b};
+   }
+  }
+  await run({shortcutParameter:JSON.stringify(packet)},{setShortcutOutput(v){raw=v},complete(){}},Request,View,{schedule(ms,repeat,cb){waits.push(ms);cb()}});
+  return {calls,waits,raw,out:JSON.parse(raw.slice(13))};
+ }
+ const {calls,waits,raw,out}=await simulate(packet,{[urls[0]]:[good],[urls[1]]:[bad,bad,good],[urls[2]]:[bad,bad,bad,bad],[urls[3]]:['timeout',good]});
+ expect(urls.map(u=>calls.filter(v=>v===u).length)).toEqual([1,3,4,2]);
+ expect(waits).toEqual([1000,2000,3000]);
+ expect(out.photoReport.retries).toEqual([0,2,3,1]);
+ expect(out.pictures).toHaveLength(3);
+ for(const [,b] of out.pictures)expect(b).toBe(good);
+ const result=await page.evaluate(async({raw,bad,urls})=>{
+  const current=await LabFile.direct(raw);
+  const old=JSON.parse(raw.slice(13));
+  delete old.photoReport;
+  old.pictures.push([urls[2],bad]);
+  const legacy=await LabFile.direct('FelixDirect1:'+JSON.stringify(old));
+  return [LabFile.explain(current.report.issues.get(urls[2])),legacy.report.issues.get(urls[2]),Object.keys(legacy.images).length];
+ },{raw,bad,urls});
+ expect(result[0]).toContain('自動再試行3回済み');
+ expect(result.slice(1)).toEqual(['gray',3]);
+ const single={...packet,lines:packet.lines.slice(0,1)};
+ const clean=await simulate(single,{[urls[0]]:[good]});
+ expect(clean.waits).toEqual([]);
+ const alternate=await simulate({...single,retryPhotos:[[urls[1]]]},{[urls[0]]:[bad],[urls[1]]:[good]});
+ expect(alternate.calls).toEqual(urls.slice(0,2));
+ expect(alternate.out.pictures).toEqual([[urls[0],good]]);
+ expect(alternate.out.packet.retryPhotos).toBeUndefined();
+ for(const kind of ['W','I']){
+  const noPhotos=await simulate({v:12,kind,items:[]},{});
+  expect(noPhotos.calls).toEqual([]);
+  expect(noPhotos.waits).toEqual([]);
+ }
+ await inspectPage.close();
+ await openFelix(page,'bridge');
+ await expect(page.locator('[data-act=copyPhotoRetry]')).toHaveCount(2);
+});

@@ -1,0 +1,447 @@
+// FelixDirect Safari 20261226
+// FelixDirect • 微店の注文割引と実払い／配送／中台（Safari用）
+// 中台のdisplay all または微店の商品欄を最大1回開く。注文操作やFelix本番への接続なし。
+(async () => {
+  let packet, scope11="";
+  const started172=Date.now();
+  function limit172(){if(Date.now()-started172>=1550)throw Error("読込待ち。画面が安定してから再実行してください。")}
+  const send=data=>{packet=JSON.stringify({v:12,...data})};
+  try {
+    const zh=/(^|\.)ztjbexp\.com$/i.test(location.hostname);
+    if (location.protocol !== "https:" || !zh && !/(^|\.)weidian\.com$/i.test(location.hostname))
+      throw Error("微店または中台をSafariで開いてね。");
+    const old = document.querySelector("dialog[data-felix-preview='eleven']");
+    if (old) old.remove();
+    const read = el => (el.innerText || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g,"").replace(/\s+/g," ").trim();
+    const page = read(document.body);
+    const ids = [...page.matchAll(/订单(?:编号|号码|号)\s*:?\s*(\d{8,25})/g)];
+    const price = /[¥￥]\s*(\d+)(?:\s*\.\s*(\d{1,2}))?(?![\d.])/;
+    const cents = m => Number(m[1])*100 + Number((m[2]||"").padEnd(2,"0"));
+    const money = n => (n/100).toFixed(2);
+    const amount = page.match(/商品金额\s*:?\s*[¥￥]\s*(\d+)(?:\s*\.\s*(\d{1,2}))?(?![\d.])/);
+    // Only numeric totals leave this summary. Refunds and delivery fees are not coupons.
+    function readCheckout(text,original){
+      const summary=text.split('商品金额');
+      if(summary.length!==2)return {review:true};
+      const body=summary[1].split(/联系卖家|订单编号|订单号码|猜你喜欢|为你推荐/)[0];
+      const parts=body.split(/实付款|实付金额|实际付款|实付(?!款)/);
+      const fail=()=>({review:true});
+      const promo=/优惠|折扣|满减|立减|减免|抵扣|优惠券|红包|[-−–—]\s*¥/;
+      if(parts.length===1&&!promo.test(body))return null;
+      if(parts.length!==2)return fail();
+      const money=/^\s*:?\s*¥\s*(\d{1,10})(?:\s*\.\s*(\d{1,2}))?(?![\d.]|\s+\d)/;
+      const paid=parts[1].match(money),gross=parts[0].match(money);
+      if(!paid||!gross||cents(gross)!==original)return fail();
+      let rest=parts[0].slice(gross[0].length).trim(),fee=null,off=0;
+      while(rest){
+        const row=rest.match(/^(运费|配送费|快递费|多件优惠|店铺优惠券|商家优惠券|平台优惠券|店铺优惠|商家优惠|平台优惠|优惠券抵扣|优惠券|满减优惠|满减|立减|折扣|优惠金额|优惠|红包抵扣|红包|限时折扣|商品优惠|活动优惠|会员优惠|优惠合计)\s*:?\s*([-−–—+]?)\s*(?=¥)/);
+        if(!row)return fail();
+        rest=rest.slice(row[0].length);
+        const m=rest.match(money);
+        if(!m)return fail();
+        if(/费$/.test(row[1])){
+          if(fee!==null||row[2]&&row[2]!=='+')return fail();
+          fee=cents(m);
+        }else{
+          if(row[2]==='+')return fail();
+          off+=cents(m);
+        }
+        rest=rest.slice(m[0].length).trim();
+      }
+      if(off>original||original-off+(fee||0)!==cents(paid))return fail();
+      return {paid:cents(paid),freight:fee||0,off};
+    }
+    const visibleImages=()=>[...document.images].filter(i=>{
+      const r=i.getBoundingClientRect();
+      return r.width>=36 && r.height>=36 && getComputedStyle(i).visibility==="visible";
+    });
+    const qtyPattern=/[xX×✕]\s*(\d{1,4})(?![\d.])/;
+    const stop=/大家都喜欢|销量|已售|猜你喜欢|为你推荐|商品金额|订单编号/;
+    function candidates(){
+      limit172();
+      const imgs=visibleImages(),out=[],freq=new Map(),texts=new Map();
+      for(const img of imgs)for(let n=img.parentElement;n&&n!==document.body;n=n.parentElement)freq.set(n,(freq.get(n)||0)+1);
+      for(const img of imgs){
+        for(let e=img.parentElement;e&&e!==document.body;e=e.parentElement){
+          if(freq.get(e)>1)break;
+          if(!texts.has(e))texts.set(e,read(e));
+          const s=texts.get(e);
+          if(s.length>650||stop.test(s))break;
+          const p=s.match(price),q=s.match(qtyPattern);
+          if(!p||!q||!Number(q[1]))continue;
+          if(/退款\s*$/.test(s.slice(0,p.index)))break;
+          out.push({img,e,s,unit:cents(p),qty:Number(q[1])});break;
+        }
+      }
+      return out;
+    }
+    const specRE=/(?:\d+\s*丝\s*\d+\s*油(?:\s*\([^)]{1,28}\))?|(?:规格|款式|型号|颜色|尺寸)\s*:\s*[^¥×]{1,48})/;
+    const validNo=v=>typeof v==="string"&&/^[A-Z0-9][A-Z0-9-]{7,39}$/.test(v)&&(v.match(/\d/g)||[]).length>=7;
+    if(zh&&/total chargeable weight|invoice no|display all|delivery information/i.test(page)){
+      scope11="EMS";
+      const fail=()=>{throw Error("display all を開き、全件とEMS番号が表示されてから再実行してください。")};
+      function parseEMS(s){
+        const parts=s.split(/total number\s*:?\s*(\d{1,4})\b/i);
+        if(parts.length!==3)fail();
+        const refs=Array.from(parts[0].matchAll(/\bOrder\s*:?\s*([A-Z0-9-]{8,40})(?=\s|GoodsName|$)/gi),m=>m[1].toUpperCase());
+        return {refs,n:Number(parts[1]),rest:parts[2].split(/consignee information/i)[0]}
+      }
+      let a=parseEMS(page);
+      if(a.refs.length<a.n){
+        const buttons=Array.from(document.querySelectorAll("button,div,span")).filter(el=>/^display all$/i.test(read(el))&&el.getBoundingClientRect().width>0&&!el.closest("a,form,[onclick],[disabled]")&&!el.querySelector("button,a,input,div,span"));
+        if(buttons.length===1){
+          buttons[0].click();
+          for(let i=0;i<7;i++){
+            await new Promise(r=>setTimeout(r,100));limit172();
+            const b=parseEMS(read(document.body));
+            if(b.n!==a.n||b.rest!==a.rest||a.refs.some(x=>!b.refs.includes(x)))fail();
+            a=b;if(b.refs.length===b.n)break
+          }
+        }
+      }
+      const {refs,n,rest}=a;
+      const m=rest.match(/total chargeable weight\s*:?\s*(\d{1,5}(?:\.\d{1,3})?)\s*kg/i);
+      const invoices=Array.from(rest.matchAll(/invoice no\.?\s*:?\s*([A-Z]{2}\d{9}[A-Z]{2})\b/gi));
+      const codes=Array.from(rest.matchAll(/\b[A-Z]{2}\d{9}[A-Z]{2}\b/gi),x=>x[0].toUpperCase());
+      if(!m||!Number(m[1])||!n||n>500||n!==refs.length||!refs.every(validNo)||new Set(refs).size!==n||invoices.length!==1||!codes.length||codes[0]!==invoices[0][1].toUpperCase()||!/(?:Carriers?\s*:?\s*)EMS\b/i.test(rest)||(/发货子单号/.test(rest)&&codes.length<2)||new Set(codes).size!==codes.length)fail();
+      send({kind:"I",refs,n,codes,kg:m[1]});return
+    }
+    const stateList=["已签收","已揽收","派送中","运输中","等待揽收","已发货","待发货","已取件","已退回","未確認"];
+    function warehouse(){
+      // 中台の表示テキストのみ。複数番号を含む親要素から重さを推測しない。
+      const codes=s=>[...s.replace(/Order(?=[A-Z]{0,3}\d{7})/gi," ").replace(/(\d)(?=Applicable|Storaged|Actual|Storageing)/gi,"$1 ").matchAll(/[A-Za-z0-9*_-]{8,}/g)].map(m=>m[0].toUpperCase())
+        .filter(v=>validNo(v)&&!/^\d{4}-\d{1,2}-\d{1,2}/.test(v)&&!/^1[3-9]\d{9}$/.test(v));
+      const found=new Map(),walker=document.createTreeWalker(document.body,4);
+      let n;
+      while((n=walker.nextNode())){limit172();
+        if(!/\d{3}/.test(n.nodeValue))continue;
+        let best;
+        for(let e=n.parentElement;e&&e!==document.body;e=e.parentElement){
+          if(!e.getClientRects().length)continue;
+          const s=read(e),nums=codes(s);
+          if(nums.length>1||s.length>1000||/总重量|合计|总重|总计|總重|total\s*(?:weight|kg)/i.test(s))break;
+          if(!nums.length)continue;
+          const weights=[...s.matchAll(/(?:Actual(?:\s*weight)?|实际重量|实重|實際重量)[\s.:…]*(\d+(?:\.\d+)?)\s*(?:kg|千克|公斤)/gi)];
+          if(weights.length>1){best=null;break}
+          if(!weights.length||Number(weights[0][1])<=0)continue;
+          const dates=[...s.matchAll(/(?:入库时间|入库日期|入庫時間|入仓时间|Storage(?:\s*(?:date|time|in time|at))?[\s.…]*)\s*:?\s*(\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?(?:\s+\d{1,2}:\d\d(?::\d\d)?)?)/gi)];
+          const state=/未入库|待入库|未入庫|not\s+applicable|storageing|已出库/i.test(s)?3:/可申请|可申請|(?:^|[^A-Za-z])Applicabl(?:e)?\b/i.test(s)?2:/已入库|已入庫|(?:^|[^A-Za-z])Storaged\b/i.test(s)?1:0;
+          best={e,data:{kind:"W",no:nums[0],kg:weights[0][1],time:dates.length===1?dates[0][1]:"",state}};
+        }
+        if(best)found.set(best.e,best.data);
+      }
+      const cards=[...found.values()],all=codes(page),freq=new Map(),byNo=new Map();
+      for(const x of all)freq.set(x,1+(freq.get(x)||0));
+      for(const x of cards)byNo.set(x.no,1+(byNo.get(x.no)||0));
+      const items=cards.filter(d=>byNo.get(d.no)===1&&freq.get(d.no)===1);
+      if(!items.length||items.length>500)throw Error("中台の荷物一覧で実重量と追跡番号が見える状態にしてね。重複や500件超の一覧は保留です。");
+      send({kind:"W",items:items.map(({no,kg,state,time})=>({no,kg,state,time})),skipped:cards.length-items.length});
+    }
+    async function shipping(){
+      const compact=s=>s.replace(/\s/g,"");
+      const label=/^(?:点击查看更多包裹商品|展开更多包裹商品)[⌄∨▼﹀↓▾]*$/;
+      const more=s=>/点击查看更多包裹商品|展开更多包裹商品/.test(compact(s));
+      function identity(page){
+      const ids=[...page.matchAll(/订单(?:编号|号码|号)\s*:?\s*(\d{8,25})/g)];
+      const matches=[...page.matchAll(/(?:运单编号|运单号码?|快递单号|物流单号|物流编号|包裹单号)\s*:?\s*([A-Z0-9-]{8,40})(?![A-Z0-9*-])/gi)];
+      const nums=[...new Set(matches.map(m=>m[1].toUpperCase()))];
+
+      if(/包裹\s*\d+\s*\/\s*(?:[2-9]|\d{2,})|共\s*\d{2,}\s*个?包裹/.test(page)||nums.length!==1||!validNo(nums[0])||ids.length>1||/包裹\s*[12]\s*[/／]\s*[2-9]|包裹\s*2|共\s*[2-9]\d*\s*个?包裹/.test(page)){
+        throw Error("追跡番号が不明または複数口のため保留。1件の配送詳細を開いてね。");
+      }
+      return [nums[0],ids[0]?.[1]||""];
+      }
+      const [tracking,orderId]=identity(page);
+      let current=page,eligible=candidates();
+      // 配送履歴の下に商品欄と同じ「もっと見る」がある場合を区別。
+      const blocks=s=>compact(s).split(/点击查看更多包裹商品|展开更多包裹商品/);
+      const heading=s=>compact(s).replace(/点击查看更多包裹商品|展开更多包裹商品|收起包裹商品/g,"").split("包裹商品").length-1;
+      const count=blocks(page).length-1;
+      const paired=count===2 && heading(page)===1 && blocks(page)[1].includes("包裹商品");
+      const openAlready=count===1&&eligible.length>2&&/收起包裹商品/.test(compact(page))&&
+        heading(page)===1&&blocks(page)[1].includes("包裹商品");
+      const remaining=s=>more(s)&&!((paired||openAlready)&&blocks(s).length===2&&heading(s)===1&&blocks(s)[1].includes("包裹商品"));
+      if(remaining(page)){
+        let phase="見出し",after=eligible.length;
+        const stopExpand=()=>{throw Error("12 配送保留（"+phase+"・候補"+count+"・商品"+after+"行）。商品欄の下を手動で展開し、配送だけ再実行できます。")};
+        if(!/详细配送信息/.test(compact(page))||!/物流状态/.test(compact(page))||
+           (count!==1&&!paired))stopExpand();
+        const options=new Set(),heads=new Set();
+        const walker=document.createTreeWalker(document.body,4);
+        for(let n;(n=walker.nextNode());){limit172();
+          if(!/[点击查看更多包裹商品展开]/.test(n.nodeValue))continue;
+          for(let el=n.parentElement;el&&el!==document.body;el=el.parentElement){
+            const t=compact(read(el));
+            if(t.length>20)break;
+            if(!el.getClientRects().length||getComputedStyle(el).visibility!=="visible")continue;
+            if(t==="包裹商品")heads.add(el);
+            if(label.test(t)){options.add(el);break}
+          }
+        }
+        const leaves=set=>[...set].filter(el=>![...set].some(x=>x!==el&&el.contains(x)));
+        let list=leaves(options);
+        phase="表示位置";
+        if(paired){
+          const hs=leaves(heads);
+          if(hs.length!==1||list.length!==2)stopExpand();
+          const follows=(a,b)=>!!(a.compareDocumentPosition(b)&4);
+          const h=hs[0],lower=list.find(x=>follows(h,x));
+          if(!lower||!list.some(x=>follows(x,h))||!eligible.length||
+             !eligible.every(x=>follows(h,x.img)&&follows(x.img,lower)))stopExpand();
+          list=[lower];
+        }
+        if(list.length!==1)stopExpand();
+        let el=list[0];
+        while(getComputedStyle(el).pointerEvents==="none"&&el.parentElement&&label.test(compact(read(el.parentElement))))el=el.parentElement;
+        phase="ボタン確認";
+        const unsafe='form,a[href],area,input,select,textarea,label,summary,[role="link"],[disabled],[aria-disabled="true"],[inert],[contenteditable],button[type="submit"],button[type="reset"],[form],[formaction],[popoverTarget]';
+        if(!el.matches("div,span,p,section,b,strong,small,em,i,button")||el.closest(unsafe)||el.querySelector(unsafe)||
+           el.closest('[aria-expanded="true"]')||getComputedStyle(el).pointerEvents==="none"||
+           /退款|付款|确认收货|删除|取消订单|申请|支付/.test(el.textContent))stopExpand();
+        const before=eligible.map(x=>[x.unit,x.qty]),href=location.href;
+        let prev="",since=0,ready=false;
+        const started=Date.now();
+        phase="展開待ち";
+        el.click();
+        // 展開後の画面を毎回読み直す。番号が変わったり行が増えなければ照合しない。
+        for(let i=0;i<14&&Date.now()-started<1300;i++){
+          await new Promise(resolve=>setTimeout(resolve,90));
+          limit172();current=read(document.body);
+          if(href!==location.href)stopExpand();
+          const [no,id]=identity(current);
+          if(no!==tracking||id!==orderId)stopExpand();
+          if(remaining(current)||/加载中|正在加载|加载失败/.test(current)||document.querySelector('[aria-busy="true"]')){prev="";continue}
+          eligible=candidates();
+          const unfolded=eligible.length>before.length||
+            (before.length>2&&eligible.length===before.length&&/收起包裹商品/.test(compact(current)));
+          after=eligible.length;
+          phase=remaining(current)?"ボタン残存":!unfolded?"行数不変":"読込待ち";
+          if(remaining(current)||!unfolded||/加载中|正在加载|加载失败/.test(current)||
+             document.querySelector('[aria-busy="true"]')){prev="";continue}
+          const sig=JSON.stringify(eligible.map(x=>x.s));
+          if(sig!==prev){prev=sig;since=Date.now();continue}
+          if(Date.now()-since>=360&&Date.now()-started>=900){ready=true;break}
+        }
+        if(!ready||before.some(([unit,qty],i)=>eligible[i].unit!==unit||eligible[i].qty!==qty))stopExpand();
+      }
+      const state=stateList.indexOf(current.match(/物流状态\s*:?\s*([\u3400-\u9fff]{2,8})/)?.[1]);
+      const goods=[],pictures=[];
+      const lines=eligible.map(x=>({...x,src:x.img.currentSrc||x.img.src||"",title:pickTitle(x.s.replace(price," ").replace(qtyPattern," ").trim())}));
+      for(const line of lines){
+        const {s,unit,qty}=line;
+        const raw=s.replace(price," ").replace(qtyPattern," ").trim(),title=pickTitle(raw);
+        if(!title||/地址|收件|电话|手机|联系|运单|物流|配送信息|\d{7,}/.test(title))continue;
+        pictures.push(source17(line,lines));goods.push([title,(s.match(specRE)||[])[0]||"",unit,qty]);
+      }
+      const d={kind:"S",no:tracking,id:orderId,state:state<0?9:state,goods,pictures};
+      if(remaining(current)||!goods.length||goods.length!==eligible.length||goods.length>100)
+        throw Error("配送商品の読取不足。「点击查看更多包裹商品」があれば手動で展開して、全商品を表示してね。");
+      checkGoods(goods);
+      send(d);
+    }
+    function checkGoods(gs){
+      if(gs.length>100||gs.some(([t,p])=>/商品名要確認|地址|收件|电话|手机|联系|运单|物流|配送信息|@|\d{7,}|…|\.{3}/.test(t+p)))
+        throw Error("明細に省略または対象外の文字があります。今回は照合保留です。");
+    }
+    const isShip=/运单编号|运单号码?|快递单号|物流单号|物流编号|包裹单号|详细配送信息/.test(page);
+    if(zh||isShip&&(!/商品金额/.test(page)||/详细配送信息/.test(page)&&/包裹商品/.test(page))){
+      scope11=zh?"W":"S";if(zh)warehouse();else await shipping();
+      return;
+    }
+    scope11="O";
+    if(ids.length!==1||!/商品金额/.test(page))throw Error("微店の注文詳細・配送情報、または中台の荷物一覧で実行してね。");
+    // 商品の位置だけを巡回。内部スクロール領域も含め、必ず元の位置に戻す。
+    const before=candidates(),saved=new Map(),wx=window.scrollX,wy=window.scrollY;
+    const pause=ms=>new Promise(done=>setTimeout(done,ms));
+    const start=Date.now();
+    let visited=0,restored=true,moved=false;
+    try{
+      for(const {img} of before){
+        if(safeImg((img.currentSrc||img.src||"").split(/[?#]/)[0])&&img.complete&&img.naturalWidth>=80){visited++;continue}
+        if(Date.now()-start>500)continue
+        for(let a=img.parentElement;a&&a!==document.body;a=a.parentElement){
+          if(!saved.has(a)&&(a.scrollHeight>a.clientHeight||a.scrollWidth>a.clientWidth))
+            saved.set(a,[a.scrollLeft,a.scrollTop]);
+        }
+        const r=img.getBoundingClientRect();
+        if(!visited||saved.size||r.top<45||r.bottom>window.innerHeight-85){
+          moved=true;img.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+          await pause(40);
+        }
+        visited++;
+      }
+      
+      for(let tries=0;tries<3 && visited && Date.now()-start<680 && before.some(({img})=>!img.complete||!img.naturalWidth);tries++){
+        await pause(55);
+
+      }
+    }finally{
+      for(const [a,[left,top]] of saved){a.scrollLeft=left;a.scrollTop=top}
+      if(moved)window.scrollTo({left:wx,top:wy,behavior:"instant"});
+      restored=Math.abs(window.scrollY-wy)<3&&[...saved].every(([a,v])=>Math.abs(a.scrollTop-v[1])<3);
+    }
+    const current=read(document.body);
+    if(current!==page && (!current.includes(ids[0][1])||current.match(/订单(?:编号|号码|号)/g)?.length!==1||current.match(/商品金额\s*:?\s*[¥￥]\s*(\d+)(?:\s*\.\s*(\d{1,2}))?(?![\d.])/)?.[0]!==amount?.[0]))throw Error("注文画面が変わったので中止しました。");
+    function pickTitle(text){
+      const value=text.replace(/^(?:【\s*(?:预售|现货|预定|预约|补款|新品|预订)\s*】\s*)+/,"")
+        .split(/退款|售后|天冷爆袋|会有点留胶|会留胶|默认接受/)[0].replace(specRE,"").trim();
+      return value.match(/^【[^】]{1,100}】/)?.[0]||value.slice(0,140);
+    }
+    const success=/退款成功|已退款|退款完成/;
+    const revoked=/退款关闭|退款取消|已撤销|撤销退款|取消退款/;
+    const pending=/订单取消|已取消|交易关闭|取消订单成功|退款中|退款申请中|等待退款|售后处理中|部分退款|退款处理中|退款审核/;
+    const rows=candidates();
+function cleanShop16(v){
+ if(typeof v!=="string"||v.length>140)return "";
+ const n=v.normalize("NFC").replace(/[\u200b\u200e\u200f\ufeff]/g,"").replace(/\s+/g," ").trim()
+ .replace(/^(?:店铺名称|店铺名|店铺|商家名称|商家|卖家名称|卖家|工作室名称|工作室名|ショップ名|スタジオ名)\s*[:：]\s*/,"")
+ .replace(/^[🏪🏬]\s*/u,"").replace(/\s*[›»〉>》→]+\s*$/,"").trim();
+ const k=n.normalize("NFKC");
+ if(!n||n.length>70||!/[a-z\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/i.test(k)||/[<>@¥￥…【】\u202a-\u202e\u2066-\u2069]/.test(n)||/\.{3}|https?:|www\.|(?:\d[+ ().-]*){7}|地址|物流|运单|订单|收货|收件|联系|卖家留言|手机|电话|客服|收款|商品金额|实付款|已发货|已签收|退款|快递|付款|待发货|发货时间|查看|进入店铺|进店|推荐|猜你喜欢|你可能|更多商品|关注|包裹|优惠|销量|已售|邮编|省.{1,10}市|区.{1,12}街|^店铺名称$|^店铺$|^商家$|^卖家$|^微店$|^shop$|^studio$|^工作室$/i.test(k))return "";
+ return n
+}
+    function findShop16(rows){
+      const read=e=>(e.innerText||"").trim();
+      // 商品に対応する直前の見出しだけを調べる。ページ全体からは拾わない。
+      const found=new Map();
+      const visible=e=>e.getClientRects().length&&!e.hidden&&e.getAttribute?.("aria-hidden")!=="true"&&getComputedStyle(e).visibility!=="hidden";
+      const blocked=/推荐|猜你喜欢|你可能|联系卖家|收货地址|收件人|配送信息|订单编号|手机号码|运单编号|更多商品/;
+      const names=/(?:shop|store|seller|merchant|mall|vend(?:or)?|supplier|weidian)[-_ ]*(?:name|title|nick)|(?:name|title)[-_ ]*(?:shop|store|seller|merchant)/i;
+      const label=/^(?:店铺名称|店铺名|店铺|商家名称|商家|卖家名称|卖家|工作室名称|工作室名|ショップ名|スタジオ名)\s*[:：]/;
+      const key=e=>[e.id,e.getAttribute?.("class"),e.getAttribute?.("data-testid")].join(" ");
+      function inspect(head){
+       if(!visible(head))return false;
+       if(head.closest?.('[class*="recommend" i],[class*="guess-like" i],[class*="address" i],[class*="receiver" i]'))return true;
+       const raw=read(head);
+       if(!raw)return false;
+       if(blocked.test(raw.replace(/联系卖家\s*$/,""))||raw.length>140||/[¥￥]/.test(raw)||/recommend|guess[-_]?like|receiver|address/i.test(key(head)))return true;
+       const els=[head,...Array.from(head.querySelectorAll?.("*")||[]).slice(0,48)];
+       const strip=raw.replace(/\s*(?:进入店铺|进店逛逛|进店|联系商家|联系卖家|已关注|关注|待收货|已发货|交易成功)\s*$/,"").trim();
+       const sign=els.some(e=>visible(e)&&(/shop|store|seller|merchant|店铺/.test(key(e).toLowerCase())||/shopid=|\/shop(?:\/|\?|$)|\/store\//i.test(e.getAttribute?.("href")||"")||/店铺|商家/.test(e.getAttribute?.("alt")||"")));
+       const explicit=els.filter(e=>visible(e)&&names.test(key(e))&&read(e));
+       const set=explicit.length?explicit.map(read):[strip];
+       for(const text of set){
+        const n=cleanShop16(text);
+        if(!n)continue;
+        if(explicit.length||label.test(text)||sign||/(?:studio|工作室|スタジオ|旗舰店|专卖店|官方店|小店|手作店|工房|捏捏店|捏捏铺|商店|製作所)\s*[♡♥®™!！✨🩷]*$/iu.test(n)){
+          found.set(n.normalize("NFKC").toLowerCase(),n)
+        }
+       }
+       return true
+      }
+      for(const row of rows){
+       let a=row.e;
+       for(let depth=0;a&&a!==document.body&&depth<10;depth++,a=a.parentElement){
+        let prev=a.previousElementSibling,stopHere=false;
+        for(let j=0;prev&&j<5;j++,prev=prev.previousElementSibling){
+          if(rows.some(x=>prev.contains(x.img))){stopHere=true;break}
+          if(inspect(prev)){stopHere=true;break}
+        }
+        if(stopHere)break;
+       }
+      }
+      return {shop:found.size===1?[...found.values()][0]:"",many:found.size>1}
+    }
+    let studio16={shop:"",many:false};
+    try{studio16=findShop16(rows)}catch(_){}
+    const allPics=visibleImages();limit172();
+    for(const r of rows){
+      let scope=r.s;
+      // 金額や同じ画像だけから返金先を推測しない。
+      for(let a=r.e.parentElement;a&&a!==document.body;a=a.parentElement){
+        const txt=read(a);
+        if(txt.length>780||stop.test(txt)||allPics.some(i=>i!==r.img&&a.contains(i))||
+          (txt.match(/[xX×✕]\s*\d+/g)||[]).length>1)break;
+        scope=txt;
+      }
+      const raw=r.s.replace(price," ").replace(qtyPattern," ").trim();
+      r.spec=(scope.match(specRE)||[])[0]||"";
+      // Keep matching keys stable across versions. Collect the actual display title separately.
+      const visibleTitle=raw.split(/发起售后|申请售后|写评价|查看物流|退款|加入购物车|联系卖家|删除订单|再来一单|交易成功/)[0].trim();
+      const titleNodes=Array.from(r.e.querySelectorAll?.('[class*="title" i],[class*="goods-name" i],[class*="item-name" i]')||[]);
+      const candidate=titleNodes.map(e=>[read(e),e.getAttribute?.("title")||""]).find(([t])=>t.length>=3&&visibleTitle.startsWith(t)&&!/[¥×]/.test(t)&&!/^【[^】]*】$/.test(t));
+      let full=candidate?.[0]||visibleTitle;
+      const attr=candidate?.[1]?.normalize("NFKC").trim();
+      if(attr&&attr.startsWith(full.replace(/(?:\.{3}|…)$/,""))&&attr.length<=160)full=attr;
+      r.caption=full.length<=160&&!/(地址|收件|电话|手机|联系|运单|物流|配送信息|@|\d{7,}|https?:|[<>])/.test(full)?full:"";
+      r.title=pickTitle(raw)||"商品名要確認";
+      r.src=r.img.currentSrc||r.img.src;
+      const refund=scope.match(/退款(?:成功|金额|完成)?\s*:?\s*[¥￥]\s*(\d+)(?:\s*\.\s*(\d{1,2}))?(?![\d.])/);
+      r.paidBack=refund?cents(refund):null;
+      r.success=success.test(scope);
+      const cancel=/订单已取消|订单取消成功|交易关闭|订单取消|已取消订单/.test(scope);
+      const ambiguous=(scope.match(/退款(?:成功|金额|完成)?\s*:?\s*[¥￥]/g)||[]).length>1;
+      r.excluded=!ambiguous&&!cancel&&r.success&&!revoked.test(scope)&&!pending.test(scope)&&r.paidBack===r.unit*r.qty&&r.paidBack>0;
+      r.review=!r.excluded&&(cancel||ambiguous||r.success||pending.test(scope)||(!revoked.test(scope)&&!!refund));
+      r.status=cancel?"注文取消の可能性 · 要確認":r.excluded?"返金済み · 全額除外":r.review?"返金要確認 · 集計に含む":revoked.test(scope)?"返金取消 · 購入扱い":"購入候補";
+      r.shared=rows.some(other=>other!==r&&other.src===r.src);
+    }
+    const orphanPending=(current.match(/退款中|退款申请中|等待退款|售后处理中|部分退款|退款处理中|退款审核/g)||[]).length>rows.filter(r=>r.review).length;
+    const unmatched=orphanPending||(current.match(/退款成功|已退款|退款完成/g)||[]).length!==rows.filter(r=>r.success).length;
+    const removed=rows.filter(r=>r.excluded);
+    const less=removed.reduce((n,r)=>n+r.unit*r.qty,0),units=removed.reduce((n,r)=>n+r.qty,0);
+    if(!rows.length) throw Error("商品を検出できません。商品写真が表示されてから再実行してね。");
+    const total=rows.reduce((a,r)=>a+r.unit*r.qty,0);
+    const count=rows.reduce((a,r)=>a+r.qty,0);
+    const ok=amount && cents(amount)===total;
+    const needsCheck=/交易关闭|订单已取消|已取消订单|订单取消成功|取消订单成功|部分退款/.test(current)||unmatched||rows.some(r=>r.review)||!ok||visited<before.length;
+    const orderNos=[...new Set([...page.matchAll(/(?:运单编号|运单号码?|快递单号|物流单号|物流编号|包裹单号)\s*:?\s*([A-Z0-9-]{8,40})(?![A-Z0-9*-])/gi)].map(m=>m[1].toUpperCase()))];
+    let orderData;
+    try{
+      if(needsCheck||orderNos.length>1||/共\s*[2-9]\d*\s*个?包裹|包裹\s*1\s*\/\s*[2-9]/.test(current))throw Error("返金・金額・複数口または読取範囲を確認してね。");
+      const goods=rows.filter(r=>!r.excluded).map(r=>[r.title,r.spec,r.unit,r.qty]);
+      checkGoods(goods);
+      orderData={kind:"O",shop:studio16.shop,shopMany:studio16.many,id:ids[0][1],no:orderNos[0]||"",goods,units,less};
+    }catch(e){orderData={kind:"E",scope:scope11,reason:e.message}}
+function safeImg(u){
+ if(typeof u!=="string"||u.length>450||/[\r\n]/.test(u))return false;
+ const m=u.match(/^https:\/\/(?:[a-z0-9-]+\.)*geilicdn\.com\/((?:[a-z0-9_-][a-z0-9_.-]*\/)*([a-z0-9_.-]{1,240}))$/i);
+ if(!m||/placeholder|default[_-]?img|loading\.|blank\.|transparent\.|avatar|qrcode/i.test(m[1]))return false;
+ if(/^[a-z0-9_-][a-z0-9_.-]{11,}$/i.test(m[2])&&/\d{5}/.test(m[2])&&!/\.(html?|js|css|json|svg|php|xml)$/i.test(m[2]))return true;
+ return /^(?:pcitem|item)[a-z0-9_.-]+$/i.test(m[2])||/\.(?:jpe?g|png|webp|avif)$/i.test(m[2])||/[_-]\d{2,5}_\d{2,5}$/.test(m[2])||/^(?:wdpic|wdseller|wditem|weidian)[a-z0-9_.-]{8,}$/i.test(m[2])||/^[a-f0-9-]{24,}$/i.test(m[2])
+}
+    function source17(r,group=rows){
+      const im=r.img;
+      const options=[im.currentSrc,im.src,im.dataset?.src,im.dataset?.original,im.dataset?.lazySrc,im.dataset?.url,im.getAttribute?.("data-lazy"),im.getAttribute?.("data-original-src"),im.getAttribute?.("data-lazy-src"),...(im.srcset||"").split(",").map(z=>z.trim().split(/\s+/)[0])];
+      for(const raw of options){
+       if(!raw||typeof raw!=="string")continue;
+       const u=(raw.startsWith("//")?"https:":"")+raw.trim().split(/[?#]/)[0];
+       if(!safeImg(u))continue;
+       const others=group.filter(o=>o!==r&&o.title!==r.title&&o.src?.split(/[?#]/)[0]===u);
+       if(others.length&&im.naturalWidth===480&&im.naturalHeight===480&&!/pcitem|\/item\//i.test(u))continue;
+       if(im.complete&&im.naturalWidth>0&&im.naturalWidth<80&&raw===r.src)continue;
+       return u
+      }
+      return ""
+    }
+    if(orderData.kind==="O")for(const r of rows)r.safePhoto=source17(r);
+    if(orderData.kind==="O"){
+      const card=r=>[r.title,r.spec,r.unit,r.qty,r.safePhoto||"",r.excluded?2:r.status.includes("返金取消")?1:0];
+      orderData.lines=rows.map(card);orderData.photoVersion=171;orderData.captions=rows.map(r=>r.caption);
+      // Read again immediately before handoff. Only take full-size or lazy
+      // sources attached to the same product image, never another row.
+      orderData.retryPhotos=rows.map(r=>{
+       const im=r.img;
+       if(!im.isConnected||!r.e.contains(im))return [];
+       const candidates=[im.dataset?.original,im.getAttribute("data-original-src"),im.dataset?.lazySrc,im.getAttribute("data-lazy-src"),im.dataset?.src,im.currentSrc];
+       const options=[];
+       for(const raw of candidates){
+        if(!raw||typeof raw!=="string")continue;
+        const u=(raw.startsWith("//")?"https:":"")+raw.trim().split(/[?#]/)[0];
+        if(!safeImg(u)||u===r.safePhoto||options.includes(u)||rows.some(o=>o!==r&&o.safePhoto===u))continue;
+        options.push(u);
+        if(options.length===2)break;
+       }
+       return options;
+      });
+      orderData.original=cents(amount);
+      const checkout=readCheckout(current,orderData.original);
+      if(checkout)orderData.checkout=checkout;
+      checkGoods(orderData.lines);
+    }
+    send(orderData);
+  } catch(e) {
+
+    send({kind:"E",scope:scope11,reason:e.message||"読み取れませんでした。"});
+  } finally { completion(packet||JSON.stringify({v:12,kind:"E",scope:scope11})); }
+})();

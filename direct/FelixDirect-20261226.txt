@@ -1,0 +1,155 @@
+// FelixDirect Scriptable 20261226
+function safeImg(u){
+ if(typeof u!=="string"||u.length>450||/[\r\n]/.test(u))return false;
+ const m=u.match(/^https:\/\/(?:[a-z0-9-]+\.)*geilicdn\.com\/((?:[a-z0-9_-][a-z0-9_.-]*\/)*([a-z0-9_.-]{1,240}))$/i);
+ if(!m||/placeholder|default[_-]?img|loading\.|blank\.|transparent\.|avatar|qrcode/i.test(m[1]))return false;
+ if(/^[a-z0-9_-][a-z0-9_.-]{11,}$/i.test(m[2])&&/\d{5}/.test(m[2])&&!/\.(html?|js|css|json|svg|php|xml)$/i.test(m[2]))return true;
+ return /^(?:pcitem|item)[a-z0-9_.-]+$/i.test(m[2])||/\.(?:jpe?g|png|webp|avif)$/i.test(m[2])||/[_-]\d{2,5}_\d{2,5}$/.test(m[2])||/^(?:wdpic|wdseller|wditem|weidian)[a-z0-9_.-]{8,}$/i.test(m[2])||/^[a-f0-9-]{24,}$/i.test(m[2])
+}
+function photoKey(url){
+ // This key affects queue order only. Never look up or assign a picture by it.
+ let h=2166136261;
+ for(let i=0;i<url.length;i++)h=Math.imul(h^url.charCodeAt(i),16777619);
+ return (h>>>0).toString(36);
+}
+const now=Date.now(),day=86400000;
+let fm,path,queue={};
+try{
+ fm=FileManager.local();
+ path=fm.joinPath(fm.cacheDirectory(),'felix-photo-queue-v1.json');
+ if(fm.fileExists(path)){
+  const cache=JSON.parse(fm.readString(path));
+  for(const [key,v] of Object.entries(cache))if(/^[0-9a-z]{1,7}$/.test(key)&&Array.isArray(v)&&Number.isFinite(v[0])&&v[0]>now-7*day&&v[0]<=now&&[0,1,2].includes(v[1]))queue[key]=v;
+ }
+}catch{}
+function saveQueue(){
+ try{
+  const limited=Object.entries(queue).sort((a,b)=>b[1][0]-a[1][0]).slice(0,600);
+  fm.writeString(path,JSON.stringify(Object.fromEntries(limited)));
+  return true;
+ }catch{return false}
+}
+async function main(){
+ const priority=args.queryParameters?.felixPhotos;
+ if(typeof priority==='string'){
+  if(!/^[0-9a-z]{1,7}(,[0-9a-z]{1,7}){0,99}$/.test(priority))throw Error('Felixからもう一度開いてね');
+  const keys=[...new Set(priority.split(','))];
+  for(const k of keys)queue[k]=[now,2];
+  const ok=saveQueue();
+  const alert=new Alert();
+  alert.title=ok?'写真 '+keys.length+'枚を優先します ♡':'優先設定を保存できませんでした';
+  alert.message=ok?'Safariで同じ微店の注文詳細を開いて、いつものショートカットを実行してね。':'端末の空き容量を確認してね。';
+  alert.addAction('OK');await alert.presentAlert();
+  return;
+ }
+const input=args.plainTexts?.length?args.plainTexts:args.shortcutParameter;
+const raw=Array.isArray(input)?input[0]:input;
+if(typeof raw!=='string'||raw.length>500000)throw Error("Run Script の Text に JavaScriptの結果を指定してください");
+const p=JSON.parse(raw);
+if(p.v!==12||!['O','S','I','W'].includes(p.kind)||p.market)throw Error('微店・中台のページを確認してください。保存なし');
+
+const rows=p.kind==='O'?p.lines.map(l=>l[4]):p.kind==='S'?p.pictures||[]:[];
+if(!Array.isArray(rows)||rows.length>100)throw Error('明細の件数を確認してください');
+const urls=[...new Set(rows.filter(safeImg))];
+const pictures=[],result=new Map(),start=Date.now();
+let size=0;
+const rank=u=>{
+ const saved=queue[photoKey(u)];
+ return !saved?1:saved[1]===2?3:saved[1]===1?2:0;
+};
+// The WebView runs locally with data URLs only. Serialize inspections so two
+// downloads cannot compete for the same completion callback.
+let viewer,inspections=Promise.resolve();
+async function inspect(b,mime){
+ const type=b.startsWith('/9j/')?'jpeg':b.startsWith('iVBOR')?'png':b.startsWith('UklGR')?'webp':mime==='image/avif'||b.slice(5,11)==='GZ0eXB'?'avif':'';
+ if(!type)return 'format';
+ const work=inspections.then(async()=>{
+  if(viewer===null)return 'unchecked';
+  try{
+   if(!viewer){
+    viewer=new WebView();
+    await viewer.loadHTML(`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:">`);
+   }
+   const js="(function(){function grayPhoto(im){\n // Weidian's pale blue-gray tile has a small white landscape icon in the center.\n // Sample a copy only. The original bytes are never drawn back into the output.\n const c=document.createElement('canvas');\n c.width=c.height=48;\n const ctx=c.getContext('2d');\n ctx.drawImage(im,0,0,48,48);\n const pixels=ctx.getImageData(0,0,48,48).data;\n let background=0,white=0,other=0;\n for(let i=0;i<2304;i++){\n  const x=i%48,y=Math.floor(i/48),j=i*4;\n  const r=pixels[j],g=pixels[j+1],b=pixels[j+2],a=pixels[j+3];\n  const center=x>=17&&x<31&&y>=17&&y<31;\n  if(a>=248&&r>=228&&r<=245&&g>=234&&g<=249&&b>=240&&b<=254&&b-r>=5&&b-r<=18&&g>=r&&g<=b){\n   if(!center)background++;\n  }else if(center&&a>=248&&Math.min(r,g,b)>=251)white++;\n  else if(center&&(a<245||Math.min(r,g,b)<226))other++;\n }\n return background>=2090&&white>=9&&white<=112&&other<=2;\n}\nfunction inspectPhoto(src){\n const im=new Image();\n let finished=false;\n const done=value=>{if(!finished){finished=true;completion(value)}};\n im.onload=()=>{\n  try{\n   if(Math.min(im.naturalWidth,im.naturalHeight)<40)return done('small');\n   if(im.naturalWidth*im.naturalHeight>24000000)return done('large');\n   done(grayPhoto(im)?'gray':'ok');\n  }catch{done('unchecked')}\n };\n im.onerror=()=>done('decode');\n im.src=src;\n setTimeout(()=>done('unchecked'),2000);\n}\ninspectPhoto("+JSON.stringify('data:image/'+type+';base64,'+b)+')})()';
+   return await viewer.evaluateJavaScript(js,true);
+  }catch{viewer=null;return 'unchecked'}
+ });
+ inspections=work.then(()=>{});
+ return work;
+}
+const pause=ms=>new Promise(resolve=>Timer.schedule(ms,false,resolve));
+const alternatives=new Map(),attempts=new Map();
+const hints=p.kind==='O'&&Array.isArray(p.retryPhotos)?p.retryPhotos:[];
+delete p.retryPhotos;
+for(let i=0;i<rows.length;i++){
+ const u=rows[i];
+ if(!safeImg(u)||rows.indexOf(u)!==rows.lastIndexOf(u)||!Array.isArray(hints[i]))continue;
+ const list=hints[i].slice(0,2).filter(v=>safeImg(v)&&!urls.includes(v)&&!hints.some((a,j)=>j!==i&&Array.isArray(a)&&a.includes(v)));
+ if(list.length)alternatives.set(u,list);
+}
+const retryable=code=>['gray','empty','network','timeout','decode','format','small','http408','http429','http404'].includes(code)||/^http5\d\d$/.test(code);
+const end=start+28500;
+async function fetchOne(u,round){
+ if(Date.now()>=end-250||(!round&&Date.now()-start>=12000))return 'limitTime';
+ if(size>=12000000)return 'limitSize';
+ const attempt=attempts.get(u)||0;
+ const src=alternatives.get(u)?.[attempt-1]||u;
+ attempts.set(u,attempt+1);
+ try{
+  const req=new Request(src);
+  req.timeoutInterval=Math.min(4,Math.max(.25,(end-Date.now())/1000));
+  req.onRedirect=()=>null;
+  if(attempt)req.headers={'Cache-Control':'no-cache','Pragma':'no-cache'};
+  const data=await req.load(),r=req.response;
+  if(!r)return 'network';
+  if(r.url&&r.url!==src||r.statusCode>=300&&r.statusCode<400)return 'redirect';
+  if(r.statusCode!==200)return Number.isInteger(r.statusCode)&&r.statusCode>=400&&r.statusCode<=599?'http'+r.statusCode:'network';
+  if(r.mimeType&&!/^image\/(jpeg|jpg|webp|png|avif)$/i.test(r.mimeType))return 'format';
+  const b=data.toBase64String();
+  if(!b.length)return 'empty';
+  if(b.length>11184812)return 'singleSize';
+  if(size+b.length>12000000)return 'limitSize';
+  const state=await inspect(b,r.mimeType);
+  if(state&&state!=='ok'&&state!=='unchecked')return state;
+  // The receiving app independently checks the same icon, including old clients.
+  if(size+b.length>12000000)return 'limitSize';
+  pictures.push([u,b]);size+=b.length;
+  return 'ok';
+ }catch(e){
+  return /timed?\s*out|timeout|タイムアウト|-1001\b/i.test(String(e))?'timeout':'network';
+ }
+}
+const first=urls.filter(u=>rank(u)>=2);
+async function runBatch(group,round){
+ async function worker(){
+  while(group.length){
+   const u=group.shift();
+   const code=await fetchOne(u,round);
+   if(code!=='limitTime'||!result.has(u))result.set(u,code);
+  }
+ }
+ await Promise.all([worker(),worker()]);
+}
+for(const level of [3,2,1,0]){
+ const group=urls.filter(u=>rank(u)===level);
+ if(level===1&&group.length>1)group.unshift(group.pop());
+ if(group.length&&level>=2&&pictures.length===0)await runBatch([group.shift()],0);
+ await runBatch(group,0);
+}
+for(let round=1;round<=3;round++){
+ const failed=urls.filter(u=>retryable(result.get(u))||result.get(u)==='limitTime').sort((a,b)=>rank(b)-rank(a));
+ if(!failed.length||size>=12000000||Date.now()+1000*round+250>=end)break;
+ await pause(1000*round);
+ await runBatch(failed,round);
+}
+for(const u of urls){
+ const reason=result.get(u),key=photoKey(u);
+ if(reason==='ok')queue[key]=[now,0];
+ else if(queue[key]?.[1]!==0||!first.length)queue[key]=[now,1];
+}
+const remembered=urls.length?saveQueue():true;
+const photoReport={v:1,remembered,retries:rows.map(u=>Math.max(0,(attempts.get(u)||0)-1)),rows:rows.map(u=>!u?'noUrl':!safeImg(u)?'blocked':result.get(u)),priority:rows.map(u=>first.includes(u))};
+Script.setShortcutOutput('FelixDirect1:'+JSON.stringify({at:Date.now(),packet:p,pictures,photoReport}));
+}
+await main();
+Script.complete();

@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
 <title>Felix ♡</title><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; connect-src 'self' blob: data: https:; worker-src blob:; form-action 'none'; base-uri 'none'; frame-src 'self' https://accounts.google.com/gsi/ https://docs.google.com https://drive.google.com">
-<script src="felix-local.js?v=1797858001"></script><script src="integrate.js?v=1797923801"></script><script src="lab-file.js?v=1797926401"></script>
+<script src="felix-local.js?v=1797858001"></script><script src="integrate.js?v=1797923801"></script><script src="lab-file.js?v=1798342202"></script>
 
 
 <link rel="stylesheet" href="maru/fonts.css">
@@ -2809,6 +2809,15 @@ ACT.sitePrefs=async()=>{
  if(!o)return;
  try{scanSites.save(o);show('bridge');toast('開き先を保存しました')}catch(e){toast(e.message)}
 };
+ACT.copyPhotoRetry=async id=>{
+ const safari=id==='safari';
+ try{
+  const response=await fetch(safari?'direct/Safari-20261226.txt':'direct/FelixDirect-20261226.txt',{cache:'no-store'});
+  const src=await response.text();
+  if(!response.ok||!src.startsWith('// FelixDirect '+(safari?'Safari':'Scriptable')+' 20261226')||!src.trim().endsWith(safari?'})();':'Script.complete();'))throw Error();
+  await copy(src);
+ }catch{toast('更新コードを読み込めません。通信を確認してね')}
+};
 ACT.copyBridge=()=>copy(new URL('#bridge',location.href).href);
 function parcelHistory(data){
  const groups=new Map();
@@ -3601,7 +3610,12 @@ V.bridge=()=>{
  <div id="p1Legacy" hidden><div id="p1LegacyBody"></div></div>
  <div class="receiveNav"><button data-go="orders">${ic('bag')} 注文一覧へ</button></div>
  `+
- '<details><summary>取り込み設定</summary><small>'+ (idb?'取り込んだデータはこの端末に保存するよ。':window.onDevice?'端末内・閉じる時に保存':'この画面を閉じるまで')+'</small><p>「微店を開く」「中台を開く」のリンク先を変更できるよ。微店の注文一覧や中台の荷物一覧を登録しておくと、直接開けるよ。</p><button class="ghost wide" data-act="sitePrefs">開き先を変更</button><small>ログイン画面や個別の注文ページのURLは避けてね。</small><p>ショートカット「FelixDirect」に設定するURLをコピーできるよ。設定済みなら、もう押さなくて大丈夫だよ。</p><button class="ghost wide" data-act="copyBridge">受け取り用URLをコピー</button><small>スキャン後に押すと、クリップボードの中身がURLに置き換わるよ。先に貼り付けてね。</small>'+
+ '<details><summary>取り込み設定</summary>'+
+ '<h3>写真の自動再取得 ♡</h3><p>① Scriptable の「FelixDirect」を開いて、中身をすべて貼り替えて保存。名前はそのままでOK。</p>'+
+ '<button type="button" class="ghost wide" data-act="copyPhotoRetry" data-id="scriptable">FelixDirectをコピー</button>'+
+ '<p>② 別の画像URLも探す場合は、ショートカットの「WebページでJavaScriptを実行」の中身も貼り替えてね。</p>'+
+ '<button type="button" class="ghost wide" data-act="copyPhotoRetry" data-id="safari">Safari用JavaScriptをコピー</button>'+
+ '<small>1つずつ貼り替えてね。コピーすると直前のスキャン結果は上書きされます。</small><hr><small>'+ (idb?'取り込んだデータはこの端末に保存するよ。':window.onDevice?'端末内・閉じる時に保存':'この画面を閉じるまで')+'</small><p>「微店を開く」「中台を開く」のリンク先を変更できるよ。微店の注文一覧や中台の荷物一覧を登録しておくと、直接開けるよ。</p><button class="ghost wide" data-act="sitePrefs">開き先を変更</button><small>ログイン画面や個別の注文ページのURLは避けてね。</small><p>ショートカット「FelixDirect」に設定するURLをコピーできるよ。設定済みなら、もう押さなくて大丈夫だよ。</p><button class="ghost wide" data-act="copyBridge">受け取り用URLをコピー</button><small>スキャン後に押すと、クリップボードの中身がURLに置き換わるよ。先に貼り付けてね。</small>'+
  '</details>'+
  '</div><div class="receiveEnd"></div></article>'
 
@@ -4841,7 +4855,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798275601';
+const BUILD='1798342202';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
