@@ -2021,5 +2021,8 @@ test('Direct retries only missing photos, preserves originals, and rejects gray 
  }
  await inspectPage.close();
  await openFelix(page,'bridge');
- await expect(page.locator('[data-act=copyPhotoRetry]')).toHaveCount(2);
+ await expect(page.locator('#directBox [data-act=directScan]')).toBeVisible();
+ await expect(page.locator('.receivePage .scanRow')).toBeVisible();
+ await expect(page.locator('.receivePage summary').filter({hasText:'取り込み設定'})).toHaveCount(0);
+ await expect(page.locator('[data-act=copyPhotoRetry],[data-act=sitePrefs],[data-act=copyBridge]')).toHaveCount(0);
 });
