@@ -79,6 +79,10 @@ openListing();check($('lsBody').value==='最新 Nicocake 糯米泥','refresh gen
 $('lsDone').click();$('lsCommit').click();await pause();check(listing(L[0]).listed===1,'one');
 openListing();$('lsDone').click();$('lsCommit').click();await pause();check(listing(L[0]).listed===1,'no double');
 L[0].qty='1';await put('lens',L);
+const weightProbe='TESTRESTORE01CN';
+S.shipments.push({id:'test-weight',name:weightProbe,weight:18,cur:'CNY',orig:400,rate:20,cost:8000});
+PK.push({id:'test-packet',track:'DOM123456',intl:weightProbe,kg:'4.20',items:[],shots:[],status:'到着済み'});
+await put('studio',S);await put('pkgs',PK);
 const fx=window.fake,k=n=>fx.fakeFiles.filter(x=>fx.smartKind(x)===n&&!x.trashed),save=()=>fx.smartRun(true);
 await put('cloudBackupFolderV1',{root:true});route('setup');await pause();check($('smartNote')&&typeof ACT.smartSave==='function','ui');
 await fx.smartRun(false);check(!fx.fakeFiles.length,'read only');
@@ -171,6 +175,9 @@ check(k('record').length===10&&k('complete').length===3&&k('pack').length===2&&!
 await ACT.cloudHistory(null,null);
 const chosen=k('record')[0];
 L[0].qty='73';
+S.shipments=S.shipments.filter(x=>x.name!==weightProbe);
+PK=PK.filter(k=>k.intl!==weightProbe);
+await put('studio',S);await put('pkgs',PK);
 const task=ACT.cloudRestore(chosen.id,null);
 for(let i=0;i<25;i++){
  await new Promise(r=>setTimeout(r,60));
@@ -180,6 +187,11 @@ for(let i=0;i<25;i++){
 }
 await Promise.race([task,pause()]);
 check(L[0].qty==='20'&&L.length===2&&(await get('lens'))[0].qty==='20','device restore '+$('cloudStatus')?.textContent);
+check((await get('studio')).shipments.some(x=>x.name===weightProbe&&x.weight===18)&&
+  Number((await get('pkgs')).find(k=>k.intl===weightProbe)?.kg)===4.2,'restore separate box and packet weights');
+route('pkg');await pause();
+check([...document.querySelectorAll('.grp')].some(c=>c.textContent.includes(weightProbe)&&c.textContent.includes('確定重量 18.00 kg')),'restored box card');
+route('setup');await pause();
 const parent=fx.make({name:'本番バックアップ',mimeType:'application/vnd.google-apps.folder',capabilities:{canAddChildren:true},parents:['driveRoot']});
 const lookalike=fx.make({name:'Felix 自動バックアップ',parents:[parent.id],mimeType:parent.mimeType});
 await put('cloudBackupFolderV1',{name:parent.name,id:parent.id});

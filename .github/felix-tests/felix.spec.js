@@ -906,14 +906,30 @@ test('other scan screens expose file drop targets',async({page})=>{
 });
 
 
+test('box weight falls back to packet sum only without a registered total',async({page})=>{
+  await openFelix(page,'pkg');
+  const initial=await refundFixture(page);
+  const shipment={id:'fee-test',name:'TEST-BOX01',weight:'16.50',cur:'CNY',orig:400,rate:20,cost:8000};
+  const pkgs=['2.30','3.40','1.50'].map((kg,i)=>({id:'pk-'+i,track:'DOM12345'+i,intl:i===2?'TESTBOX01':'TESTBOX02',status:i===2?'到着済み':'国際輸送中',kg,items:[],shots:[]}));
+  await refundFixture(page,{studio:{...initial.studio,shipments:[shipment]},pkgs});
+  await page.reload();
+  const arrived=page.locator('.grp').filter({hasText:'TESTBOX01'});
+  await expect(arrived).toContainText('開封チェック');
+  await expect(arrived).toContainText('確定重量 16.50 kg');
+  await expect(page.locator('.grp').filter({hasText:'TESTBOX02'})).toContainText('暫定重量 5.70 kg');
+  const saved=await refundFixture(page);
+  expect(saved.studio.shipments).toEqual([shipment]);
+  expect(saved.packages.map(k=>k.kg)).toEqual(pkgs.map(k=>k.kg));
+});
 test('freight edit preserves ID and duplicate resolution preserves booked costs',async({page})=>{
   await openFelix(page,'pkg');
   const name='FREIGHT123CN';
   const initial=await refundFixture(page);
   const a={id:'fee-a',name,cur:'CNY',orig:600,weight:12,rate:24,cost:14400};
-  const b={...a,id:'fee-b',orig:700,cost:16800};
+  const b={...a,id:'fee-b',weight:15,orig:700,cost:16800};
   await refundFixture(page,{studio:{...initial.studio,shipments:[a,b],items:[{id:'sold-a',shipment:'fee-b',sold:true,cost:500,profit:1000}]},pkgs:[{id:'pk-fee',track:'DOM123456',intl:name,items:[],shots:[]}]});
   await page.reload();
+  await expect(page.locator('.grp')).toContainText('確定重量 要確認');
   await page.locator('[data-act=boxFreight]').click();
   await page.locator('[data-keep="fee-a"]').click();
   await page.locator('#m [data-v="1"]').click();
@@ -923,20 +939,23 @@ test('freight edit preserves ID and duplicate resolution preserves booked costs'
   expect(saved.studio.shipments).toEqual([a]);
   expect(saved.studio.items[0]).toMatchObject({shipment:'fee-a',cost:500,profit:1000});
   await page.locator('[data-act=boxFreight]').click();
+  await expect(page.locator('.grp')).toContainText('確定重量 12.00 kg');
+  await page.locator('#mf_weight').fill('19');
   await page.locator('#mf_orig').fill('650');
   await page.locator('#mf button.pri').click();
   await page.locator('#m [data-v="1"]').click();
   await page.locator('[data-profit=keep]').click();
   await expect(page.locator('.box-freight-summary')).toContainText('650元');
+  await expect(page.locator('.grp')).toContainText('確定重量 19.00 kg');
   saved=await refundFixture(page);
-  expect(saved.studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
+  expect(saved.studio.shipments).toEqual([{...a,weight:19,orig:650,cost:15600}]);
   expect(saved.studio.items[0]).toMatchObject({shipment:'fee-a',cost:500,profit:1000});
   await openFelix(page,'ship');
   await page.locator('#shipname').fill(name);
   await page.locator('#shipcost').fill('680');
   await page.locator('[data-act=addShip]').click();
   await page.locator('#m [data-v="0"]').click();
-  expect((await refundFixture(page)).studio.shipments).toEqual([{...a,orig:650,cost:15600}]);
+  expect((await refundFixture(page)).studio.shipments).toEqual([{...a,weight:19,orig:650,cost:15600}]);
 });
 
 test('freight profit preview corrects only affected lines after approval',async({page})=>{
