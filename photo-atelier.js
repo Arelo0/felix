@@ -841,23 +841,25 @@ const txFont=(st,size)=>`${st.i?'italic ':''}${st.w||700} ${size}px ${FONTS[st.f
 const stickerFont=(T,size)=>T.family&&personalFonts.has(T.family)
  ? `${size}px ${T.family},${textFontFallback}`
  : txFont(TS[T.st]||TS[0],size);
+// Self-hosted font stylesheets. The CSP intentionally blocks third-party fonts.
 const textFontSheets={
- original:'family=Kiwi+Maru:wght@500&family=Yomogi',
- latin:'family=Allura&family=Baloo+2:wght@700&family=DynaPuff:wght@600&family=Fredoka:wght@600&family=Great+Vibes&family=Lilita+One&family=Lobster&family=Oleo+Script&family=Playfair+Display:wght@600&family=Poppins:wght@600',
- chinese:'family=Chiron+GoRound+TC:wght@400&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@900&family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei',
- japanese:'family=M+PLUS+Rounded+1c:wght@500&family=Zen+Old+Mincho:wght@500',
+ base:'atelier-fonts/base.css',
+ original:'atelier-fonts/original.css',
+ latin:'atelier-fonts/latin.css',
+ chinese:'atelier-fonts/chinese.css',
+ japanese:'atelier-fonts/japanese.css',
+ fangsong:'atelier-fonts/fangsong/zhuque-fangsong.css',
 };
 const textFontSheetRequests=new Map();
-function loadTextFontSheet(group){
+function loadTextFontSheet(group='base'){
+ if(!textFontSheets[group])return Promise.resolve(false);
  if(!textFontSheetRequests.has(group)){
   const ready=new Promise(resolve=>{
    const link=document.createElement('link');
    link.rel='stylesheet';
-   link.href=group==='fangsong'
-   ? 'https://cdn.jsdelivr.net/npm/@free-fonts/zhuque-fangsong@1.0.0/zhuque-fangsong.css'
-   : 'https://fonts.googleapis.com/css2?'+textFontSheets[group]+'&display=swap';
-   link.onload=()=>{photoAssetsChanged();txPreviews();resolve()};
-   link.onerror=resolve;
+   link.href=textFontSheets[group];
+   link.onload=()=>{resolve(true);photoAssetsChanged();txPreviews()};
+   link.onerror=()=>{link.remove();textFontSheetRequests.delete(group);resolve(false)};
    document.head.append(link);
   });
   textFontSheetRequests.set(group,ready);
@@ -866,7 +868,7 @@ function loadTextFontSheet(group){
 }
 function loadStickerFonts(rows){
  return Promise.allSettled(rows.filter(t=>!t.stamp&&t.text?.trim()).map(async t=>{
-  if(TS[t.st]?.web)await loadTextFontSheet(TS[t.st].web);
+  await Promise.all([loadTextFontSheet('base'),loadTextFontSheet(TS[t.st]?.web||'base')]);
   await document.fonts.load(stickerFont(t,40),t.text);
  }));
 }
@@ -1082,7 +1084,7 @@ async function paintStampShelf(){
 }
 ACT.stampFlip=()=>{const T=curTx();if(T?.stamp){T.flip=!T.flip;draw();saveTX()}};
 const STAMP_SCALE_MAX=100;
-function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');if(st.web)loadTextFontSheet(st.web);c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
+function drawText(c,T,W,H,fixed,clean=false){if(T.stamp)return renderStamp(c,T,W,H,clean);if(!T.text?.trim())return null;const st=TS[T.st]||TS[0],color=stickerTextColor(T),fill=color||st.fill,effects=T.effects?{outline:textEffect(T,'outline'),shadow:textEffect(T,'shadow'),glow:textEffect(T,'glow')}:null,size=fixed||T.s*Math.min(W,H)/100,lines=String(T.text||' ').split('\n');loadTextFontSheet(st.web||'base');c.save();c.translate(T.x*W,T.y*H);c.rotate((T.rot||0)*Math.PI/180);c.font=stickerFont(T,size);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';const lh=size*1.2;let tw=Math.max(...lines.map(l=>c.measureText(l).width)),th=lh*lines.length,bw,bh;
 const estimatedWidth=st.jelly?(Math.max(...lines.map(l=>heartUnits(l).length))*1.28+.5)*size:st.bg?.t==='chars'?Math.max(...lines.map(l=>Array.from(l).length))*size*1.44:tw+size*1.6;
 const fit=fixed?1:Math.min(1,W*.94/Math.max(1,estimatedWidth+size*.4),H*.94/((lines.length*(st.jelly?1.68:1.44)+.6)*size));
 c.scale(fit,fit);
@@ -1243,7 +1245,7 @@ input.oninput=editText;input.oncompositionend=editText;input.onchange=editText;
 $('xs').oninput=e=>{const target=textPanelTarget();target.s=+e.target.value;$('xsv').textContent=Math.round(target.s);draw();if(target!==textDraft)saveTX()};
 $('xr').oninput=e=>{const target=textPanelTarget();let v=+e.target.value;if(Math.abs(v)<3)v=0;target.rot=v;e.target.value=v;$('xrv').textContent=target.rot+'°';draw();if(target!==textDraft)saveTX()};
 txPreviews()}
-const loadFonts=()=>{try{Promise.allSettled(selectableTextStyles.filter(i=>!TS[i].web).map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ亜'))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
+const loadFonts=()=>{try{loadTextFontSheet('base').then(()=>Promise.allSettled(selectableTextStyles.filter(i=>!TS[i].web).map(i=>document.fonts.load(txFont(TS[i],40),'Abcあ')))).then(()=>{photoAssetsChanged();txPreviews()}).catch(()=>{})}catch(e){}};
 ACT.xAdd=()=>{goTab('tx');const T={id:uid(),text:'',st:defaultTextStyle,x:.5,y:.5,s:12,rot:0};TX.push(T);TSEL=T.id;SEL=null;paintSel();paintTx();draw();saveTX();loadFonts()};
 ACT.xSt=i=>{
  const T=textPanelTarget();T.st=+i;

@@ -1,0 +1,176 @@
+{
+  "groups": {
+    "base": "family=Zen+Maru+Gothic:wght@500;700;900&family=Mochiy+Pop+One&family=Yusei+Magic&family=Kaisei+Decol:wght@700&family=Dela+Gothic+One&family=Hachi+Maru+Pop&family=RocknRoll+One&family=Zen+Kurenaido&family=Klee+One:wght@600&family=Pacifico&family=Caveat:wght@700&family=Dancing+Script:wght@700",
+    "original": "family=Kiwi+Maru:wght@500&family=Yomogi",
+    "latin": "family=Allura&family=Baloo+2:wght@700&family=DynaPuff:wght@600&family=Fredoka:wght@600&family=Great+Vibes&family=Lilita+One&family=Lobster&family=Oleo+Script&family=Playfair+Display:wght@600&family=Poppins:wght@600",
+    "chinese": "family=Chiron+GoRound+TC:wght@400&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@900&family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei",
+    "japanese": "family=M+PLUS+Rounded+1c:wght@500&family=Zen+Old+Mincho:wght@500"
+  },
+  "fonts": [
+    [
+      "Caveat",
+      "700",
+      "https://fonts.gstatic.com/s/caveat/v23/WnznHAc5bAfYB2QRah7pcpNvOx-pjRV6SII.ttf"
+    ],
+    [
+      "Dancing Script",
+      "700",
+      "https://fonts.gstatic.com/s/dancingscript/v29/If2cXTr6YS-zF4S-kcSWSVi_sxjsohD9F50Ruu7B1i0HTQ.ttf"
+    ],
+    [
+      "Dela Gothic One",
+      "400",
+      "https://fonts.gstatic.com/s/delagothicone/v19/hESp6XxvMDRA-2eD0lXpDa6QkBAGRQ.ttf"
+    ],
+    [
+      "Hachi Maru Pop",
+      "400",
+      "https://fonts.gstatic.com/s/hachimarupop/v23/HI_TiYoRLqpLrEiMAuO9Ysfz7rW1.ttf"
+    ],
+    [
+      "Kaisei Decol",
+      "700",
+      "https://fonts.gstatic.com/s/kaiseidecol/v12/bMrvmSqP45sidWf3QmfFW6iK534r0w.ttf"
+    ],
+    [
+      "Klee One",
+      "600",
+      "https://fonts.gstatic.com/s/kleeone/v14/LDI2apCLNRc6A8oT4pbYF8Os.ttf"
+    ],
+    [
+      "Mochiy Pop One",
+      "400",
+      "https://fonts.gstatic.com/s/mochiypopone/v12/QdVPSTA9Jh-gg-5XZP2UmU4O9kww.ttf"
+    ],
+    [
+      "Pacifico",
+      "400",
+      "https://fonts.gstatic.com/s/pacifico/v23/FwZY7-Qmy14u9lezJ96A.ttf"
+    ],
+    [
+      "RocknRoll One",
+      "400",
+      "https://fonts.gstatic.com/s/rocknrollone/v17/kmK7ZqspGAfCeUiW6FFlmEC9guU.ttf"
+    ],
+    [
+      "Yusei Magic",
+      "400",
+      "https://fonts.gstatic.com/s/yuseimagic/v17/yYLt0hbAyuCmoo5wlhPkpjHR.ttf"
+    ],
+    [
+      "Zen Kurenaido",
+      "400",
+      "https://fonts.gstatic.com/s/zenkurenaido/v20/3XFsEr0515BK2u6UUptu_gWJZfw.ttf"
+    ],
+    [
+      "Zen Maru Gothic",
+      "500",
+      "https://fonts.gstatic.com/s/zenmarugothic/v20/o-0XIpIxzW5b-RxT-6A8jWAtCp-cGWtCPA.ttf"
+    ],
+    [
+      "Zen Maru Gothic",
+      "700",
+      "https://fonts.gstatic.com/s/zenmarugothic/v20/o-0XIpIxzW5b-RxT-6A8jWAtCp-cUW1CPA.ttf"
+    ],
+    [
+      "Zen Maru Gothic",
+      "900",
+      "https://fonts.gstatic.com/s/zenmarugothic/v20/o-0XIpIxzW5b-RxT-6A8jWAtCp-caW9CPA.ttf"
+    ],
+    [
+      "Kiwi Maru",
+      "500",
+      "https://fonts.gstatic.com/s/kiwimaru/v21/R70djykGkuuDep-hRg6gbCm0Vw.ttf"
+    ],
+    [
+      "Yomogi",
+      "400",
+      "https://fonts.gstatic.com/s/yomogi/v27/VuJwdNrS2ZL7rpoPWA.ttf"
+    ],
+    [
+      "Allura",
+      "400",
+      "https://fonts.gstatic.com/s/allura/v23/9oRPNYsQpS4zjuAPjA.ttf"
+    ],
+    [
+      "Baloo 2",
+      "700",
+      "https://fonts.gstatic.com/s/baloo2/v23/wXK0E3kTposypRydzVT08TS3JnAmtdj9yqpv.ttf"
+    ],
+    [
+      "DynaPuff",
+      "600",
+      "https://fonts.gstatic.com/s/dynapuff/v9/z7N5dRvsZDIVHbYPMhZJ3HQ83UaSu4uhr7-ZFeoYkgAr1x8RS8gp6Yg.ttf"
+    ],
+    [
+      "Fredoka",
+      "600",
+      "https://fonts.gstatic.com/s/fredoka/v17/X7nP4b87HvSqjb_WIi2yDCRwoQ_k7367_B-i2yQag0-mac3OLyXMFg.ttf"
+    ],
+    [
+      "Great Vibes",
+      "400",
+      "https://fonts.gstatic.com/s/greatvibes/v21/RWmMoKWR9v4ksMfaWd_JN-XC.ttf"
+    ],
+    [
+      "Lilita One",
+      "400",
+      "https://fonts.gstatic.com/s/lilitaone/v17/i7dPIFZ9Zz-WBtRtedDbUEY.ttf"
+    ],
+    [
+      "Lobster",
+      "400",
+      "https://fonts.gstatic.com/s/lobster/v32/neILzCirqoswsqX9_oU.ttf"
+    ],
+    [
+      "Oleo Script",
+      "400",
+      "https://fonts.gstatic.com/s/oleoscript/v15/rax5HieDvtMOe0iICsUccBha.ttf"
+    ],
+    [
+      "Playfair Display",
+      "600",
+      "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKebukDQ.ttf"
+    ],
+    [
+      "Poppins",
+      "600",
+      "https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLEj6V1s.ttf"
+    ],
+    [
+      "Chiron GoRound TC",
+      "400",
+      "https://fonts.gstatic.com/s/chirongoroundtc/v5/tssEAopDbiwZ4xauFDX3yQ3Ywoaj6kNR0yP4oqNo8RKqbBqJHA.ttf"
+    ],
+    [
+      "Ma Shan Zheng",
+      "400",
+      "https://fonts.gstatic.com/s/mashanzheng/v18/NaPecZTRCLxvwo41b4gvzkXaRMQ.ttf"
+    ],
+    [
+      "Noto Sans SC",
+      "900",
+      "https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG3bCnYw.ttf"
+    ],
+    [
+      "ZCOOL KuaiLe",
+      "400",
+      "https://fonts.gstatic.com/s/zcoolkuaile/v22/tssqApdaRQokwFjFJjvM6h2Wpg.ttf"
+    ],
+    [
+      "ZCOOL XiaoWei",
+      "400",
+      "https://fonts.gstatic.com/s/zcoolxiaowei/v15/i7dMIFFrTRywPpUVX9_RJyM1YFI.ttf"
+    ],
+    [
+      "M PLUS Rounded 1c",
+      "500",
+      "https://fonts.gstatic.com/s/mplusrounded1c/v22/VdGBAYIAV6gnpUpoWwNkYvrugw9RuM1y55sK.ttf"
+    ],
+    [
+      "Zen Old Mincho",
+      "500",
+      "https://fonts.gstatic.com/s/zenoldmincho/v14/tss3ApVaYytLwxTqcxfMyBveyb4Dqlla.ttf"
+    ]
+  ]
+}

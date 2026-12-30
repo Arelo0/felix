@@ -397,10 +397,9 @@ test('Photo Atelier renders Japanese IME text in the preview and downloaded imag
 });
 
 test('Photo Atelier offers the plain fonts and saves the chosen text color', async ({ page }) => {
-  const fontFamilies = ['Kiwi+Maru', 'DynaPuff', 'M+PLUS+Rounded+1c', 'Noto+Sans+SC'];
+  const fontSheets = ['original.css', 'latin.css', 'japanese.css', 'chinese.css', 'fangsong/zhuque-fangsong.css'];
   const fontRequest = Promise.all([
-    ...fontFamilies.map(family => page.waitForRequest(request => request.url().includes('family=' + family))),
-    page.waitForRequest(request => request.url().endsWith('/zhuque-fangsong.css')),
+    ...fontSheets.map(sheet => page.waitForResponse(response => response.url().endsWith('/atelier-fonts/' + sheet) && response.ok())),
   ]);
   await preparePhotoExport(page, 1);
   await page.evaluate(() => {
@@ -411,8 +410,7 @@ test('Photo Atelier offers the plain fonts and saves the chosen text color', asy
       return load(font, text);
     };
   });
-  for (const family of fontFamilies) await expect(page.locator(`link[href*="family=${family}"]`)).toHaveCount(0);
-  await expect(page.locator('link[href$="/zhuque-fangsong.css"]')).toHaveCount(0);
+  for (const sheet of fontSheets) await expect(page.locator(`link[href$="/atelier-fonts/${sheet}"]`)).toHaveCount(0);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
   await fontRequest;
   await expect(page.locator('#xtext')).toHaveValue('');
@@ -477,6 +475,32 @@ test('Photo Atelier offers the plain fonts and saves the chosen text color', asy
   expect(greenPixels(reset)).toBe(0);
 });
 
+test('Photo Atelier uses actual local font faces and distinct Sold out previews with external requests blocked', async ({ page }) => {
+  await preparePhotoExport(page, 1);
+  await page.setViewportSize({width:390,height:844});
+  const requests=[];
+  page.on('request', r=>requests.push(r.url()));
+  await page.locator('[data-act="pTab"][data-id="tx"]').click();
+  await page.locator('#xtext').fill('Sold out');
+  const families = ['Poppins','Playfair Display','Fredoka','Allura','DynaPuff','Baloo 2','Lilita One','Oleo Script','Great Vibes','Lobster'];
+  await expect.poll(async()=>page.evaluate(async families=>{
+    const loaded=await Promise.all(families.map(async f => {
+      const face=Array.from(document.fonts).find(face=>face.family.replace(/["']/g,'')===f);
+      if(!face)return false;
+      const result=await document.fonts.load(face.weight+' 40px "'+f+'"','Sold out');
+      return result.length>0&&result.some(a=>a.status==='loaded'&&a.family.replace(/["']/g,'')===f);
+    }));
+    return loaded.every(Boolean);
+  },families),{timeout:30000}).toBe(true);
+  await expect.poll(async()=>new Set(await page.locator('#xgrid canvas').evaluateAll((els, families)=>els.filter(e=>families.includes(e.parentElement.getAttribute('aria-label'))).map(e=>e.toDataURL()),families)).size,{timeout:30000}).toBe(families.length);
+  // Japanese and Chinese remain available, rather than the OS's fallback alone.
+  const checks=await page.evaluate(async()=>{
+    const pairs=[['400 40px "Yomogi"','もち'],['600 40px "Klee One"','もち'],['400 40px "Yusei Magic"','もち'],['500 40px "Kiwi Maru"','もち'],['500 40px "Zen Old Mincho"','もち'],['500 40px "M PLUS Rounded 1c"','もち'],['900 40px "Noto Sans SC"','捏捏上新'],['400 40px "Ma Shan Zheng"','捏捏上新'],['400 40px "ZCOOL XiaoWei"','捏捏上新'],['400 40px "ZCOOL KuaiLe"','捏捏上新'],['400 40px "Chiron GoRound TC"','捏捏上新'],['400 40px "Zhuque Fangsong"','捏捏上新']];
+    return Promise.all(pairs.map(async ([font,sample])=>(await document.fonts.load(font,sample)).some(f=>f.status==='loaded')));
+  });
+  expect(checks).toEqual(Array(checks.length).fill(true));
+  expect(requests.filter(url=>/fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net.*zhuque/i.test(url))).toEqual([]);
+});
 test('Photo Atelier exports independent outline, shadow and glow settings', async ({ page }) => {
   await preparePhotoExport(page, 1);
   await page.locator('[data-act="pTab"][data-id="tx"]').click();
@@ -507,6 +531,15 @@ test('Photo Atelier exports independent outline, shadow and glow settings', asyn
     await toggle.check();
     await expect(tab).toHaveAttribute('data-enabled', 'true');
     await page.getByLabel(name + 'の色', { exact: true }).fill(color);
+    // Real Klee One has thinner strokes than the fallback; a soft default
+    // shadow may not contain fully saturated pixels. Explicitly set stronger
+    // controls for the color-based export assertion.
+    if(name==='影'||name==='外光'){
+      await page.getByLabel(name+'の濃さ',{exact:true}).fill('100');
+      await page.getByLabel(name+'のぼかし',{exact:true}).fill('0');
+      if(name==='影')await page.getByLabel(name+'の距離',{exact:true}).fill('40');
+      else await page.getByLabel(name+'の広がり',{exact:true}).fill('20');
+    }
     if (await drawer.getAttribute('aria-expanded') === 'true') await drawer.click();
     expect(countColor(await exportPhoto(page), matches), name).toBeGreaterThan(25);
     await toggle.uncheck();
