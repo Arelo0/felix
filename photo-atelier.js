@@ -725,9 +725,57 @@ ACT.pRatio=r=>{P.ratio=r;document.querySelectorAll('#pratio .chip').forEach(b=>b
 ACT.pTpl=t=>{P.tpl=t;paintTpl();draw();savePT()};
 ACT.pSw=s=>{const[k,v]=s.split('|');P[k]=v;show('photo');savePT()};
 ACT.pReset=async()=>{const session=photoHistory.session;if(await ask('デザインを初期設定に戻しますか？','戻す')&&session===photoHistory.session){P={...PD};adjLut=null;savePT();show('photo');recordPhotoEdit()}};
-ACT.pSave=async()=>{const cv=$('cv');if(!PH.length)return toast('写真を追加してね');if(P.frame==='feather'){try{await PhotoFrames.plume.decode()}catch{return toast('羽根を読み込めませんでした。もう一度試してね')}}try{await Promise.all(TX.filter(t=>t.stamp).map(t=>atlasFor(t.stamp[0]).ready))}catch{return toast('スタンプを読み込めませんでした。再度保存してください')}
+function showPhotoForIOS(url,name){
+ openM(`<h2>完成した写真 ♡</h2>
+ <div class="row"><button class="pri" type="button" id="sharePhotoFile" hidden>共有</button><button type="button" id="returnToPhoto">編集に戻る</button></div>
+ <p class="mute" id="photoSaveHint" role="status">下の画像を長押しして「写真に保存」を選んでね。</p>
+ <img id="photoSavePreview" alt="保存用の完成画像" style="display:block;width:100%;height:auto;max-height:54dvh;object-fit:contain;border-radius:10px;-webkit-touch-callout:default">`);
+ const preview=$('photoSavePreview'),share=$('sharePhotoFile'),hint=$('photoSaveHint');
+ $('returnToPhoto').onclick=closeM;
+ preview.onerror=()=>{hint.textContent='画像を表示できませんでした。編集に戻って出力サイズを小さくしてね。'};
+ preview.src=url;
+ if(!navigator.share||!navigator.canShare)return;
+ let payload;
+ try{
+  const blob=d2b(url);
+  payload={files:[new File([blob],name,{type:blob.type})]};
+  if(!navigator.canShare(payload))return;
+ }catch{return}
+ share.hidden=false;
+ hint.textContent='「共有」→「画像を保存」を選んでね。下の画像を長押ししても保存できるよ。';
+ share.onclick=async()=>{
+  if(share.disabled)return;
+  share.disabled=true;
+  try{await navigator.share(payload)}
+  catch(error){if(error?.name!=='AbortError')hint.textContent='共有を開けませんでした。下の画像を長押しして保存してね。'}
+  finally{share.disabled=false}
+ };
+}
+ACT.pSave=async()=>{
+ const cv=$('cv'),button=$('pSave');
+ if(!PH.length)return toast('写真を追加してね');
+ if(!cv||!button||button.disabled)return;
+ button.disabled=true;
+ try{
+  if(P.frame==='feather'){try{await PhotoFrames.plume.decode()}catch{return toast('羽根を読み込めませんでした。もう一度試してね')}}try{await Promise.all(TX.filter(t=>t.stamp).map(t=>atlasFor(t.stamp[0]).ready))}catch{return toast('スタンプを読み込めませんでした。再度保存してください')}
  await loadStickerFonts(TX);
- let url;EXP=true;draw();try{url=cv.toDataURL(P.fmt,.94)}catch(e){EXP=false;draw();return toast('画像を作れませんでした。出力サイズを小さくしてね')}EXP=false;draw();$('poutimg').src=url;$('pout').hidden=false;const ok=await saveFile('felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg'),d2b(url));if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}};
+  if($('cv')!==cv||!PH.length)return;
+  let url;
+  try{
+   EXP=true;draw();url=cv.toDataURL(P.fmt,.94);
+   if(!url.startsWith('data:image/')||!url.split(',')[1])throw Error('Empty image');
+  }finally{EXP=false;draw()}
+  const name='felix-photo-'+Date.now()+(P.fmt==='image/png'?'.png':'.jpg');
+  if(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)){
+   showPhotoForIOS(url,name);
+   return;
+  }
+  $('poutimg').src=url;$('pout').hidden=false;
+  const ok=await saveFile(name,d2b(url));
+  if(!ok){$('photoSettings').scrollTop=0;toast('下の画像を長押しして保存してね ♡')}
+ }catch{toast('画像を作れませんでした。出力サイズを小さくしてね')}
+ finally{button.disabled=false}
+};
 /* ---------- text stickers ---------- */
 const FONTS={maru:'"Zen Maru Gothic"',pop:'"Mochiy Pop One"',hand:'"Yusei Magic"',deco:'"Kaisei Decol"',bold:'"Dela Gothic One"',cute:'"Hachi Maru Pop"',rock:'"RocknRoll One"',brush:'"Zen Kurenaido"',klee:'"Klee One"',pac:'Pacifico',cav:'Caveat',dance:'"Dancing Script"',yomogi:'Yomogi',kiwi:'"Kiwi Maru"',poppins:'Poppins',playfair:'"Playfair Display"',fredoka:'Fredoka',allura:'Allura',zenold:'"Zen Old Mincho"',mplus:'"M PLUS Rounded 1c"',dynapuff:'DynaPuff',baloo:'"Baloo 2"',lilita:'"Lilita One"',oleo:'"Oleo Script"',notosc:'"Noto Sans SC"',mashan:'"Ma Shan Zheng"',xiaowei:'"ZCOOL XiaoWei"',greatvibes:'"Great Vibes"',lobster:'Lobster',kuaile:'"ZCOOL KuaiLe"',youyuan:'YouYuan,"Yuanti SC","Chiron GoRound TC","PingFang SC"',fangsong:'FangSong,STFangsong,"Zhuque Fangsong","Songti SC"'};
 const TS=[

@@ -2178,3 +2178,40 @@ test('opening remembers independent list positions and follows the product after
   await expect.poll(top).toBe(0);
 });
 });
+
+for(const scenario of ['share','unsupported','cancel','failed']){
+ test('Photo Atelier iPhone keeps full image in editor: '+scenario,async({page})=>{
+  await preparePhotoExport(page,1);
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(mode=>{
+   Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+   window.downloads=0;window.shares=[];
+   HTMLAnchorElement.prototype.click=()=>{window.downloads++};
+   Object.defineProperty(navigator,'canShare',{value:()=>mode!=='unsupported'});
+   Object.defineProperty(navigator,'share',{value:async({files:[f]})=>{
+    window.shares.push([f.type,f.size,f.name,navigator.userActivation.isActive]);
+    if(mode==='cancel'||mode==='failed')throw new DOMException('test',mode==='cancel'?'AbortError':'NotAllowedError');
+   }});
+  },scenario);
+  await page.locator('#pSave').click();
+  const img=page.locator('#photoSavePreview');
+  await expect(img).toBeVisible();
+  await expect.poll(()=>img.evaluate(e=>e.naturalWidth)).toBe(800);
+  const share=page.locator('#sharePhotoFile');
+  expect(await page.evaluate(()=>[window.downloads,window.shares.length])).toEqual([0,0]);
+  if(scenario==='unsupported')await expect(share).toBeHidden();
+  else{
+   await share.click();
+   await expect(share).toBeEnabled();
+   const [[type,size,name,active]]=await page.evaluate(()=>window.shares);
+   expect(type).toBe('image/png');expect(size).toBeGreaterThan(100);
+   expect(name).toMatch(/\.png$/);expect(active).toBe(true);
+   if(scenario==='failed')await expect(page.locator('#photoSaveHint')).toContainText('共有を開けませんでした');
+  }
+  await expect(img).toBeVisible();
+  await page.locator('#returnToPhoto').click();
+  await expect(page.locator('#pSave')).toBeEnabled();
+  await expect(page.locator('#pstat')).toContainText('写真 1/1枠');
+  expect(await page.evaluate(()=>window.downloads)).toBe(0);
+ });
+}
