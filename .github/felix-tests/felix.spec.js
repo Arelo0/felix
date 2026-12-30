@@ -2089,20 +2089,38 @@ test('opening moves only fully counted goods, supports corrections and reload',a
   await refundFixture(page,{pkgs});
   await page.reload();
   await page.locator('[data-act=openBox][data-id=TESTOPEN01]').click();
-  const toggle=page.locator('[data-act=toggleReceived]'),rows=page.locator('.opening-item h3');
+  const toggle=page.locator('[data-act=toggleReceived][aria-pressed=false]'),rows=page.locator('.opening-item h3');
   const change=action=>page.locator('.opening-item').filter({hasText:'partial'}).locator('[data-change='+action+']').click();
   await expect(rows).toHaveText(['partial','held','elsewhere']);
   await expect(page.locator('#openingProgress')).toHaveText('受取 2 / 6点');
+  await expect(page.locator('#openingBar')).toHaveAttribute('value','2');
+  await expect(page.locator('#openingTabs span')).toHaveText(['5点','1点']);
+  await expect(page.locator('#openedExtra')).toBeHidden();
+  await page.locator('.opening-fee summary').click();
   await page.locator('#openedExtra').fill('5');
+  await change('hold');
+  await expect(page.locator('.opening-active').first()).toContainText('残り2点を保留中');
+  await change('hold');
+  await expect(page.locator('.opening-active').first()).not.toContainText('保留中');
   await change('plus');
   await expect(page.locator('#openingProgress')).toHaveText('受取 3 / 6点');
   await change('plus');
   await expect(rows).toHaveText(['held','elsewhere']);
   await toggle.click();
   await expect(rows).toHaveText(['partial','finished']);
+  await expect(page.locator('#openingTabs span')).toHaveText(['2点','4点']);
+  await expect(page.locator('#openingFees')).toBeHidden();
+  await expect(page.locator('[data-change=minus]').first()).toBeHidden();
+  await page.locator('.opening-done summary').first().click();
+  await expect(page.locator('[data-change=minus]').last()).toBeHidden();
   await change('minus');
   await expect(rows).toHaveText(['finished']);
   await toggle.click();
+  await expect(page.locator('#openedExtra')).toHaveValue('5');
+  await expect(page.locator('.opening-active strong').first()).toHaveText('2/3');
+  await page.locator('[data-act=confirmExtra]').click();
+  await expect(page.locator('#openedExtra')).toBeHidden();
+  await page.locator('.opening-fee summary').click();
   await expect(page.locator('#openedExtra')).toHaveValue('5');
   await expect(rows).toHaveText(['partial','held','elsewhere']);
   await change('plus');
@@ -2114,17 +2132,17 @@ test('opening moves only fully counted goods, supports corrections and reload',a
   await expect(page.locator('#openingProgress')).toHaveText('受取 4 / 6点');
 });
 
-for(const touch of [true,false])test.describe(touch?'touch opening':'desktop opening',()=>{
+for(const [width,height,touch] of [[375,740,true],[760,900,true],[1280,860,false]])test.describe('opening '+width,()=>{
 test.use({hasTouch:touch,isMobile:touch});
 test('opening remembers independent list positions and follows the product after corrections',async({page})=>{
-  await page.setViewportSize({width:390,height:740});
+  await page.setViewportSize({width,height});
   await openFelix(page,'pkg');
   const items=Array.from({length:60},(_,i)=>({name:'item-'+i,qty:1,receivedQty:i%2}));
   const pkgs=['BOXA01','BOXB02'].map((intl,i)=>({id:'scroll'+i,intl,track:'DOM12999'+i,status:'到着済み',shots:[],items}));
   await refundFixture(page,{pkgs});
   await page.reload();
   await page.locator('[data-act=openBox][data-id=BOXA01]').click();
-  const toggle=page.locator('[data-act=toggleReceived]');
+  const toggle=page.locator('[data-act=toggleReceived][aria-pressed=false]');
   const scroll=page.locator(touch?'main':'html');
   const top=()=>scroll.evaluate(el=>el.scrollTop);
   const move=async y=>{
@@ -2132,16 +2150,24 @@ test('opening remembers independent list positions and follows the product after
     await expect.poll(top).toBe(y);
     await expect(toggle).toBeInViewport({ratio:0.95});
   };
+  const layout=async()=>{
+    expect(await page.locator('#view').evaluate(v=>v.scrollWidth<=v.clientWidth+1&&[...v.querySelectorAll('.opening-item')].every(r=>r.scrollWidth<=r.clientWidth+1))).toBeTruthy();
+  };
+  await layout();
+  const activeHeight=(await page.locator('.opening-active').first().boundingBox()).height;
   await move(2000);
   const anchor=page.getByRole('heading',{name:'item-20',exact:true});
   const before=(await anchor.boundingBox()).y;
   await toggle.click();
   await expect.poll(top).toBe(0);
+  await layout();
+  expect((await page.locator('.opening-done').first().boundingBox()).height).toBeLessThan(activeHeight);
   await move(900);
   await toggle.click();
   await expect.poll(top).toBe(2000);
   await toggle.click();
   await expect.poll(top).toBe(900);
+  await page.locator('.opening-done summary').nth(5).click();
   await page.locator('[data-change=minus]').nth(5).click();
   await expect(page.locator('#openingProgress')).toContainText('29 / 60');
   await toggle.click();

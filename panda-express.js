@@ -586,21 +586,26 @@ function openingCount(packet,item,product){
   return {expected,received,held:received<expected&&item.openingHold===true};
 }
 function openingRow(packet,item,index,other){
-  const {expected,received,held}=openingCount(packet,item);
-  const product=item.lensId?byId(item.lensId):null;
+  const product=packetProduct(packet,item);
+  const {expected,received,held}=openingCount(packet,item,product);
   const photo=item.img||product?.photo||product?.source;
-  const name=item.jp||item.name||'商品';
-  const button=(action,label,disabled=false)=>`<button class="ghost" data-act="openingChange" data-id="${esc(packet.id)}" data-index="${index}" data-change="${action}" ${disabled?'disabled':''}>${label}</button>`;
-  return `<article class="card opening-item">${photo?`<img class="thumb zoom" src="${esc(photo)}" alt="${esc(name)}">`:`<span class="thumb">${ic('bag')}</span>`}<div><small>${esc(product?.shop||packet.track)}</small><h3>${esc(name)}</h3>${other?`<small>予定の箱：${esc(packet.intl)}</small>`:''}
-    <div class="opening-counter">${button('minus','−',received===0)}<strong>${received} / ${expected}点</strong>${button('plus','＋',received===expected)}</div>
-    <small>${held?'残り'+(expected-received)+'点を保留中':received===expected?'受取済み':'受取確認中'}</small>
-    ${received<expected?button('hold',held?'保留を解除':'残りを保留'):''}</div></article>`;
+  const name=esc(item.jp||item.name||'商品');
+  const shop=esc(product?.shop||item.shop||'スタジオ名未登録');
+  const thumb=photo?`<img class="thumb zoom" src="${esc(photo)}" alt="${name}">`:`<span class="thumb">${ic('bag')}</span>`;
+  const title=`<div class="opening-title"><h3>${name}</h3><small>${shop}</small>${other?`<small>予定の箱：${esc(packet.intl)}</small>`:''}</div>`;
+  const button=(action,label,disabled=false)=>`<button class="ghost" data-act="openingChange" data-id="${esc(packet.id)}" data-index="${index}" data-change="${action}" aria-label="${name} ${action==='plus'?'1点増やす':action==='minus'?'1点減らす':label}" ${disabled?'disabled':''}>${label}</button>`;
+  const qty=received+'/'+expected;
+  if(received===expected)return `<details class="card opening-item opening-done" name="openingCorrection">
+    <summary>${thumb}${title}<strong>✓ ${qty}</strong></summary>
+    <div class="opening-correct">受取数を1点減らして確認中へ戻す ${button('minus','−')}</div></details>`;
+  return `<article class="card opening-item opening-active">${thumb}<div>${title}${button('hold',held?'保留を解除':'保留')}${held?`<small>残り${expected-received}点を保留中</small>`:''}</div>
+    <div class="opening-counter">${button('minus','−',received===0)}<strong>${qty}</strong>${button('plus','＋')}</div></article>`;
 }
 function openingFreight(number){
   if(!appState.packages.some(k=>normT(k.intl)===number))return '';
   const extra=appState.studio.boxExtras?.[number];
   const box=appState.studio.shipments.find(sh=>normT(sh.name)===number),count=allocatedPieces(box);
-  return `<section class="card"><h2>海外送料</h2><p>${box&&count?esc(pieceFreightText(box,count)):(extra==null?'点数未確認・暫定':'未登録の商品 '+extra+'点')}</p><label>未登録の商品点数<input id="openedExtra" type="number" min="0" step="1" inputmode="numeric" value="${extra??''}" placeholder="未確認なら空欄"></label><button class="wide" data-act="confirmExtra">点数を保存</button></section>`;
+  return `<details class="card opening-fee"><summary>海外送料</summary><p>${box&&count?esc(pieceFreightText(box,count)):(extra==null?'点数未確認・暫定':'未登録の商品 '+extra+'点')}</p><label>未登録の商品点数<input id="openedExtra" type="number" min="0" step="1" inputmode="numeric" value="${extra??''}" placeholder="未確認なら空欄"></label><button class="wide" data-act="confirmExtra">点数を保存</button></details>`;
 }
 ACT.confirmExtra=async(_,button)=>{
   const input=$('openedExtra'),extra=input.value===''?null:Number(input.value);
@@ -613,14 +618,19 @@ V.unbox=()=>{
   if(!openBoxNumber)try{openBoxNumber=sessionStorage.getItem('felixOpenBox')||''}catch{}
   if(!appState.packages.some(k=>normT(k.intl)===openBoxNumber&&deliveryStage(k)==='arrived'))return '<button class="ghost" data-go="pkg">‹ 箱の一覧</button><p class="card">到着済みの箱から開封チェックを開いてね。</p>';
   const list=openingList(false);
-  return `<button class="ghost" data-go="pkg">‹ 箱の一覧</button><section class="card opening-number"><small>箱の国際追跡番号</small><h2>${esc(openBoxNumber)}</h2></section>
-    <div class="card row opening-switch"><b id="openingProgress">${list.progress}</b>
-    <button class="ghost" style="flex:none;min-height:44px" data-act="toggleReceived" aria-controls="openingRows" aria-expanded="false">${list.label}</button></div>
+  return `<div class="opening-number"><button class="ghost" data-go="pkg">‹ 箱の一覧</button><small>追跡番号　${esc(openBoxNumber)}</small></div>
+    <div class="opening-switch">
+      <div class="opening-meter"><b id="openingProgress" aria-live="polite">${list.progress}</b><progress aria-label="受取の進捗" id="openingBar" max="${list.expected||1}" value="${list.received}"></progress></div>
+      <div id="openingTabs" role="group" aria-label="受取状況">
+        <button data-act="toggleReceived" data-id="active" aria-controls="openingRows" aria-pressed="true">確認中 <span>${list.active}点</span></button>
+        <button data-act="toggleReceived" data-id="done" aria-controls="openingRows" aria-pressed="false">受け取り済み <span>${list.complete}点</span></button>
+      </div>
+    </div>
     <div id="openingFees">${openingFreight(openBoxNumber)}</div><div id="openingRows">${list.rows}</div>`;
 };
 function openingList(done){
   const own=[],pending=[];
-  let expected=0,received=0;
+  let expected=0,received=0,complete=0;
   for(const packet of appState.packages){
     if(!packet.intl)continue;
     const other=normT(packet.intl)!==openBoxNumber;
@@ -628,7 +638,10 @@ function openingList(done){
       const index=packet.items.indexOf(item);
       const count=openingCount(packet,item);
       if(other&&(done||!count.held))return;
-      if(!other){expected+=count.expected;received+=count.received}
+      if(!other){
+        expected+=count.expected;received+=count.received;
+        if(count.received===count.expected)complete+=count.expected;
+      }
       if(!other&&done!==(count.received===count.expected))return;
       (other?pending:own).push(openingRow(packet,item,index,other));
     });
@@ -636,17 +649,22 @@ function openingList(done){
   const empty=done?'受け取り済みの商品はまだありません。':expected?'この箱の商品はすべて受け取り済みです ♡':'この箱には商品が登録されていません。';
   return {
     progress:`受取 ${received} / ${expected}点`,
-    label:done?'‹ 確認中に戻る':'受け取り済み ›',
-    rows:`${done?'<h2 class="sech">受け取り済み</h2>':''}${own.join('')||'<p class="card">'+empty+'</p>'}${pending.length?`<h2 class="sech">ほかの箱から保留中</h2><p class="mute">この箱で見つかったら「＋」で記録できます。</p>${pending.join('')}`:''}`
+    expected,received,complete,active:expected-complete,
+    rows:`${own.join('')||'<p class="card">'+empty+'</p>'}${pending.length?`<h2 class="sech">ほかの箱から保留中</h2><p class="mute">この箱で見つかったら「＋」で記録できます。</p>${pending.join('')}`:''}`
   };
 }
 function refreshOpening(done){
-  const button=document.querySelector('[data-act="toggleReceived"]');
-  if(!button)return;
+  const tabs=$('openingTabs');
+  if(!tabs)return;
   const list=openingList(done);
   $('openingProgress').textContent=list.progress;
-  button.textContent=list.label;
-  button.setAttribute('aria-expanded',String(done));
+  $('openingBar').max=list.expected||1;
+  $('openingBar').value=list.received;
+  for(const button of tabs.querySelectorAll('button')){
+    const completed=button.dataset.id==='done';
+    button.setAttribute('aria-pressed',String(completed===done));
+    button.querySelector('span').textContent=(completed?list.complete:list.active)+'点';
+  }
   $('openingFees').hidden=done;
   $('openingRows').innerHTML=list.rows;
 }
@@ -668,8 +686,9 @@ function openingPosition(scroller,button){
   }
   return {top};
 }
-ACT.toggleReceived=(_,button)=>{
-  const done=button.getAttribute('aria-expanded')==='true';
+ACT.toggleReceived=id=>{
+  const button=$('openingTabs'),done=$('openingFees').hidden;
+  if(done===(id==='done'))return;
   const scroller=openingScroller();
   const positions=openingPositions.get(button)||{};
   positions[done]=openingPosition(scroller,button);
