@@ -2080,3 +2080,38 @@ test('opening moves only fully counted goods, supports corrections and reload',a
   await expect(rows).toHaveText(['partial','finished']);
   await expect(page.locator('#openingProgress')).toHaveText('受取 4 / 6点');
 });
+
+test('opening remembers independent list positions and follows the product after corrections',async({page})=>{
+  await page.setViewportSize({width:390,height:740});
+  await openFelix(page,'pkg');
+  const items=Array.from({length:60},(_,i)=>({name:'item-'+i,qty:1,receivedQty:i%2}));
+  const pkgs=['BOXA01','BOXB02'].map((intl,i)=>({id:'scroll'+i,intl,track:'DOM12999'+i,status:'到着済み',shots:[],items}));
+  await refundFixture(page,{pkgs});
+  await page.reload();
+  await page.locator('[data-act=openBox][data-id=BOXA01]').click();
+  const toggle=page.locator('[data-act=toggleReceived]');
+  const top=()=>page.locator('main').evaluate(el=>el.scrollTop);
+  const move=async y=>{
+    await page.locator('main').evaluate((el,y)=>el.scrollTop=y,y);
+    await expect.poll(top).toBe(y);
+    await expect(toggle).toBeInViewport({ratio:0.95});
+  };
+  await move(2000);
+  const anchor=page.getByRole('heading',{name:'item-20',exact:true});
+  const before=(await anchor.boundingBox()).y;
+  await toggle.click();
+  await expect.poll(top).toBe(0);
+  await move(900);
+  await toggle.click();
+  await expect.poll(top).toBe(2000);
+  await toggle.click();
+  await expect.poll(top).toBe(900);
+  await page.locator('[data-change=minus]').first().click();
+  await expect(page.locator('#openingProgress')).toContainText('29 / 60');
+  await toggle.click();
+  await expect.poll(async()=>Math.abs((await anchor.boundingBox()).y-before)).toBeLessThan(2);
+  await page.locator('[data-go=pkg]').first().click();
+  await page.locator('[data-act=openBox][data-id=BOXB02]').click();
+  await toggle.click();
+  await expect.poll(top).toBe(0);
+});

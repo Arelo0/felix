@@ -39,6 +39,10 @@ textarea{min-height:96px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 svg.i{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card.opening-number{margin-bottom:0;padding-bottom:0;border-bottom:0;border-radius:22px 22px 0 0;overflow-wrap:anywhere}
+.opening-number h2{margin-bottom:0}
+.card.opening-switch{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;margin-top:0;padding-block:8px;border-top:0;border-radius:0 0 22px 22px;background:var(--card);justify-content:space-between}
+#openingRows{overflow-anchor:none}
 .opening-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}.opening-item h3{margin:3px 0;overflow-wrap:anywhere}.opening-item .thumb{width:74px;height:74px;object-fit:cover}.opening-counter{display:flex;align-items:center;gap:10px;margin:6px 0}.opening-counter button{min-width:44px;min-height:44px}.opening-item small{display:block}.opening-item button:disabled{opacity:.4}
 .sale-choice{display:flex;align-items:center;gap:10px;cursor:pointer}.sale-choice input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}.sale-choice .thumb{width:56px;height:56px;object-fit:cover}
 .box-status{display:flex;gap:3px;padding:3px;margin:8px 0;background:#f3eee2;border-radius:16px}.box-status button{flex:1;min-height:40px;background:transparent;box-shadow:none;border:0;color:#655844}.box-status button[aria-pressed=true]{opacity:1;background:#dce7ce;color:#34492e;font-weight:700;border-radius:13px}
@@ -1166,7 +1170,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#8d5f68}detai
 <script src="backup-zip.js?v=1797858001"></script>
 <script src="backup.js?v=1797905306"></script>
 <script src="calculations.js?v=1798177201"></script>
-<script src="panda-express.js?v=1798633601"></script>
+<script src="panda-express.js?v=1798634801"></script>
 <script src="photo-atelier.js?v=1797858001"></script>
 <script>
 {
@@ -4833,7 +4837,7 @@ const photoAtelier=createPhotoAtelier({
 });
 
 /* ---------- auto update (website only) ---------- */
-const BUILD='1798633601';
+const BUILD='1798634801';
 async function checkUpd(){if(!/^https?:$/.test(location.protocol)||BUILD.startsWith('__'))return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);if(m&&m[1]!==BUILD&&!document.getElementById('updb')){const b=document.createElement('button');b.id='updb';b.className='updb';b.textContent='新しいバージョンがあります ♡ タップで更新';b.onclick=()=>{location.replace(location.pathname+'?v='+m[1]+location.hash)};document.body.appendChild(b)}}catch(e){}}
 setTimeout(checkUpd,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 /* ---------- secret heart ---------- */
