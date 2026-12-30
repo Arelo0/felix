@@ -613,9 +613,9 @@ V.unbox=()=>{
   if(!openBoxNumber)try{openBoxNumber=sessionStorage.getItem('felixOpenBox')||''}catch{}
   if(!appState.packages.some(k=>normT(k.intl)===openBoxNumber&&deliveryStage(k)==='arrived'))return '<button class="ghost" data-go="pkg">‹ 箱の一覧</button><p class="card">到着済みの箱から開封チェックを開いてね。</p>';
   const list=openingList(false);
-  return `<button class="ghost" data-go="pkg">‹ 箱の一覧</button><section class="card"><small>箱の国際追跡番号</small><h2>${esc(openBoxNumber)}</h2>
-    <div class="row" style="flex-wrap:wrap;justify-content:space-between"><b id="openingProgress">${list.progress}</b>
-    <button class="ghost" style="flex:none;min-height:44px" data-act="toggleReceived" aria-controls="openingRows" aria-expanded="false">${list.label}</button></div></section>
+  return `<button class="ghost" data-go="pkg">‹ 箱の一覧</button><section class="card opening-number"><small>箱の国際追跡番号</small><h2>${esc(openBoxNumber)}</h2></section>
+    <div class="card row opening-switch"><b id="openingProgress">${list.progress}</b>
+    <button class="ghost" style="flex:none;min-height:44px" data-act="toggleReceived" aria-controls="openingRows" aria-expanded="false">${list.label}</button></div>
     <div id="openingFees">${openingFreight(openBoxNumber)}</div><div id="openingRows">${list.rows}</div>`;
 };
 function openingList(done){
@@ -650,7 +650,41 @@ function refreshOpening(done){
   $('openingFees').hidden=done;
   $('openingRows').innerHTML=list.rows;
 }
-ACT.toggleReceived=(_,button)=>refreshOpening(button.getAttribute('aria-expanded')!=='true');
+// Each rendered box owns two temporary reading positions.
+const openingPositions=new WeakMap();
+function openingScroller(){
+  const main=document.querySelector('main');
+  return /auto|scroll/.test(getComputedStyle(main).overflowY)?main:document.scrollingElement;
+}
+function openingPosition(scroller,button){
+  const top=Math.max(0,scroller.scrollTop);
+  const edge=button.parentElement.getBoundingClientRect().bottom;
+  for(const row of $('openingRows').querySelectorAll('.opening-item')){
+    const rect=row.getBoundingClientRect();
+    if(rect.bottom<=edge)continue;
+    if(rect.top>edge+16||!top)break;
+    const {id,index}=row.querySelector('[data-act="openingChange"]').dataset;
+    return {top,id,index,y:rect.top};
+  }
+  return {top};
+}
+ACT.toggleReceived=(_,button)=>{
+  const done=button.getAttribute('aria-expanded')==='true';
+  const scroller=openingScroller();
+  const positions=openingPositions.get(button)||{};
+  positions[done]=openingPosition(scroller,button);
+  openingPositions.set(button,positions);
+  refreshOpening(!done);
+  const saved=positions[!done];
+  let top=saved?.top||0;
+  // Follow the same product if a correction inserted a row above it.
+  if(saved?.id){
+    const match=[...$('openingRows').querySelectorAll('[data-change="minus"]')]
+      .find(b=>b.dataset.id===saved.id&&b.dataset.index===saved.index);
+    if(match)top=scroller.scrollTop+match.closest('.opening-item').getBoundingClientRect().top-saved.y;
+  }
+  scroller.scrollTo({top,behavior:'instant'});
+};
 function applyOpeningChange(packages,packetId,index,identity,action){
   const packet=packages.find(k=>k.id===packetId),item=packet?.items[index];
   if(!item||openingIdentity(item)!==identity)throw Error('item changed');
