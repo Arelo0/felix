@@ -612,6 +612,13 @@ ACT.confirmExtra=async(_,button)=>{
 V.unbox=()=>{
   if(!openBoxNumber)try{openBoxNumber=sessionStorage.getItem('felixOpenBox')||''}catch{}
   if(!appState.packages.some(k=>normT(k.intl)===openBoxNumber&&deliveryStage(k)==='arrived'))return '<button class="ghost" data-go="pkg">‹ 箱の一覧</button><p class="card">到着済みの箱から開封チェックを開いてね。</p>';
+  const list=openingList(false);
+  return `<button class="ghost" data-go="pkg">‹ 箱の一覧</button><section class="card"><small>箱の国際追跡番号</small><h2>${esc(openBoxNumber)}</h2>
+    <div class="row" style="flex-wrap:wrap;justify-content:space-between"><b id="openingProgress">${list.progress}</b>
+    <button class="ghost" style="flex:none;min-height:44px" data-act="toggleReceived" aria-controls="openingRows" aria-expanded="false">${list.label}</button></div></section>
+    <div id="openingFees">${openingFreight(openBoxNumber)}</div><div id="openingRows">${list.rows}</div>`;
+};
+function openingList(done){
   const own=[],pending=[];
   let expected=0,received=0;
   for(const packet of appState.packages){
@@ -620,13 +627,30 @@ V.unbox=()=>{
     boxItems(packet).forEach(item=>{
       const index=packet.items.indexOf(item);
       const count=openingCount(packet,item);
-      if(other&&!count.held)return;
+      if(other&&(done||!count.held))return;
       if(!other){expected+=count.expected;received+=count.received}
+      if(!other&&done!==(count.received===count.expected))return;
       (other?pending:own).push(openingRow(packet,item,index,other));
     });
   }
-  return `<button class="ghost" data-go="pkg">‹ 箱の一覧</button><section class="card"><small>箱の国際追跡番号</small><h2>${esc(openBoxNumber)}</h2><b>受取 ${received} / ${expected}点</b></section>${openingFreight(openBoxNumber)}${own.join('')||'<p class="card">この箱には商品が登録されていません。</p>'}${pending.length?`<h2 class="sech">ほかの箱から保留中</h2><p class="mute">この箱で見つかったら「＋」で記録できます。</p>${pending.join('')}`:''}`;
-};
+  const empty=done?'受け取り済みの商品はまだありません。':expected?'この箱の商品はすべて受け取り済みです ♡':'この箱には商品が登録されていません。';
+  return {
+    progress:`受取 ${received} / ${expected}点`,
+    label:done?'‹ 確認中に戻る':'受け取り済み ›',
+    rows:`${done?'<h2 class="sech">受け取り済み</h2>':''}${own.join('')||'<p class="card">'+empty+'</p>'}${pending.length?`<h2 class="sech">ほかの箱から保留中</h2><p class="mute">この箱で見つかったら「＋」で記録できます。</p>${pending.join('')}`:''}`
+  };
+}
+function refreshOpening(done){
+  const button=document.querySelector('[data-act="toggleReceived"]');
+  if(!button)return;
+  const list=openingList(done);
+  $('openingProgress').textContent=list.progress;
+  button.textContent=list.label;
+  button.setAttribute('aria-expanded',String(done));
+  $('openingFees').hidden=done;
+  $('openingRows').innerHTML=list.rows;
+}
+ACT.toggleReceived=(_,button)=>refreshOpening(button.getAttribute('aria-expanded')!=='true');
 function applyOpeningChange(packages,packetId,index,identity,action){
   const packet=packages.find(k=>k.id===packetId),item=packet?.items[index];
   if(!item||openingIdentity(item)!==identity)throw Error('item changed');
@@ -662,7 +686,7 @@ ACT.openingChange=(id,button)=>{
   const identity=openingIdentity(item);
   openingWrites=openingWrites.then(async()=>{
     appState.packages=await savePacketChange(packages=>applyOpeningChange(packages,id,index,identity,action));
-    if(appState.page==='unbox')show('unbox');
+    if(appState.page==='unbox')refreshOpening($('openingFees')?.hidden===true);
   }).catch(()=>toast('開封記録を保存できませんでした。箱を確認してね'));
 };
 function boxStatusBar(intl,stage){

@@ -2045,3 +2045,38 @@ test('Direct retries only missing photos, preserves originals, and rejects gray 
  await expect(page.locator('.receivePage summary').filter({hasText:'取り込み設定'})).toHaveCount(0);
  await expect(page.locator('[data-act=copyPhotoRetry],[data-act=sitePrefs],[data-act=copyBridge]')).toHaveCount(0);
 });
+
+test('opening moves only fully counted goods, supports corrections and reload',async({page})=>{
+  await openFelix(page,'pkg');
+  const pkgs=[{id:'boxA',intl:'TESTOPEN01',track:'TEST123456',status:'到着済み',shots:[],items:[
+    {name:'partial',qty:3,receivedQty:1},{name:'finished',qty:1,receivedQty:1},{name:'held',qty:2,openingHold:true}
+  ]},{id:'boxB',intl:'TESTOPEN02',track:'TEST123457',status:'到着済み',shots:[],items:[
+    {name:'elsewhere',qty:1,openingHold:true},{name:'unrelated',qty:1,receivedQty:1}
+  ]}];
+  await refundFixture(page,{pkgs});
+  await page.reload();
+  await page.locator('[data-act=openBox][data-id=TESTOPEN01]').click();
+  const toggle=page.locator('[data-act=toggleReceived]'),rows=page.locator('.opening-item h3');
+  const change=action=>page.locator('.opening-item').filter({hasText:'partial'}).locator('[data-change='+action+']').click();
+  await expect(rows).toHaveText(['partial','held','elsewhere']);
+  await expect(page.locator('#openingProgress')).toHaveText('受取 2 / 6点');
+  await page.locator('#openedExtra').fill('5');
+  await change('plus');
+  await expect(page.locator('#openingProgress')).toHaveText('受取 3 / 6点');
+  await change('plus');
+  await expect(rows).toHaveText(['held','elsewhere']);
+  await toggle.click();
+  await expect(rows).toHaveText(['partial','finished']);
+  await change('minus');
+  await expect(rows).toHaveText(['finished']);
+  await toggle.click();
+  await expect(page.locator('#openedExtra')).toHaveValue('5');
+  await expect(rows).toHaveText(['partial','held','elsewhere']);
+  await change('plus');
+  await expect(rows).toHaveText(['held','elsewhere']);
+  await page.reload();
+  await expect(rows).toHaveText(['held','elsewhere']);
+  await toggle.click();
+  await expect(rows).toHaveText(['partial','finished']);
+  await expect(page.locator('#openingProgress')).toHaveText('受取 4 / 6点');
+});
